@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/clothing_item.dart';
@@ -41,7 +42,10 @@ class ClothingDetailScreen extends StatelessWidget {
               currentItem.isFavorite ? Icons.favorite : Icons.favorite_border,
               color: currentItem.isFavorite ? Colors.red : null,
             ),
-            onPressed: () => provider.toggleFavorite(currentItem),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              provider.toggleFavorite(currentItem);
+            },
             tooltip: 'Favori',
           ),
           PopupMenuButton<String>(
@@ -180,6 +184,7 @@ class ClothingDetailScreen extends StatelessWidget {
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () {
+                        HapticFeedback.mediumImpact();
                         provider.incrementWorn(currentItem);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -234,6 +239,7 @@ class ClothingDetailScreen extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () {
+                  HapticFeedback.heavyImpact();
                   provider.deleteItem(item);
                   Navigator.pop(ctx);
                   Navigator.pop(context);

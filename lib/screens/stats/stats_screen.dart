@@ -193,10 +193,171 @@ class StatsScreen extends StatelessWidget {
                       ),
                 ],
 
+                const SizedBox(height: 24),
+
+                // Giyim başına maliyet (en verimli parçalar)
+                if (allItems.any(
+                  (i) => i.price != null && i.timesWorn > 0,
+                )) ...[
+                  Text(
+                    'Giyim Başına Maliyet',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'En verimli parçaların (fiyat ÷ giyilme)',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...(() {
+                    final withCost =
+                        allItems
+                            .where((i) => i.price != null && i.timesWorn > 0)
+                            .toList()
+                          ..sort(
+                            (a, b) => (a.price! / a.timesWorn).compareTo(
+                              b.price! / b.timesWorn,
+                            ),
+                          );
+                    return withCost.take(5).map((item) {
+                      final costPerWear = item.price! / item.timesWorn;
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(item.name),
+                        subtitle: Text(
+                          '${item.timesWorn} kez giyildi • ₺${item.price!.toStringAsFixed(0)}',
+                        ),
+                        trailing: Text(
+                          '₺${costPerWear.toStringAsFixed(1)}/giyim',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Colors.green,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      );
+                    });
+                  })(),
+                ],
+
+                const SizedBox(height: 24),
+
+                // Mevsimsel özet
+                Builder(
+                  builder: (context) {
+                    final now = DateTime.now();
+                    final currentSeason = _getCurrentSeason(now.month);
+                    final seasonItems = allItems
+                        .where(
+                          (i) =>
+                              i.seasons.contains(currentSeason) ||
+                              i.seasons.isEmpty,
+                        )
+                        .toList();
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bu Mevsim: $currentSeason',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${seasonItems.length} parça bu mevsime uygun',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          children: Categories.all
+                              .map((cat) {
+                                final count = seasonItems
+                                    .where((i) => i.category == cat)
+                                    .length;
+                                if (count == 0) return null;
+                                return Chip(
+                                  label: Text('$cat: $count'),
+                                  visualDensity: VisualDensity.compact,
+                                );
+                              })
+                              .whereType<Widget>()
+                              .toList(),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 24),
+
+                // Uzun süredir giyilmeyenler
+                Builder(
+                  builder: (context) {
+                    final now = DateTime.now();
+                    final forgotten =
+                        allItems.where((i) {
+                            if (i.timesWorn == 0) {
+                              return false; // Zaten "hiç giyilmeyenler"de
+                            }
+                            final daysSinceAdded = now
+                                .difference(i.updatedAt)
+                                .inDays;
+                            return daysSinceAdded > 30;
+                          }).toList()
+                          ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+
+                    if (forgotten.isEmpty) return const SizedBox.shrink();
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Unutulan Parçalar',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '30+ gündür giyilmemiş',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...forgotten.take(5).map((item) {
+                          final days = now.difference(item.updatedAt).inDays;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item.name),
+                            subtitle: Text(item.category),
+                            trailing: Text(
+                              '$days gün',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: Colors.orange),
+                            ),
+                          );
+                        }),
+                      ],
+                    );
+                  },
+                ),
+
                 const SizedBox(height: 32),
               ],
             ),
     );
+  }
+
+  static String _getCurrentSeason(int month) {
+    if (month >= 3 && month <= 5) return 'İlkbahar';
+    if (month >= 6 && month <= 8) return 'Yaz';
+    if (month >= 9 && month <= 11) return 'Sonbahar';
+    return 'Kış';
   }
 }
 

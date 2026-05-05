@@ -13,8 +13,10 @@ SIMULATOR_ID = $(shell xcrun simctl list devices available | grep "$(SIMULATOR_N
 ## Tam akış: derle, emülatörü aç, kur ve çalıştır
 all: run
 
-## Emülatörü aç, uygulamayı derle ve çalıştır
+## Emülatörü aç, eski uygulamayı sil, yeniden derle ve çalıştır
 run: boot
+	xcrun simctl terminate $(SIMULATOR_ID) com.example.gardrop 2>/dev/null || true
+	xcrun simctl uninstall $(SIMULATOR_ID) com.example.gardrop 2>/dev/null || true
 	flutter run --device-id $(SIMULATOR_ID)
 
 ## Sadece derle (release)

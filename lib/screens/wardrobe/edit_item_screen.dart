@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/custom_tags_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/image_service.dart';
 import '../../widgets/color_picker_chips.dart';
@@ -108,10 +109,26 @@ class _EditItemScreenState extends State<EditItemScreen> {
                 labelText: 'Kategori *',
                 border: OutlineInputBorder(),
               ),
-              items: Categories.all
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
+              items: [
+                ...context.read<CustomTagsProvider>().allCategories.map(
+                  (c) => DropdownMenuItem(value: c, child: Text(c)),
+                ),
+                const DropdownMenuItem(
+                  value: '__add_new__',
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 18),
+                      SizedBox(width: 8),
+                      Text('Ekle'),
+                    ],
+                  ),
+                ),
+              ],
               onChanged: (value) {
+                if (value == '__add_new__') {
+                  _showAddCategoryDialog();
+                  return;
+                }
                 setState(() {
                   _selectedCategory = value!;
                   _selectedSubCategory = null;
@@ -149,6 +166,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   ..clear()
                   ..addAll(colors);
               }),
+              imagePath: _imageFile?.path,
             ),
             const SizedBox(height: 16),
 
@@ -325,7 +343,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
       ),
     );
 
-    if (source == null) return;
+    if (source == null || !mounted) return;
 
     File? file;
     if (source == _ImageSourceChoice.camera) {
@@ -334,11 +352,54 @@ class _EditItemScreenState extends State<EditItemScreen> {
       file = await ImageService.pickFromGallery();
     }
 
-    if (file != null) {
+    if (file != null && mounted) {
       final cropped = await ImageService.cropImage(file);
+      if (!mounted) return;
       setState(() {
         _imageFile = cropped ?? file;
         _imageChanged = true;
+      });
+    }
+  }
+
+  Future<void> _showAddCategoryDialog() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yeni Kategori Ekle'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Kategori Adı',
+            hintText: 'ör. Plaj Giyim',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.dispose();
+    });
+
+    if (result != null && result.isNotEmpty) {
+      if (!mounted) return;
+      final provider = context.read<CustomTagsProvider>();
+      await provider.addCategory(result);
+      setState(() {
+        _selectedCategory = result;
+        _selectedSubCategory = null;
       });
     }
   }

@@ -6,9 +6,14 @@ import '../../providers/outfit_provider.dart';
 import '../../services/backup_service.dart';
 import '../../services/seed_service.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -20,7 +25,13 @@ class SettingsScreen extends StatelessWidget {
             leading: const Icon(Icons.backup),
             title: const Text('Yedeği Dışa Aktar'),
             subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
-            onTap: () => _exportBackup(context),
+            onTap: _exportBackup,
+          ),
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: const Text('Yedeği İçe Aktar'),
+            subtitle: const Text('JSON yedek dosyasından verileri geri yükle'),
+            onTap: _importBackup,
           ),
           const Divider(),
 
@@ -29,7 +40,7 @@ class SettingsScreen extends StatelessWidget {
             leading: const Icon(Icons.dataset),
             title: const Text('Test Verisi Yükle'),
             subtitle: const Text('Örnek kıyafetler ve kombinler ekle'),
-            onTap: () => _loadSeedData(context),
+            onTap: _loadSeedData,
           ),
           const Divider(),
 
@@ -52,19 +63,68 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _exportBackup(BuildContext context) async {
+  Future<void> _exportBackup() async {
     try {
       await BackupService.exportBackup();
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Yedekleme hatası: $e')));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Yedekleme hatası: $e')));
     }
   }
 
-  Future<void> _loadSeedData(BuildContext context) async {
+  Future<void> _importBackup() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yedeği İçe Aktar'),
+        content: const Text(
+          'Bir JSON yedek dosyası seçerek verileri geri yükleyebilirsin. '
+          'Mevcut veriler korunur, yeni veriler eklenir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Dosya Seç'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final count = await BackupService.importBackup();
+      if (!mounted) return;
+      if (count > 0) {
+        final wardrobeProvider = context.read<WardrobeProvider>();
+        final outfitProvider = context.read<OutfitProvider>();
+        await wardrobeProvider.loadItems();
+        if (!mounted) return;
+        await outfitProvider.loadOutfits();
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$count öğe içe aktarıldı ✓')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dosya seçilmedi veya veri bulunamadı')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('İçe aktarma hatası: $e')));
+    }
+  }
+
+  Future<void> _loadSeedData() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -85,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
 
     ScaffoldMessenger.of(
       context,
@@ -93,14 +153,18 @@ class SettingsScreen extends StatelessWidget {
 
     try {
       await SeedService.seed();
-      if (!context.mounted) return;
-      await context.read<WardrobeProvider>().loadItems();
-      await context.read<OutfitProvider>().loadOutfits();
+      if (!mounted) return;
+      final wardrobeProvider = context.read<WardrobeProvider>();
+      final outfitProvider = context.read<OutfitProvider>();
+      await wardrobeProvider.loadItems();
+      if (!mounted) return;
+      await outfitProvider.loadOutfits();
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Test verisi yüklendi ✓')));
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Hata: $e')));

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/custom_tags_provider.dart';
 
 /// Desen seçim chip'leri + özel desen ekleme butonu
-class PatternChips extends StatelessWidget {
+class PatternChips extends StatefulWidget {
   final List<String> selected;
   final ValueChanged<List<String>> onChanged;
 
@@ -15,10 +15,20 @@ class PatternChips extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final tagsProvider = context.watch<CustomTagsProvider>();
-    final allPatterns = tagsProvider.allPatterns;
+  State<PatternChips> createState() => _PatternChipsState();
+}
 
+class _PatternChipsState extends State<PatternChips> {
+  late List<String> _allPatterns;
+
+  @override
+  void initState() {
+    super.initState();
+    _allPatterns = context.read<CustomTagsProvider>().allPatterns;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -28,27 +38,26 @@ class PatternChips extends StatelessWidget {
           spacing: 8,
           runSpacing: 4,
           children: [
-            ...allPatterns.map((pattern) {
-              final isSelected = selected.contains(pattern);
+            ..._allPatterns.map((pattern) {
+              final isSelected = widget.selected.contains(pattern);
               return FilterChip(
                 label: Text(pattern),
                 selected: isSelected,
                 onSelected: (value) {
-                  final updated = List<String>.from(selected);
+                  final updated = List<String>.from(widget.selected);
                   if (value) {
                     updated.add(pattern);
                   } else {
                     updated.remove(pattern);
                   }
-                  onChanged(updated);
+                  widget.onChanged(updated);
                 },
               );
             }),
-            // Özel desen ekle butonu
             ActionChip(
               avatar: const Icon(Icons.add, size: 18),
               label: const Text('Ekle'),
-              onPressed: () => _showAddPatternDialog(context, tagsProvider),
+              onPressed: _showAddPatternDialog,
             ),
           ],
         ),
@@ -56,42 +65,44 @@ class PatternChips extends StatelessWidget {
     );
   }
 
-  Future<void> _showAddPatternDialog(
-    BuildContext context,
-    CustomTagsProvider tagsProvider,
-  ) async {
-    final nameController = TextEditingController();
+  Future<void> _showAddPatternDialog() async {
+    final controller = TextEditingController();
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Yeni Desen Ekle'),
         content: TextField(
-          controller: nameController,
+          controller: controller,
           decoration: const InputDecoration(
             labelText: 'Desen Adı',
             hintText: 'ör. Paisley',
             border: OutlineInputBorder(),
           ),
           autofocus: true,
+          onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(ctx, null),
             child: const Text('İptal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Ekle'),
           ),
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.dispose();
+    });
 
-    if (result == true && nameController.text.trim().isNotEmpty) {
-      await tagsProvider.addPattern(nameController.text.trim());
-    }
+    if (result == null || result.isEmpty || !mounted) return;
 
-    nameController.dispose();
+    await context.read<CustomTagsProvider>().addPattern(result);
+    setState(() {
+      _allPatterns = context.read<CustomTagsProvider>().allPatterns;
+    });
   }
 }

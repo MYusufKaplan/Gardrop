@@ -19,8 +19,9 @@ class OutfitProvider extends ChangeNotifier {
   List<Outfit> get outfits {
     var result = _outfits.where((o) {
       if (_showFavoritesOnly && !o.isFavorite) return false;
-      if (_filterOccasion != null && o.occasion != _filterOccasion)
+      if (_filterOccasion != null && o.occasion != _filterOccasion) {
         return false;
+      }
       if (_filterSeason != null && o.season != _filterSeason) return false;
       return true;
     }).toList();

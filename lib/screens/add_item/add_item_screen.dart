@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/custom_tags_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/image_service.dart';
 import '../../widgets/color_picker_chips.dart';
@@ -31,6 +32,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   final List<String> _selectedPatterns = [];
   final List<String> _selectedSeasons = [];
   final List<String> _selectedOccasions = [];
+  DateTime? _purchaseDate;
   bool _isSaving = false;
 
   @override
@@ -79,10 +81,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 labelText: 'Kategori *',
                 border: OutlineInputBorder(),
               ),
-              items: Categories.all
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
+              items: [
+                ...context.read<CustomTagsProvider>().allCategories.map(
+                  (c) => DropdownMenuItem(value: c, child: Text(c)),
+                ),
+                const DropdownMenuItem(
+                  value: '__add_new__',
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 18),
+                      SizedBox(width: 8),
+                      Text('Ekle'),
+                    ],
+                  ),
+                ),
+              ],
               onChanged: (value) {
+                if (value == '__add_new__') {
+                  _showAddCategoryDialog();
+                  return;
+                }
                 setState(() {
                   _selectedCategory = value!;
                   _selectedSubCategory = null;
@@ -120,6 +138,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   ..clear()
                   ..addAll(colors);
               }),
+              imagePath: _imageFile?.path,
             ),
             const SizedBox(height: 16),
 
@@ -169,6 +188,37 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 prefixText: '₺ ',
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+
+            // Satın alma tarihi
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.calendar_today),
+              title: Text(
+                _purchaseDate != null
+                    ? '${_purchaseDate!.day}/${_purchaseDate!.month}/${_purchaseDate!.year}'
+                    : 'Satın Alma Tarihi',
+              ),
+              subtitle: _purchaseDate != null
+                  ? const Text('Tarihi değiştirmek için dokun')
+                  : const Text('Opsiyonel'),
+              trailing: _purchaseDate != null
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() => _purchaseDate = null),
+                    )
+                  : null,
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: _purchaseDate ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now(),
+                  locale: const Locale('tr'),
+                );
+                if (date != null) setState(() => _purchaseDate = date);
+              },
             ),
             const SizedBox(height: 16),
 
@@ -322,7 +372,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       ),
     );
 
-    if (source == null) return;
+    if (source == null || !mounted) return;
 
     File? file;
     if (source == ImageSourceChoice.camera) {
@@ -331,10 +381,53 @@ class _AddItemScreenState extends State<AddItemScreen> {
       file = await ImageService.pickFromGallery();
     }
 
-    if (file != null) {
+    if (file != null && mounted) {
       final cropped = await ImageService.cropImage(file);
+      if (!mounted) return;
       setState(() {
         _imageFile = cropped ?? file;
+      });
+    }
+  }
+
+  Future<void> _showAddCategoryDialog() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yeni Kategori Ekle'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Kategori Adı',
+            hintText: 'ör. Plaj Giyim',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.dispose();
+    });
+
+    if (result != null && result.isNotEmpty) {
+      if (!mounted) return;
+      final provider = context.read<CustomTagsProvider>();
+      await provider.addCategory(result);
+      setState(() {
+        _selectedCategory = result;
+        _selectedSubCategory = null;
       });
     }
   }
@@ -371,6 +464,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ? null
             : _brandController.text.trim(),
         price: price,
+        purchaseDate: _purchaseDate,
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),

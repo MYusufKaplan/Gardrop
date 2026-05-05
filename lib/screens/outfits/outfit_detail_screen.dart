@@ -6,14 +6,22 @@ import 'package:provider/provider.dart';
 import '../../models/outfit.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/export_service.dart';
 import '../../widgets/outfit_collage.dart';
 import '../wardrobe/clothing_detail_screen.dart';
 import 'edit_outfit_screen.dart';
 
-class OutfitDetailScreen extends StatelessWidget {
+class OutfitDetailScreen extends StatefulWidget {
   final Outfit outfit;
 
   const OutfitDetailScreen({super.key, required this.outfit});
+
+  @override
+  State<OutfitDetailScreen> createState() => _OutfitDetailScreenState();
+}
+
+class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
+  final _collageKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -21,8 +29,8 @@ class OutfitDetailScreen extends StatelessWidget {
     final wardrobeProvider = context.watch<WardrobeProvider>();
 
     final currentOutfit = outfitProvider.allOutfits.firstWhere(
-      (o) => o.id == outfit.id,
-      orElse: () => outfit,
+      (o) => o.id == widget.outfit.id,
+      orElse: () => widget.outfit,
     );
 
     final items = wardrobeProvider.getItemsByUids(
@@ -33,6 +41,11 @@ class OutfitDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(currentOutfit.name),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share_outlined),
+            onPressed: _exportCollage,
+            tooltip: 'Paylaş',
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
@@ -54,7 +67,7 @@ class OutfitDetailScreen extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            onPressed: () => _confirmDelete(context, currentOutfit),
+            onPressed: () => _confirmDelete(currentOutfit),
             tooltip: 'Sil',
           ),
         ],
@@ -65,7 +78,10 @@ class OutfitDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Kombin kolaj görünümü
-            OutfitCollage(items: items, height: 320),
+            RepaintBoundary(
+              key: _collageKey,
+              child: OutfitCollage(items: items, height: 320),
+            ),
 
             const SizedBox(height: 16),
 
@@ -180,7 +196,18 @@ class OutfitDetailScreen extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, Outfit outfit) {
+  Future<void> _exportCollage() async {
+    try {
+      await ExportService.exportAndShare(_collageKey);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Paylaşma hatası: $e')));
+    }
+  }
+
+  void _confirmDelete(Outfit outfit) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

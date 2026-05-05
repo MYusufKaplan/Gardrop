@@ -9,6 +9,7 @@ import '../../providers/wardrobe_provider.dart';
 import '../../services/color_harmony_service.dart';
 import '../../services/outfit_suggestion_service.dart';
 import '../../widgets/outfit_collage.dart';
+import 'suggestion_detail_screen.dart';
 
 class SmartSuggestScreen extends StatefulWidget {
   const SmartSuggestScreen({super.key});
@@ -153,6 +154,8 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                         suggestion: _suggestions[index],
                         index: index + 1,
                         onSave: () => _saveOutfit(_suggestions[index]),
+                        occasion: _targetOccasion,
+                        season: _targetSeason,
                       );
                     },
                   ),
@@ -489,11 +492,15 @@ class _SuggestionCard extends StatelessWidget {
   final ScoredOutfit suggestion;
   final int index;
   final VoidCallback onSave;
+  final String? occasion;
+  final String? season;
 
   const _SuggestionCard({
     required this.suggestion,
     required this.index,
     required this.onSave,
+    this.occasion,
+    this.season,
   });
 
   @override
@@ -505,65 +512,76 @@ class _SuggestionCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Kolaj görünümü
-          OutfitCollage(items: suggestion.pieces, height: 220),
-
-          // Puan ve kaydet
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Öneri #$index',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      harmonyText,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
-                    const Spacer(),
-                    _ScoreBadge(score: suggestion.displayScore),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 4,
-                  children: suggestion.pieces
-                      .expand((p) => p.colors.take(1))
-                      .map((c) => c.name)
-                      .toSet()
-                      .map(
-                        (colorName) => Chip(
-                          label: Text(colorName),
-                          visualDensity: VisualDensity.compact,
-                          labelStyle: const TextStyle(fontSize: 11),
-                          padding: EdgeInsets.zero,
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: onSave,
-                    icon: const Icon(Icons.save, size: 18),
-                    label: const Text('Kombini Kaydet'),
-                  ),
-                ),
-              ],
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SuggestionDetailScreen(
+                pieces: suggestion.pieces,
+                displayScore: suggestion.displayScore,
+                occasion: occasion,
+                season: season,
+              ),
             ),
-          ),
-        ],
+          );
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutfitCollage(items: suggestion.pieces, height: 220),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Öneri #$index',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        harmonyText,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                      const Spacer(),
+                      _ScoreBadge(score: suggestion.displayScore),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 4,
+                    children: suggestion.pieces
+                        .expand((p) => p.colors.take(1))
+                        .map((c) => c.name)
+                        .toSet()
+                        .map(
+                          (colorName) => Chip(
+                            label: Text(colorName),
+                            visualDensity: VisualDensity.compact,
+                            labelStyle: const TextStyle(fontSize: 11),
+                            padding: EdgeInsets.zero,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: onSave,
+                      icon: const Icon(Icons.save, size: 18),
+                      label: const Text('Kombini Kaydet'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -5,14 +5,16 @@ import '../constants/colors.dart';
 import '../constants/categories.dart';
 import '../services/database_service.dart';
 
-/// Kullanıcının eklediği özel renkleri ve desenleri yönetir.
+/// Kullanıcının eklediği özel renkleri, desenleri ve kategorileri yönetir.
 /// Bunlar varsayılan listelerin sonuna eklenir.
 class CustomTagsProvider extends ChangeNotifier {
   List<CustomColor> _customColors = [];
   List<String> _customPatterns = [];
+  List<String> _customCategories = [];
 
   List<CustomColor> get customColors => _customColors;
   List<String> get customPatterns => _customPatterns;
+  List<String> get customCategories => _customCategories;
 
   /// Tüm renkler: varsayılan + özel
   Map<String, Color> get allColors {
@@ -28,6 +30,11 @@ class CustomTagsProvider extends ChangeNotifier {
   /// Tüm desenler: varsayılan + özel
   List<String> get allPatterns {
     return [...Patterns.all, ..._customPatterns];
+  }
+
+  /// Tüm kategoriler: varsayılan + özel
+  List<String> get allCategories {
+    return [...Categories.all, ..._customCategories];
   }
 
   Future<void> load() async {
@@ -47,6 +54,12 @@ class CustomTagsProvider extends ChangeNotifier {
         name TEXT NOT NULL UNIQUE
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS custom_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE
+      )
+    ''');
 
     final colorMaps = await db.query('custom_colors');
     _customColors = colorMaps.map((m) {
@@ -57,6 +70,9 @@ class CustomTagsProvider extends ChangeNotifier {
 
     final patternMaps = await db.query('custom_patterns');
     _customPatterns = patternMaps.map((m) => m['name'] as String).toList();
+
+    final categoryMaps = await db.query('custom_categories');
+    _customCategories = categoryMaps.map((m) => m['name'] as String).toList();
 
     notifyListeners();
   }
@@ -99,6 +115,25 @@ class CustomTagsProvider extends ChangeNotifier {
     final db = await DatabaseService.database;
     await db.delete('custom_patterns', where: 'name = ?', whereArgs: [name]);
     _customPatterns.remove(name);
+    notifyListeners();
+  }
+
+  Future<void> addCategory(String name) async {
+    if (allCategories.contains(name)) return;
+
+    final db = await DatabaseService.database;
+    await db.insert('custom_categories', {
+      'name': name,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+
+    _customCategories.add(name);
+    notifyListeners();
+  }
+
+  Future<void> removeCategory(String name) async {
+    final db = await DatabaseService.database;
+    await db.delete('custom_categories', where: 'name = ?', whereArgs: [name]);
+    _customCategories.remove(name);
     notifyListeners();
   }
 }

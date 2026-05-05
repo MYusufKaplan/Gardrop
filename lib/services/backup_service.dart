@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
 
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
@@ -36,6 +38,131 @@ class BackupService {
     await Share.shareXFiles([XFile(file.path)], subject: 'Gardırop Yedeği');
   }
 
+  /// JSON yedek dosyasını içe aktar
+  static Future<int> importBackup() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+
+    if (result == null || result.files.isEmpty) {
+      return 0;
+    }
+
+    final filePath = result.files.single.path;
+    if (filePath == null) return 0;
+
+    final file = File(filePath);
+    final jsonStr = await file.readAsString();
+    final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+
+    int importedCount = 0;
+
+    // Kıyafetleri içe aktar
+    if (data['clothes'] != null) {
+      final clothesList = data['clothes'] as List<dynamic>;
+      for (final itemJson in clothesList) {
+        final map = itemJson as Map<String, dynamic>;
+        final item = _clothingFromJson(map);
+        await _db.saveClothingItem(item);
+        importedCount++;
+      }
+    }
+
+    // Kombinleri içe aktar
+    if (data['outfits'] != null) {
+      final outfitsList = data['outfits'] as List<dynamic>;
+      for (final outfitJson in outfitsList) {
+        final map = outfitJson as Map<String, dynamic>;
+        final outfit = _outfitFromJson(map);
+        await _db.saveOutfit(outfit);
+        importedCount++;
+      }
+    }
+
+    return importedCount;
+  }
+
+  static ClothingItem _clothingFromJson(Map<String, dynamic> map) {
+    // Renkleri parse et — yeni format: [{name, hex}] veya eski format: [string]
+    List<ClothingColor> colors = [];
+    if (map['colors'] != null) {
+      final colorsList = map['colors'];
+      if (colorsList is List) {
+        for (final c in colorsList) {
+          if (c is Map<String, dynamic>) {
+            colors.add(
+              ClothingColor(
+                name: c['name'] as String? ?? '',
+                hex: c['hex'] as String? ?? '808080',
+              ),
+            );
+          } else if (c is String) {
+            colors.add(ClothingColor(name: c, hex: '808080'));
+          }
+        }
+      }
+    }
+
+    return ClothingItem(
+      uid: map['uid'] as String? ?? const Uuid().v4(),
+      name: map['name'] as String? ?? 'İsimsiz',
+      imagePath: map['imagePath'] as String? ?? '',
+      category: map['category'] as String? ?? 'Diğer',
+      subCategory: map['subCategory'] as String?,
+      colors: colors,
+      patterns: _parseStringList(map['patterns']),
+      brand: map['brand'] as String?,
+      seasons: _parseStringList(map['seasons']),
+      occasions: _parseStringList(map['occasions']),
+      price: (map['price'] as num?)?.toDouble(),
+      purchaseDate: map['purchaseDate'] != null
+          ? DateTime.tryParse(map['purchaseDate'] as String)
+          : null,
+      notes: map['notes'] as String?,
+      isFavorite: map['isFavorite'] == true || map['isFavorite'] == 1,
+      isArchived: map['isArchived'] == true || map['isArchived'] == 1,
+      timesWorn: (map['timesWorn'] as num?)?.toInt() ?? 0,
+      createdAt: map['createdAt'] != null
+          ? DateTime.parse(map['createdAt'] as String)
+          : DateTime.now(),
+      updatedAt: map['updatedAt'] != null
+          ? DateTime.parse(map['updatedAt'] as String)
+          : DateTime.now(),
+    );
+  }
+
+  static Outfit _outfitFromJson(Map<String, dynamic> map) {
+    return Outfit(
+      uid: map['uid'] as String? ?? const Uuid().v4(),
+      name: map['name'] as String? ?? 'İsimsiz Kombin',
+      clothingItemUids: _parseStringList(map['clothingItemUids']),
+      occasion: map['occasion'] as String?,
+      season: map['season'] as String?,
+      notes: map['notes'] as String?,
+      rating: (map['rating'] as num?)?.toInt() ?? 0,
+      isFavorite: map['isFavorite'] == true || map['isFavorite'] == 1,
+      timesWorn: (map['timesWorn'] as num?)?.toInt() ?? 0,
+      createdAt: map['createdAt'] != null
+          ? DateTime.parse(map['createdAt'] as String)
+          : DateTime.now(),
+      updatedAt: map['updatedAt'] != null
+          ? DateTime.parse(map['updatedAt'] as String)
+          : DateTime.now(),
+    );
+  }
+
+  static List<String> _parseStringList(dynamic value) {
+    if (value == null) return [];
+    if (value is List) {
+      return value.map((e) => e.toString()).toList();
+    }
+    if (value is String && value.isNotEmpty) {
+      return value.split(',');
+    }
+    return [];
+  }
+
   static Map<String, dynamic> _clothingToJson(ClothingItem item) {
     return {
       'uid': item.uid,
@@ -43,7 +170,7 @@ class BackupService {
       'imagePath': item.imagePath,
       'category': item.category,
       'subCategory': item.subCategory,
-      'colors': item.colors,
+      'colors': item.colors.map((c) => {'name': c.name, 'hex': c.hex}).toList(),
       'patterns': item.patterns,
       'brand': item.brand,
       'seasons': item.seasons,

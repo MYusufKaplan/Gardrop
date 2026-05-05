@@ -9,7 +9,6 @@ class Categories {
     'Çanta',
     'Aksesuar',
     'Eşarp',
-    'İç Giyim',
     'Spor Giyim',
     'Diğer',
   ];
@@ -48,7 +47,6 @@ class Categories {
       'Saat',
     ],
     'Eşarp': ['Şal', 'İpek Eşarp', 'Pamuk Eşarp', 'Şifon', 'Bone'],
-    'İç Giyim': ['Pijama', 'Gecelik'],
     'Spor Giyim': ['Spor Sütyeni', 'Spor Tayt', 'Spor Tişört'],
   };
 }
