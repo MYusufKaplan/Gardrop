@@ -9,6 +9,8 @@ class Outfit {
   String? occasion;
   String? season;
   String? notes;
+  String? folder;
+  String? mannequinImagePath;
   int rating;
   bool isFavorite;
   int timesWorn;
@@ -23,6 +25,8 @@ class Outfit {
     this.occasion,
     this.season,
     this.notes,
+    this.folder,
+    this.mannequinImagePath,
     this.rating = 0,
     this.isFavorite = false,
     this.timesWorn = 0,
@@ -39,6 +43,8 @@ class Outfit {
       'occasion': occasion,
       'season': season,
       'notes': notes,
+      'folder': folder,
+      'mannequinImagePath': mannequinImagePath,
       'rating': rating,
       'isFavorite': isFavorite ? 1 : 0,
       'timesWorn': timesWorn,
@@ -58,6 +64,8 @@ class Outfit {
       occasion: map['occasion'] as String?,
       season: map['season'] as String?,
       notes: map['notes'] as String?,
+      folder: map['folder'] as String?,
+      mannequinImagePath: map['mannequinImagePath'] as String?,
       rating: (map['rating'] as int?) ?? 0,
       isFavorite: (map['isFavorite'] as int?) == 1,
       timesWorn: (map['timesWorn'] as int?) ?? 0,
@@ -74,6 +82,8 @@ class Outfit {
       'occasion': occasion,
       'season': season,
       'notes': notes,
+      'folder': folder,
+      'mannequinImagePath': mannequinImagePath,
       'rating': rating,
       'isFavorite': isFavorite,
       'timesWorn': timesWorn,

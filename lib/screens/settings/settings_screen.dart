@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:web/web.dart' as web;
 
+import '../../models/clothing_item.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../providers/outfit_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/backup_service.dart';
-import '../../services/seed_service.dart';
+import '../../services/weather_service.dart';
+import '../../widgets/server_image.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,48 +20,128 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  bool _needsBackfill(ClothingItem item) {
+    if (item.isArchived) return false;
+    return item.fit == null ||
+        item.fit!.isEmpty ||
+        item.fabric == null ||
+        item.fabric!.isEmpty ||
+        item.subCategory == null ||
+        item.subCategory!.isEmpty ||
+        item.colors.isEmpty ||
+        item.patterns.isEmpty ||
+        item.seasons.isEmpty ||
+        item.occasions.isEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final wardrobe = context.watch<WardrobeProvider>();
+    final missingCount = wardrobe.allItems.where(_needsBackfill).length;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
         children: [
+          const _SectionHeader(title: 'AI Araçları'),
+          ListTile(
+            leading: const Icon(LucideIcons.sparkles),
+            title: const Text('Eksik Bilgileri AI ile Doldur'),
+            subtitle: Text(
+              missingCount == 0
+                  ? 'Tüm kıyafetlerin bilgileri tam ✓'
+                  : '$missingCount kıyafette eksik alan var (kesim, kumaş, renk vb.)',
+            ),
+            onTap: missingCount == 0
+                ? null
+                : () => _runAiBackfill(missingCount),
+          ),
+          ListTile(
+            leading: const Icon(LucideIcons.shieldAlert),
+            title: const Text('Etiket Tutarlılık Denetimi'),
+            subtitle: const Text(
+              'Olası yanlış sezon, kumaş veya kesim etiketlerini inceleyip onayla',
+            ),
+            onTap: _runTagAudit,
+          ),
+          const Divider(),
+
           const _SectionHeader(title: 'Veri Yönetimi'),
           ListTile(
-            leading: const Icon(Icons.backup),
+            leading: const Icon(LucideIcons.upload),
             title: const Text('Yedeği Dışa Aktar'),
             subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
             onTap: _exportBackup,
           ),
           ListTile(
-            leading: const Icon(Icons.restore),
+            leading: const Icon(LucideIcons.download),
             title: const Text('Yedeği İçe Aktar'),
             subtitle: const Text('JSON yedek dosyasından verileri geri yükle'),
             onTap: _importBackup,
           ),
           const Divider(),
 
-          const _SectionHeader(title: 'Geliştirici'),
+          const _SectionHeader(title: 'Tercihler'),
+          Builder(
+            builder: (context) {
+              final profile = context.watch<ProfileProvider>();
+              return ListTile(
+                leading: const Icon(LucideIcons.user),
+                title: const Text('Stil Profili'),
+                subtitle: Text(
+                  profile.isMen
+                      ? 'Erkek (erkek manken, tesettür gizli)'
+                      : 'Kadın (kadın manken, tesettür seçeneği açık)',
+                ),
+                trailing: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'women', label: Text('Kadın')),
+                    ButtonSegment(value: 'men', label: Text('Erkek')),
+                  ],
+                  selected: {profile.gender},
+                  onSelectionChanged: (s) async {
+                    try {
+                      await profile.setGender(s.first);
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Profil güncellenemedi: $e')),
+                      );
+                    }
+                  },
+                ),
+              );
+            },
+          ),
           ListTile(
-            leading: const Icon(Icons.dataset),
-            title: const Text('Test Verisi Yükle'),
-            subtitle: const Text('Örnek kıyafetler ve kombinler ekle'),
-            onTap: _loadSeedData,
+            leading: const Icon(LucideIcons.cloudSun),
+            title: const Text('Hava Durumu Şehri'),
+            subtitle: Text(WeatherService.getSavedCity()),
+            onTap: _editWeatherCity,
+          ),
+          const Divider(),
+
+          const _SectionHeader(title: 'Hesap'),
+          ListTile(
+            leading: const Icon(LucideIcons.logOut),
+            title: const Text('Çıkış Yap'),
+            subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
+            onTap: () => web.window.location.assign('/api/logout'),
           ),
           const Divider(),
 
           const _SectionHeader(title: 'Hakkında'),
           ListTile(
-            leading: const Icon(Icons.info_outline),
+            leading: const Icon(LucideIcons.info),
             title: const Text('Gardırop'),
             subtitle: const Text('Sürüm 1.0.0'),
           ),
           ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
+            leading: const Icon(LucideIcons.shieldCheck),
             title: const Text('Gizlilik'),
             subtitle: const Text(
-              'Tüm veriler telefonunda saklanır. '
-              'Hiçbir veri internete gönderilmez.',
+              'Veriler sunucuda saklanır. Sadece sen erişebilirsin.',
             ),
           ),
         ],
@@ -124,50 +210,421 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _loadSeedData() async {
+  Future<void> _editWeatherCity() async {
+    final controller = TextEditingController(
+      text: WeatherService.getSavedCity(),
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hava Durumu Şehri'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Şehir adı',
+            hintText: 'ör. Istanbul, Ankara, Izmir',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+    if (result != null && result.isNotEmpty && mounted) {
+      WeatherService.setSavedCity(result);
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Şehir "$result" olarak güncellendi ✓')),
+      );
+    }
+  }
+
+  Future<void> _runAiBackfill(int totalMissing) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Test Verisi Yükle'),
-        content: const Text(
-          'Örnek kıyafetler ve kombinler eklenecek. Devam etmek istiyor musun?',
+        title: const Text('Eksik Bilgileri Doldur'),
+        content: Text(
+          '$totalMissing kıyafetin fotoğrafları AI ile incelenip yalnızca boş bırakılmış alanlar '
+          '(kesim, kumaş, alt kategori, renk, desen, mevsim, kullanım) doldurulacak.\n\n'
+          'Halihazırda girilmiş bilgilerin üzerine yazılmaz.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('İptal'),
           ),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Yükle'),
+            icon: const Icon(LucideIcons.sparkles, size: 16),
+            label: const Text('Başlat'),
           ),
         ],
       ),
     );
-
     if (confirmed != true || !mounted) return;
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Test verisi yükleniyor...')));
+    final progressNotifier = ValueNotifier<String>(
+      '0 / $totalMissing kıyafet işleniyor...',
+    );
+    bool cancelled = false;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('AI Doldurma Devam Ediyor'),
+          content: ValueListenableBuilder<String>(
+            valueListenable: progressNotifier,
+            builder: (_, msg, _) => Row(
+              children: [
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Text(msg)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                cancelled = true;
+                progressNotifier.value = 'Mevcut grup tamamlanınca durdurulacak...';
+              },
+              child: const Text('Durdur'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final visitedUids = <String>[];
+    int totalUpdated = 0;
+    int totalProcessed = 0;
+    String? errorMsg;
 
     try {
-      await SeedService.seed();
-      if (!mounted) return;
-      final wardrobeProvider = context.read<WardrobeProvider>();
-      final outfitProvider = context.read<OutfitProvider>();
-      await wardrobeProvider.loadItems();
-      if (!mounted) return;
-      await outfitProvider.loadOutfits();
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Test verisi yüklendi ✓')));
+      while (!cancelled) {
+        final res = await ApiService.backfillMissingFields(
+          limit: 3,
+          skipUids: visitedUids,
+        );
+        final processed = (res['processed'] as num?)?.toInt() ?? 0;
+        final updated = (res['updated'] as num?)?.toInt() ?? 0;
+        final remaining = (res['remaining'] as num?)?.toInt() ?? 0;
+        final uids = (res['processedUids'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .toList();
+
+        visitedUids.addAll(uids);
+        totalUpdated += updated;
+        totalProcessed += processed;
+
+        progressNotifier.value =
+            '$totalProcessed / $totalMissing kıyafet işlendi ($totalUpdated güncellendi)...';
+
+        if (remaining <= 0 || processed == 0 || cancelled) break;
+      }
+
+      if (mounted) {
+        await context.read<WardrobeProvider>().loadItems();
+      }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Hata: $e')));
+      errorMsg = e.toString();
+    } finally {
+      progressNotifier.dispose();
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
+
+    if (!mounted) return;
+    if (errorMsg != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata ($totalUpdated güncellendi): $errorMsg')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cancelled
+                ? 'Durduruldu ($totalUpdated kıyafet güncellendi)'
+                : '$totalUpdated kıyafetin eksik bilgileri dolduruldu ✓',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// #9 Her düzeltme için onay isteyen etiket tutarlılık denetimi.
+  Future<void> _runTagAudit() async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Expanded(child: Text('Gardırop etiketleri denetleniyor...')),
+          ],
+        ),
+      ),
+    );
+
+    List<Map<String, dynamic>> issues = [];
+    String? error;
+    try {
+      final res = await ApiService.auditWardrobe();
+      issues = (res['issues'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
+
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Denetim hatası: $error')),
+      );
+      return;
+    }
+
+    if (issues.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tutarsız etiket bulunamadı, harika görünüyor ✓'),
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _TagAuditReviewSheet(initialIssues: issues),
+    );
+  }
+}
+
+class _TagAuditReviewSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> initialIssues;
+
+  const _TagAuditReviewSheet({required this.initialIssues});
+
+  @override
+  State<_TagAuditReviewSheet> createState() => _TagAuditReviewSheetState();
+}
+
+class _TagAuditReviewSheetState extends State<_TagAuditReviewSheet> {
+  late List<Map<String, dynamic>> _issues;
+
+  @override
+  void initState() {
+    super.initState();
+    _issues = List.from(widget.initialIssues);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wardrobe = context.watch<WardrobeProvider>();
+    final byUid = <String, ClothingItem>{
+      for (final i in wardrobe.allItems) i.uid: i,
+    };
+
+    return SafeArea(
+      child: DraggableScrollableSheet(
+        initialChildSize: 0.75,
+        minChildSize: 0.4,
+        maxChildSize: 0.92,
+        expand: false,
+        builder: (_, controller) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Etiket Denetimi (${_issues.length} öneri)',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Kapat'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _issues.isEmpty
+                  ? const Center(child: Text('Tüm öneriler incelendi ✓'))
+                  : ListView.builder(
+                      controller: controller,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _issues.length,
+                      itemBuilder: (_, idx) {
+                        final iss = _issues[idx];
+                        final item = byUid[iss['itemUid'] as String? ?? ''];
+                        if (item == null) return const SizedBox.shrink();
+                        final field = iss['field'] as String? ?? '';
+                        final currentVal =
+                            iss['currentValue'] as String? ?? '(boş)';
+                        final suggestedVal =
+                            iss['suggestedValue'] as String? ?? '';
+                        final reason = iss['reason'] as String? ?? '';
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: ServerImage(
+                                        imagePath: item.imagePath,
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.name,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleSmall,
+                                          ),
+                                          Text(
+                                            '$field: $currentVal → $suggestedVal',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (reason.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    reason,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () {
+                                        setState(() => _issues.removeAt(idx));
+                                      },
+                                      child: const Text('Reddet'),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    FilledButton.tonal(
+                                      onPressed: () =>
+                                          _applyFix(idx, item, field, suggestedVal),
+                                      child: const Text('Onayla'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _applyFix(
+    int idx,
+    ClothingItem item,
+    String field,
+    String suggestedVal,
+  ) async {
+    final provider = context.read<WardrobeProvider>();
+    switch (field) {
+      case 'subCategory':
+        item.subCategory = suggestedVal;
+        break;
+      case 'fit':
+        item.fit = suggestedVal;
+        break;
+      case 'fabric':
+        item.fabric = suggestedVal;
+        break;
+      case 'season':
+        item.seasons = suggestedVal
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        break;
+      case 'occasion':
+        item.occasions = suggestedVal
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        break;
+      case 'pattern':
+        item.patterns = suggestedVal
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        break;
+    }
+    await provider.updateItem(item);
+    if (mounted) {
+      setState(() => _issues.removeAt(idx));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${item.name} güncellendi ✓')),
+      );
     }
   }
 }

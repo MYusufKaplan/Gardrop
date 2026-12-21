@@ -1,14 +1,14 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
-/// Kombin kolajını görüntü olarak dışa aktarma ve paylaşma servisi.
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
+
+/// Kombin kolajını görüntü olarak dışa aktarma servisi (web).
 class ExportService {
-  /// RepaintBoundary key'ini kullanarak widget'ı görüntüye çevirir ve paylaşır.
+  /// RepaintBoundary key'ini kullanarak widget'ı görüntüye çevirir ve indirir.
   static Future<void> exportAndShare(GlobalKey repaintKey) async {
     final boundary =
         repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
@@ -23,12 +23,16 @@ class ExportService {
     }
 
     final bytes = byteData.buffer.asUint8List();
-    final dir = await getTemporaryDirectory();
-    final file = File(
-      '${dir.path}/kombin_${DateTime.now().millisecondsSinceEpoch}.png',
-    );
-    await file.writeAsBytes(bytes);
 
-    await Share.shareXFiles([XFile(file.path)], subject: 'Kombini Paylaş');
+    // Web: trigger download
+    final blob = html.Blob([bytes], 'image/png');
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: url)
+      ..setAttribute(
+        'download',
+        'kombin_${DateTime.now().millisecondsSinceEpoch}.png',
+      )
+      ..click();
+    html.Url.revokeObjectUrl(url);
   }
 }

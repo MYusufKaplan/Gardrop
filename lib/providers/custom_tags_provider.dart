@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
 
 import '../constants/colors.dart';
 import '../constants/categories.dart';
-import '../services/database_service.dart';
+import '../services/api_service.dart';
 
 /// Kullanıcının eklediği özel renkleri, desenleri ve kategorileri yönetir.
 /// Bunlar varsayılan listelerin sonuna eklenir.
@@ -38,63 +37,34 @@ class CustomTagsProvider extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final db = await DatabaseService.database;
+    final data = await ApiService.getCustomTags();
 
-    // Tabloyu oluştur (yoksa)
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS custom_colors (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE,
-        hex TEXT NOT NULL
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS custom_patterns (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE
-      )
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS custom_categories (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE
-      )
-    ''');
-
-    final colorMaps = await db.query('custom_colors');
-    _customColors = colorMaps.map((m) {
+    final colorsList = data['colors'] as List<dynamic>? ?? [];
+    _customColors = colorsList.map((m) {
       final hex = m['hex'] as String;
       final colorValue = int.parse(hex, radix: 16);
       return CustomColor(name: m['name'] as String, color: Color(colorValue));
     }).toList();
 
-    final patternMaps = await db.query('custom_patterns');
-    _customPatterns = patternMaps.map((m) => m['name'] as String).toList();
-
-    final categoryMaps = await db.query('custom_categories');
-    _customCategories = categoryMaps.map((m) => m['name'] as String).toList();
+    _customPatterns = (data['patterns'] as List<dynamic>? ?? []).cast<String>();
+    _customCategories = (data['categories'] as List<dynamic>? ?? [])
+        .cast<String>();
 
     notifyListeners();
   }
 
   Future<void> addColor(String name, Color color) async {
-    // Zaten varsa ekleme
     if (allColors.containsKey(name)) return;
 
-    final db = await DatabaseService.database;
     final hex = color.toARGB32().toRadixString(16).padLeft(8, '0');
-    await db.insert('custom_colors', {
-      'name': name,
-      'hex': hex,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await ApiService.addCustomColor(name, hex);
 
     _customColors.add(CustomColor(name: name, color: color));
     notifyListeners();
   }
 
   Future<void> removeColor(String name) async {
-    final db = await DatabaseService.database;
-    await db.delete('custom_colors', where: 'name = ?', whereArgs: [name]);
+    await ApiService.removeCustomColor(name);
     _customColors.removeWhere((c) => c.name == name);
     notifyListeners();
   }
@@ -102,18 +72,13 @@ class CustomTagsProvider extends ChangeNotifier {
   Future<void> addPattern(String name) async {
     if (allPatterns.contains(name)) return;
 
-    final db = await DatabaseService.database;
-    await db.insert('custom_patterns', {
-      'name': name,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-
+    await ApiService.addCustomPattern(name);
     _customPatterns.add(name);
     notifyListeners();
   }
 
   Future<void> removePattern(String name) async {
-    final db = await DatabaseService.database;
-    await db.delete('custom_patterns', where: 'name = ?', whereArgs: [name]);
+    await ApiService.removeCustomPattern(name);
     _customPatterns.remove(name);
     notifyListeners();
   }
@@ -121,18 +86,13 @@ class CustomTagsProvider extends ChangeNotifier {
   Future<void> addCategory(String name) async {
     if (allCategories.contains(name)) return;
 
-    final db = await DatabaseService.database;
-    await db.insert('custom_categories', {
-      'name': name,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-
+    await ApiService.addCustomCategory(name);
     _customCategories.add(name);
     notifyListeners();
   }
 
   Future<void> removeCategory(String name) async {
-    final db = await DatabaseService.database;
-    await db.delete('custom_categories', where: 'name = ?', whereArgs: [name]);
+    await ApiService.removeCustomCategory(name);
     _customCategories.remove(name);
     notifyListeners();
   }

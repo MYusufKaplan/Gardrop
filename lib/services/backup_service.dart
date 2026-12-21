@@ -1,22 +1,20 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
 
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'database_service.dart';
 
-/// Yedekleme ve geri yükleme servisi
-/// Verileri JSON olarak dışa aktarır, Dosyalar uygulamasına kaydeder
+/// Yedekleme ve geri yükleme servisi (web uyumlu)
 class BackupService {
   static final _db = DatabaseService();
 
-  /// Tüm verileri JSON olarak dışa aktar ve paylaş
+  /// Tüm verileri JSON olarak dışa aktar — web'de dosya indirme olarak çalışır
   static Future<void> exportBackup() async {
     final clothes = await _db.getAllClothingItems();
     final outfits = await _db.getAllOutfits();
@@ -30,12 +28,17 @@ class BackupService {
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
 
-    final dir = await getTemporaryDirectory();
-    final dateStr = DateFormat('yyyy-MM-dd_HH-mm').format(DateTime.now());
-    final file = File('${dir.path}/gardrop_yedek_$dateStr.json');
-    await file.writeAsString(jsonStr);
-
-    await Share.shareXFiles([XFile(file.path)], subject: 'Gardırop Yedeği');
+    // Web: trigger download
+    final bytes = utf8.encode(jsonStr);
+    final blob = html.Blob([bytes], 'application/json');
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final anchor = html.AnchorElement(href: url)
+      ..setAttribute('download', 'gardrop_yedek_$dateStr.json')
+      ..click();
+    html.Url.revokeObjectUrl(url);
   }
 
   /// JSON yedek dosyasını içe aktar
@@ -43,17 +46,17 @@ class BackupService {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
+      withData: true,
     );
 
     if (result == null || result.files.isEmpty) {
       return 0;
     }
 
-    final filePath = result.files.single.path;
-    if (filePath == null) return 0;
+    final fileBytes = result.files.single.bytes;
+    if (fileBytes == null) return 0;
 
-    final file = File(filePath);
-    final jsonStr = await file.readAsString();
+    final jsonStr = utf8.decode(fileBytes);
     final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
     int importedCount = 0;
@@ -84,7 +87,6 @@ class BackupService {
   }
 
   static ClothingItem _clothingFromJson(Map<String, dynamic> map) {
-    // Renkleri parse et — yeni format: [{name, hex}] veya eski format: [string]
     List<ClothingColor> colors = [];
     if (map['colors'] != null) {
       final colorsList = map['colors'];
@@ -110,6 +112,8 @@ class BackupService {
       imagePath: map['imagePath'] as String? ?? '',
       category: map['category'] as String? ?? 'Diğer',
       subCategory: map['subCategory'] as String?,
+      fit: map['fit'] as String?,
+      fabric: map['fabric'] as String?,
       colors: colors,
       patterns: _parseStringList(map['patterns']),
       brand: map['brand'] as String?,
@@ -122,6 +126,7 @@ class BackupService {
       notes: map['notes'] as String?,
       isFavorite: map['isFavorite'] == true || map['isFavorite'] == 1,
       isArchived: map['isArchived'] == true || map['isArchived'] == 1,
+      isWishlist: map['isWishlist'] == true || map['isWishlist'] == 1,
       timesWorn: (map['timesWorn'] as num?)?.toInt() ?? 0,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
@@ -140,6 +145,7 @@ class BackupService {
       occasion: map['occasion'] as String?,
       season: map['season'] as String?,
       notes: map['notes'] as String?,
+      folder: map['folder'] as String?,
       rating: (map['rating'] as num?)?.toInt() ?? 0,
       isFavorite: map['isFavorite'] == true || map['isFavorite'] == 1,
       timesWorn: (map['timesWorn'] as num?)?.toInt() ?? 0,
@@ -170,6 +176,8 @@ class BackupService {
       'imagePath': item.imagePath,
       'category': item.category,
       'subCategory': item.subCategory,
+      'fit': item.fit,
+      'fabric': item.fabric,
       'colors': item.colors.map((c) => {'name': c.name, 'hex': c.hex}).toList(),
       'patterns': item.patterns,
       'brand': item.brand,
@@ -180,6 +188,7 @@ class BackupService {
       'notes': item.notes,
       'isFavorite': item.isFavorite,
       'isArchived': item.isArchived,
+      'isWishlist': item.isWishlist,
       'timesWorn': item.timesWorn,
       'createdAt': item.createdAt.toIso8601String(),
       'updatedAt': item.updatedAt.toIso8601String(),
@@ -194,6 +203,7 @@ class BackupService {
       'occasion': outfit.occasion,
       'season': outfit.season,
       'notes': outfit.notes,
+      'folder': outfit.folder,
       'rating': outfit.rating,
       'isFavorite': outfit.isFavorite,
       'timesWorn': outfit.timesWorn,

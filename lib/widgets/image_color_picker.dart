@@ -1,8 +1,12 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:lucide_icons/lucide_icons.dart';
+
+import '../services/api_service.dart';
+import 'server_image.dart';
 
 /// Fotoğraftan renk seçme (eyedropper) widget'ı.
 /// Kullanıcı fotoğrafa dokunarak piksel rengini seçer.
@@ -29,8 +33,10 @@ class _ImageColorPickerState extends State<ImageColorPicker> {
   }
 
   Future<void> _loadImage() async {
-    final file = File(widget.imagePath);
-    final bytes = await file.readAsBytes();
+    final response = await http.get(
+      Uri.parse(ApiService.getImageUrl(widget.imagePath)),
+    );
+    final bytes = response.bodyBytes;
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     final image = frame.image;
@@ -126,7 +132,7 @@ class _ImageColorPickerState extends State<ImageColorPicker> {
           if (_pickedColor != Colors.transparent)
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, _pickedColor),
-              icon: const Icon(Icons.check, size: 18),
+              icon: const Icon(LucideIcons.check, size: 18),
               label: const Text('Seç'),
             ),
           const SizedBox(width: 8),
@@ -141,8 +147,8 @@ class _ImageColorPickerState extends State<ImageColorPicker> {
                   child: GestureDetector(
                     onTapDown: _onTapDown,
                     onPanUpdate: _onPanUpdate,
-                    child: Image.file(
-                      File(widget.imagePath),
+                    child: ServerImage(
+                      imagePath: widget.imagePath,
                       key: _imageKey,
                       fit: BoxFit.contain,
                     ),

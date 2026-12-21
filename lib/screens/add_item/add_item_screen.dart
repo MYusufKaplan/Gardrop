@@ -1,18 +1,39 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/custom_tags_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../widgets/color_picker_chips.dart';
 import '../../widgets/pattern_chips.dart';
+import '../../widgets/server_image.dart';
 
 class AddItemScreen extends StatefulWidget {
-  const AddItemScreen({super.key});
+  final bool initialIsWishlist;
+  final String? initialName;
+  final String? initialCategory;
+  final String? initialSubCategory;
+  final String? initialFit;
+  final String? initialFabric;
+  final String? initialColorName;
+  final String? initialColorHex;
+
+  const AddItemScreen({
+    super.key,
+    this.initialIsWishlist = false,
+    this.initialName,
+    this.initialCategory,
+    this.initialSubCategory,
+    this.initialFit,
+    this.initialFabric,
+    this.initialColorName,
+    this.initialColorHex,
+  });
 
   @override
   State<AddItemScreen> createState() => _AddItemScreenState();
@@ -24,16 +45,60 @@ class _AddItemScreenState extends State<AddItemScreen> {
   final _brandController = TextEditingController();
   final _priceController = TextEditingController();
   final _notesController = TextEditingController();
+  final _scrapeUrlController = TextEditingController();
 
-  File? _imageFile;
+  String? _imagePath;
+  String? _originalImagePath;
   String _selectedCategory = Categories.all.first;
   String? _selectedSubCategory;
+  String? _selectedFit;
+  String? _selectedFabric;
+  late bool _isWishlist;
   final List<ClothingColor> _selectedColors = [];
   final List<String> _selectedPatterns = [];
   final List<String> _selectedSeasons = [];
   final List<String> _selectedOccasions = [];
   DateTime? _purchaseDate;
   bool _isSaving = false;
+  bool _isAiAnalyzing = false;
+  bool _isTouchingUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isWishlist = widget.initialIsWishlist;
+    if (widget.initialName != null && widget.initialName!.isNotEmpty) {
+      _nameController.text = widget.initialName!;
+    }
+    if (widget.initialCategory != null &&
+        Categories.all.contains(widget.initialCategory)) {
+      _selectedCategory = widget.initialCategory!;
+      final subs = Categories.subCategories[_selectedCategory];
+      if (subs != null &&
+          widget.initialSubCategory != null &&
+          subs.contains(widget.initialSubCategory)) {
+        _selectedSubCategory = widget.initialSubCategory;
+      }
+    }
+    if (widget.initialFit != null && Fits.all.contains(widget.initialFit)) {
+      _selectedFit = widget.initialFit;
+    }
+    if (widget.initialFabric != null &&
+        Fabrics.all.contains(widget.initialFabric)) {
+      _selectedFabric = widget.initialFabric;
+    }
+    if (widget.initialColorName != null &&
+        widget.initialColorName!.isNotEmpty &&
+        widget.initialColorHex != null &&
+        widget.initialColorHex!.isNotEmpty) {
+      _selectedColors.add(
+        ClothingColor(
+          name: widget.initialColorName!,
+          hex: widget.initialColorHex!.replaceAll('#', ''),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -41,6 +106,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     _brandController.dispose();
     _priceController.dispose();
     _notesController.dispose();
+    _scrapeUrlController.dispose();
     super.dispose();
   }
 
@@ -55,7 +121,118 @@ class _AddItemScreenState extends State<AddItemScreen> {
           children: [
             // Fotoğraf seçimi
             _buildImagePicker(),
-            const SizedBox(height: 20),
+            if (_imagePath != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isTouchingUp ? null : _runTouchUp,
+                      icon: _isTouchingUp
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(LucideIcons.wand2, size: 18),
+                      label: Text(
+                        _isTouchingUp
+                            ? 'Oluşturuluyor...'
+                            : 'Stüdyo Fotoğrafı',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isAiAnalyzing ? null : _runAutoTag,
+                      icon: _isAiAnalyzing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(LucideIcons.sparkles, size: 18),
+                      label: Text(
+                        _isAiAnalyzing
+                            ? 'Analiz ediliyor...'
+                            : 'AI ile Doldur',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_originalImagePath != null &&
+                  _originalImagePath != _imagePath)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _isTouchingUp
+                        ? null
+                        : () => setState(() => _imagePath = _originalImagePath),
+                    icon: const Icon(LucideIcons.undo2, size: 16),
+                    label: const Text('Orijinale Dön'),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 16),
+
+            // Wishlist toggle
+            Card(
+              margin: EdgeInsets.zero,
+              child: SwitchListTile(
+                title: const Text('Wishlist (Almayı Düşünüyorum)'),
+                subtitle: const Text(
+                  'Gardıroba eklenmeden kombin uyumu ve değer karnesi hesapla',
+                ),
+                secondary: const Icon(LucideIcons.shoppingBag),
+                value: _isWishlist,
+                onChanged: (v) => setState(() => _isWishlist = v),
+              ),
+            ),
+
+            if (_isWishlist) ...[
+              const SizedBox(height: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Linkten Otomatik Çek',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _scrapeUrlController,
+                              decoration: const InputDecoration(
+                                hintText: 'https://... ürün linki yapıştır',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
+                            onPressed: _isAiAnalyzing ? null : _runScrapeWishlist,
+                            icon: const Icon(LucideIcons.link, size: 16),
+                            label: const Text('Çek'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
 
             // İsim
             TextFormField(
@@ -75,60 +252,98 @@ class _AddItemScreenState extends State<AddItemScreen> {
             const SizedBox(height: 16),
 
             // Kategori
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Kategori *',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                ...context.read<CustomTagsProvider>().allCategories.map(
-                  (c) => DropdownMenuItem(value: c, child: Text(c)),
-                ),
-                const DropdownMenuItem(
-                  value: '__add_new__',
-                  child: Row(
-                    children: [
-                      Icon(Icons.add, size: 18),
-                      SizedBox(width: 8),
-                      Text('Ekle'),
-                    ],
-                  ),
-                ),
-              ],
-              onChanged: (value) {
-                if (value == '__add_new__') {
-                  _showAddCategoryDialog();
-                  return;
+            Builder(
+              builder: (context) {
+                final isMen = context.watch<ProfileProvider>().isMen;
+                final catItems = context
+                    .watch<CustomTagsProvider>()
+                    .allCategories
+                    .where(
+                      (c) =>
+                          !isMen ||
+                          !Categories.womenOnlyCategories.contains(c) ||
+                          c == _selectedCategory,
+                    )
+                    .toList();
+                if (!catItems.contains(_selectedCategory)) {
+                  catItems.insert(0, _selectedCategory);
                 }
-                setState(() {
-                  _selectedCategory = value!;
-                  _selectedSubCategory = null;
-                });
+                final subItems = Categories.subCategoriesFor(
+                  _selectedCategory,
+                  isMen: isMen,
+                );
+                final effectiveSubs = subItems == null
+                    ? null
+                    : List<String>.from(subItems);
+                if (effectiveSubs != null &&
+                    _selectedSubCategory != null &&
+                    !effectiveSubs.contains(_selectedSubCategory)) {
+                  effectiveSubs.insert(0, _selectedSubCategory!);
+                }
+
+                return Column(
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Kategori *',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        ...catItems.map(
+                          (c) => DropdownMenuItem(value: c, child: Text(c)),
+                        ),
+                        const DropdownMenuItem(
+                          value: '__add_new__',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.plus, size: 18),
+                              SizedBox(width: 8),
+                              Text('Ekle'),
+                            ],
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == '__add_new__') {
+                          _showAddCategoryDialog();
+                          return;
+                        }
+                        setState(() {
+                          _selectedCategory = value!;
+                          _selectedSubCategory = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Alt kategori
+                    if (effectiveSubs != null) ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedSubCategory,
+                        decoration: const InputDecoration(
+                          labelText: 'Alt Kategori',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Seçilmedi'),
+                          ),
+                          ...effectiveSubs.map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          setState(() => _selectedSubCategory = value);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ],
+                );
               },
             ),
-            const SizedBox(height: 16),
-
-            // Alt kategori
-            if (Categories.subCategories.containsKey(_selectedCategory)) ...[
-              DropdownButtonFormField<String>(
-                initialValue: _selectedSubCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Alt Kategori',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Seçilmedi')),
-                  ...Categories.subCategories[_selectedCategory]!.map(
-                    (c) => DropdownMenuItem(value: c, child: Text(c)),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() => _selectedSubCategory = value);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
 
             // Renkler
             ColorPickerChips(
@@ -138,7 +353,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   ..clear()
                   ..addAll(colors);
               }),
-              imagePath: _imageFile?.path,
+              imagePath: _imagePath,
             ),
             const SizedBox(height: 16),
 
@@ -150,6 +365,64 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   ..clear()
                   ..addAll(patterns);
               }),
+            ),
+            const SizedBox(height: 16),
+
+            // Kesim / Kalıp
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kesim / Kalıp',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: Fits.all.map((fit) {
+                    final isSelected = _selectedFit == fit;
+                    return ChoiceChip(
+                      label: Text(fit),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        setState(() {
+                          _selectedFit = selected ? fit : null;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Kumaş / Doku
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kumaş / Doku',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: Fabrics.all.map((fabric) {
+                    final isSelected = _selectedFabric == fabric;
+                    return ChoiceChip(
+                      label: Text(fabric),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        setState(() {
+                          _selectedFabric = selected ? fabric : null;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
 
@@ -182,19 +455,23 @@ class _AddItemScreenState extends State<AddItemScreen> {
             // Fiyat
             TextFormField(
               controller: _priceController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Fiyat (₺)',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 prefixText: '₺ ',
+                helperText: _isWishlist
+                    ? 'Değer karnesi hesabı için fiyat girmen önerilir'
+                    : null,
               ),
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 16),
 
             // Satın alma tarihi
-            ListTile(
+            if (!_isWishlist) ...[
+              ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.calendar_today),
+              leading: const Icon(LucideIcons.calendar),
               title: Text(
                 _purchaseDate != null
                     ? '${_purchaseDate!.day}/${_purchaseDate!.month}/${_purchaseDate!.year}'
@@ -205,7 +482,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   : const Text('Opsiyonel'),
               trailing: _purchaseDate != null
                   ? IconButton(
-                      icon: const Icon(Icons.clear),
+                      icon: const Icon(LucideIcons.x),
                       onPressed: () => setState(() => _purchaseDate = null),
                     )
                   : null,
@@ -219,8 +496,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 );
                 if (date != null) setState(() => _purchaseDate = date);
               },
-            ),
-            const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Notlar
             TextFormField(
@@ -290,7 +568,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   Widget _buildImagePicker() {
-    if (_imageFile != null) {
+    if (_imagePath != null) {
       return GestureDetector(
         onTap: _pickImage,
         child: ClipRRect(
@@ -300,14 +578,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.file(_imageFile!, fit: BoxFit.cover),
+                ServerImage(imagePath: _imagePath!, fit: BoxFit.cover),
                 Positioned(
                   bottom: 8,
                   right: 8,
                   child: CircleAvatar(
                     backgroundColor: Colors.black54,
                     child: IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.white),
+                      icon: const Icon(LucideIcons.pencil, color: Colors.white),
                       onPressed: _pickImage,
                     ),
                   ),
@@ -335,7 +613,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.add_a_photo,
+              LucideIcons.camera,
               size: 48,
               color: Theme.of(context).colorScheme.outline,
             ),
@@ -351,42 +629,74 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   Future<void> _pickImage() async {
-    final source = await showModalBottomSheet<ImageSourceChoice>(
+    final path = await ImageService.pickImageWithSource(context);
+
+    if (path != null && mounted) {
+      setState(() {
+        _imagePath = path;
+        _originalImagePath = path;
+      });
+      await _promptPostUploadAiActions();
+    }
+  }
+
+  Future<void> _promptPostUploadAiActions() async {
+    final choice = await showDialog<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Kamera'),
-              onTap: () => Navigator.pop(ctx, ImageSourceChoice.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Galeri'),
-              onTap: () => Navigator.pop(ctx, ImageSourceChoice.gallery),
-            ),
-          ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI ile Hazırlansın mı?'),
+        content: const Text(
+          'Fotoğraf yüklendi! Stüdyo fotoğrafına dönüştürüp Marka, Fiyat ve Tarih dışındaki tüm alanları AI ile doldurayım mı?',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'none'),
+            child: const Text('Şimdi Değil'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, 'tag'),
+            child: const Text('Sadece Alanları Doldur'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'both'),
+            child: const Text('Stüdyo + Doldur ✨'),
+          ),
+        ],
       ),
     );
 
-    if (source == null || !mounted) return;
-
-    File? file;
-    if (source == ImageSourceChoice.camera) {
-      file = await ImageService.pickFromCamera();
-    } else {
-      file = await ImageService.pickFromGallery();
+    if (!mounted) return;
+    if (choice == 'tag') {
+      await _runAutoTag();
+    } else if (choice == 'both') {
+      await _runTouchUp();
+      if (mounted) {
+        await _runAutoTag(useCurrentImage: true);
+      }
     }
+  }
 
-    if (file != null && mounted) {
-      final cropped = await ImageService.cropImage(file);
+  Future<void> _runTouchUp() async {
+    final src = _originalImagePath ?? _imagePath;
+    if (src == null) return;
+    setState(() => _isTouchingUp = true);
+    try {
+      final newPath = await ApiService.touchUpImage(src);
       if (!mounted) return;
       setState(() {
-        _imageFile = cropped ?? file;
+        _originalImagePath ??= src;
+        _imagePath = newPath;
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stüdyo fotoğrafı hazır ✓')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isTouchingUp = false);
     }
   }
 
@@ -433,7 +743,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   Future<void> _saveItem() async {
-    if (_imageFile == null) {
+    if (_imagePath == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Lütfen bir fotoğraf ekle')));
@@ -453,9 +763,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
       await provider.addItem(
         name: _nameController.text.trim(),
-        imagePath: _imageFile!.path,
+        imagePath: _imagePath!,
         category: _selectedCategory,
         subCategory: _selectedSubCategory,
+        fit: _selectedFit,
+        fabric: _selectedFabric,
         colors: _selectedColors,
         patterns: _selectedPatterns,
         seasons: _selectedSeasons,
@@ -464,16 +776,21 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ? null
             : _brandController.text.trim(),
         price: price,
-        purchaseDate: _purchaseDate,
+        purchaseDate: _isWishlist ? null : _purchaseDate,
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
+        isWishlist: _isWishlist,
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Kıyafet eklendi ✓')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isWishlist ? 'Wishlist\'e eklendi ✓' : 'Kıyafet eklendi ✓',
+            ),
+          ),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
@@ -486,6 +803,156 @@ class _AddItemScreenState extends State<AddItemScreen> {
       if (mounted) setState(() => _isSaving = false);
     }
   }
-}
 
-enum ImageSourceChoice { camera, gallery }
+  Future<void> _runAutoTag({bool useCurrentImage = false}) async {
+    final src = useCurrentImage
+        ? (_imagePath ?? _originalImagePath)
+        : (_originalImagePath ?? _imagePath);
+    if (src == null) return;
+    setState(() => _isAiAnalyzing = true);
+    try {
+      final data = await ApiService.autoTagImage(src);
+      if (!mounted) return;
+      _applyAiFields(data, includeBrandAndPrice: false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('AI alanları doldurdu ✓')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('AI analiz hatası: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isAiAnalyzing = false);
+    }
+  }
+
+  Future<void> _runScrapeWishlist() async {
+    final url = _scrapeUrlController.text.trim();
+    if (url.isEmpty && _imagePath == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lütfen bir ürün linki gir')),
+      );
+      return;
+    }
+    setState(() => _isAiAnalyzing = true);
+    try {
+      final data = await ApiService.scrapeWishlist(
+        url: url,
+        imagePath: _imagePath,
+      );
+      if (!mounted) return;
+      _applyAiFields(data);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ürün bilgileri çekildi ✓')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ürün çekme hatası: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isAiAnalyzing = false);
+    }
+  }
+
+  void _applyAiFields(
+    Map<String, dynamic> data, {
+    bool includeBrandAndPrice = true,
+  }) {
+    setState(() {
+      final img = data['imagePath'] as String?;
+      if (img != null && img.isNotEmpty) {
+        _imagePath = img;
+      }
+      final name = data['name'] as String?;
+      if (name != null && name.trim().isNotEmpty) {
+        _nameController.text = name.trim();
+      }
+      if (includeBrandAndPrice) {
+        final brand = data['brand'] as String?;
+        if (brand != null && brand.trim().isNotEmpty) {
+          _brandController.text = brand.trim();
+        }
+        final price = data['price'];
+        if (price is num && price > 0) {
+          _priceController.text = price.toStringAsFixed(0);
+        }
+      }
+      final notes = data['notes'] as String?;
+      if (notes != null && notes.trim().isNotEmpty && _notesController.text.isEmpty) {
+        _notesController.text = notes.trim();
+      }
+
+      final allCats = context.read<CustomTagsProvider>().allCategories;
+      final cat = data['category'] as String?;
+      if (cat != null && allCats.contains(cat)) {
+        _selectedCategory = cat;
+        final subs = Categories.subCategories[cat];
+        final sub = data['subCategory'] as String?;
+        _selectedSubCategory = (subs != null && sub != null && subs.contains(sub))
+            ? sub
+            : null;
+      }
+
+      final fit = data['fit'] as String?;
+      if (fit != null && Fits.all.contains(fit)) {
+        _selectedFit = fit;
+      }
+      final fabric = data['fabric'] as String?;
+      if (fabric != null && Fabrics.all.contains(fabric)) {
+        _selectedFabric = fabric;
+      }
+
+      final colors = data['colors'] as List<dynamic>?;
+      if (colors != null && colors.isNotEmpty) {
+        _selectedColors.clear();
+        for (final c in colors) {
+          if (c is Map<String, dynamic>) {
+            final cname = (c['name'] as String? ?? '').trim();
+            final chex = (c['hex'] as String? ?? '808080')
+                .replaceAll('#', '')
+                .toUpperCase();
+            final cpct = (c['percentage'] as num?)?.toInt();
+            final crole = (c['role'] as String?)?.trim();
+            if (cname.isNotEmpty) {
+              _selectedColors.add(
+                ClothingColor(
+                  name: cname,
+                  hex: chex,
+                  percentage: cpct,
+                  role: (crole != null && crole.isNotEmpty) ? crole : null,
+                ),
+              );
+            }
+          }
+        }
+      }
+
+      final patterns = data['patterns'] as List<dynamic>?;
+      if (patterns != null) {
+        _selectedPatterns
+          ..clear()
+          ..addAll(patterns.map((e) => e.toString()).where((p) => p.isNotEmpty));
+      }
+
+      final seasons = data['seasons'] as List<dynamic>?;
+      if (seasons != null) {
+        _selectedSeasons
+          ..clear()
+          ..addAll(
+            seasons.map((e) => e.toString()).where(Seasons.all.contains),
+          );
+      }
+
+      final occasions = data['occasions'] as List<dynamic>?;
+      if (occasions != null) {
+        _selectedOccasions
+          ..clear()
+          ..addAll(
+            occasions.map((e) => e.toString()).where(Occasions.all.contains),
+          );
+      }
+    });
+  }
+}

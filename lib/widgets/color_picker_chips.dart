@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models/clothing_item.dart';
 import '../providers/custom_tags_provider.dart';
+import '../services/api_service.dart';
 import 'image_color_picker.dart';
 
-/// Renk seçim chip'leri + özel renk ekleme butonu.
+/// Orantılı renk çubuğu + Ana/İkincil/Vurgu chip'leri + AI renk çıkarıcı.
 class ColorPickerChips extends StatefulWidget {
   final List<ClothingColor> selected;
   final ValueChanged<List<ClothingColor>> onChanged;
@@ -25,6 +27,8 @@ class ColorPickerChips extends StatefulWidget {
 
 class _ColorPickerChipsState extends State<ColorPickerChips> {
   late Map<String, Color> _allColors;
+  bool _showManualPicker = false;
+  bool _isExtracting = false;
 
   @override
   void initState() {
@@ -38,54 +42,191 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
     });
   }
 
+  Color _parseColor(String hex) {
+    final clean = hex.replaceAll('#', '').trim();
+    final val = int.tryParse('FF$clean', radix: 16);
+    return val != null ? Color(val) : Colors.grey;
+  }
+
+  Future<void> _extractColorsWithAI() async {
+    final path = widget.imagePath;
+    if (path == null) return;
+    setState(() => _isExtracting = true);
+    try {
+      final list = await ApiService.extractColors(path);
+      if (!mounted) return;
+      final parsed = <ClothingColor>[];
+      for (final m in list) {
+        final name = (m['name'] as String? ?? '').trim();
+        final hex = (m['hex'] as String? ?? '')
+            .replaceAll('#', '')
+            .toUpperCase();
+        final pct = (m['percentage'] as num?)?.toInt();
+        final role = (m['role'] as String?)?.trim();
+        if (name.isNotEmpty && hex.length == 6) {
+          parsed.add(
+            ClothingColor(name: name, hex: hex, percentage: pct, role: role),
+          );
+        }
+      }
+      if (parsed.isNotEmpty) {
+        widget.onChanged(parsed);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('AI renk oranlarını çıkardı ✓')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Renk çıkarma hatası: $e')));
+    } finally {
+      if (mounted) setState(() => _isExtracting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final hasPct = widget.selected.any((c) => (c.percentage ?? 0) > 0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Renkler', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            ..._allColors.entries.map((entry) {
-              final isSelected = widget.selected.any(
-                (c) => c.name == entry.key,
-              );
-              return FilterChip(
-                label: Text(entry.key),
-                selected: isSelected,
-                avatar: CircleAvatar(backgroundColor: entry.value, radius: 10),
-                onSelected: (value) {
-                  final updated = List<ClothingColor>.from(widget.selected);
-                  if (value) {
-                    final hex = entry.value
-                        .toARGB32()
-                        .toRadixString(16)
-                        .padLeft(8, '0')
-                        .substring(2);
-                    updated.add(ClothingColor(name: entry.key, hex: hex));
-                  } else {
-                    updated.removeWhere((c) => c.name == entry.key);
-                  }
+
+        // Orantılı renk dağılım çubuğu
+        if (widget.selected.isNotEmpty) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 14,
+              child: Row(
+                children: List.generate(widget.selected.length, (i) {
+                  final c = widget.selected[i];
+                  final flex = hasPct
+                      ? ((c.percentage ?? 1).clamp(1, 100))
+                      : 1;
+                  return Expanded(
+                    flex: flex,
+                    child: Container(color: _parseColor(c.hex)),
+                  );
+                }),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: List.generate(widget.selected.length, (i) {
+              final c = widget.selected[i];
+              final roleLabel = c.roleLabelTr;
+              final pctLabel = c.percentage != null ? ' %${c.percentage}' : '';
+              final text = roleLabel != null
+                  ? '$roleLabel • ${c.name}$pctLabel'
+                  : '${c.name}$pctLabel';
+              return InputChip(
+                avatar: CircleAvatar(
+                  backgroundColor: _parseColor(c.hex),
+                  radius: 10,
+                ),
+                label: Text(text),
+                onDeleted: () {
+                  final updated = List<ClothingColor>.from(widget.selected)
+                    ..removeAt(i);
                   widget.onChanged(updated);
                 },
               );
             }),
-            ActionChip(
-              avatar: const Icon(Icons.add, size: 18),
-              label: const Text('Ekle'),
-              onPressed: _showAddColorDialog,
-            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+
+        // Kompakt aksiyon satırı
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
             if (widget.imagePath != null)
               ActionChip(
-                avatar: const Icon(Icons.colorize, size: 18),
+                avatar: _isExtracting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.sparkles, size: 16),
+                label: Text(
+                  _isExtracting ? 'Analiz...' : 'AI Renk Çıkar',
+                ),
+                onPressed: _isExtracting ? null : _extractColorsWithAI,
+              ),
+            if (widget.imagePath != null)
+              ActionChip(
+                avatar: const Icon(LucideIcons.pipette, size: 16),
                 label: const Text('Fotoğraftan Seç'),
                 onPressed: _pickColorFromImage,
               ),
+            ActionChip(
+              avatar: Icon(
+                _showManualPicker
+                    ? LucideIcons.chevronUp
+                    : LucideIcons.palette,
+                size: 16,
+              ),
+              label: Text(_showManualPicker ? 'Listeyi Gizle' : 'Manuel Seç'),
+              backgroundColor: _showManualPicker ? cs.primaryContainer : null,
+              onPressed: () =>
+                  setState(() => _showManualPicker = !_showManualPicker),
+            ),
           ],
         ),
+
+        // İsteğe bağlı açılan hazır renk listesi
+        if (_showManualPicker) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              ..._allColors.entries.map((entry) {
+                final isSelected = widget.selected.any(
+                  (c) => c.name == entry.key,
+                );
+                return FilterChip(
+                  label: Text(entry.key),
+                  selected: isSelected,
+                  avatar: CircleAvatar(
+                    backgroundColor: entry.value,
+                    radius: 10,
+                  ),
+                  onSelected: (value) {
+                    final updated = List<ClothingColor>.from(widget.selected);
+                    if (value) {
+                      final hex = entry.value
+                          .toARGB32()
+                          .toRadixString(16)
+                          .padLeft(8, '0')
+                          .substring(2)
+                          .toUpperCase();
+                      updated.add(ClothingColor(name: entry.key, hex: hex));
+                    } else {
+                      updated.removeWhere((c) => c.name == entry.key);
+                    }
+                    widget.onChanged(updated);
+                  },
+                );
+              }),
+              ActionChip(
+                avatar: const Icon(LucideIcons.plus, size: 18),
+                label: const Text('Özel Renk'),
+                onPressed: _showAddColorDialog,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

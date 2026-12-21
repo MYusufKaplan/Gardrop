@@ -1,0 +1,139 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+import 'storage_helper_stub.dart'
+    if (dart.library.js_interop) 'storage_helper_web.dart' as storage;
+
+class WeatherSnapshot {
+  final String city;
+  final double tempC;
+  final double maxTempC;
+  final double minTempC;
+  final int weatherCode;
+  final String conditionText;
+  final bool isRainy;
+  final String recommendedSeason;
+  final bool needsOuterwear;
+
+  const WeatherSnapshot({
+    required this.city,
+    required this.tempC,
+    required this.maxTempC,
+    required this.minTempC,
+    required this.weatherCode,
+    required this.conditionText,
+    required this.isRainy,
+    required this.recommendedSeason,
+    required this.needsOuterwear,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'city': city,
+        'tempC': tempC,
+        'condition': conditionText,
+        'isRainy': isRainy,
+      };
+}
+
+/// Open-Meteo tabanlı ücretsiz hava durumu servisi (#12).
+class WeatherService {
+  static const _cityStorageKey = 'gardrop_weather_city';
+  static const defaultCity = 'Istanbul';
+
+  static String getSavedCity() {
+    final saved = storage.readLocalValue(_cityStorageKey);
+    if (saved == null || saved.trim().isEmpty) return defaultCity;
+    return saved.trim();
+  }
+
+  static void setSavedCity(String city) {
+    final trimmed = city.trim();
+    if (trimmed.isNotEmpty) {
+      storage.writeLocalValue(_cityStorageKey, trimmed);
+    }
+  }
+
+  /// WMO hava kodunu Türkçe açıklama ve yağış bilgisine çevirir.
+  static ({String text, bool isRainy}) describeWmoCode(int code) {
+    if (code == 0) return (text: 'Açık ve güneşli', isRainy: false);
+    if (code <= 3) return (text: 'Parçalı bulutlu', isRainy: false);
+    if (code == 45 || code == 48) return (text: 'Sisli', isRainy: false);
+    if (code >= 51 && code <= 67) return (text: 'Yağmurlu', isRainy: true);
+    if (code >= 71 && code <= 77) return (text: 'Karlı', isRainy: true);
+    if (code >= 80 && code <= 82) return (text: 'Sağanak yağışlı', isRainy: true);
+    if (code >= 85 && code <= 86) return (text: 'Kar yağışlı', isRainy: true);
+    if (code >= 95) return (text: 'Fırtınalı', isRainy: true);
+    return (text: 'Bulutlu', isRainy: false);
+  }
+
+  static String recommendSeasonForTemp(double tempC) {
+    if (tempC >= 24) return 'Yaz';
+    if (tempC >= 16) return 'İlkbahar';
+    if (tempC >= 9) return 'Sonbahar';
+    return 'Kış';
+  }
+
+  static Future<WeatherSnapshot?> fetchCurrentWeather({String? city}) async {
+    final targetCity = (city ?? getSavedCity()).trim();
+    if (targetCity.isEmpty) return null;
+
+    try {
+      final geoUri = Uri.parse(
+        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=tr&format=json',
+      );
+      final geoResp = await http
+          .get(geoUri)
+          .timeout(const Duration(seconds: 6));
+      if (geoResp.statusCode != 200) return null;
+
+      final geoData = json.decode(geoResp.body) as Map<String, dynamic>;
+      final results = geoData['results'] as List<dynamic>?;
+      if (results == null || results.isEmpty) return null;
+
+      final first = results.first as Map<String, dynamic>;
+      final lat = (first['latitude'] as num).toDouble();
+      final lon = (first['longitude'] as num).toDouble();
+      final resolvedName = (first['name'] as String?) ?? targetCity;
+
+      final wxUri = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1',
+      );
+      final wxResp = await http
+          .get(wxUri)
+          .timeout(const Duration(seconds: 6));
+      if (wxResp.statusCode != 200) return null;
+
+      final wxData = json.decode(wxResp.body) as Map<String, dynamic>;
+      final current = wxData['current'] as Map<String, dynamic>;
+      final daily = wxData['daily'] as Map<String, dynamic>;
+
+      final tempC = (current['temperature_2m'] as num).toDouble();
+      final code = (current['weather_code'] as num).toInt();
+      final maxTemp =
+          ((daily['temperature_2m_max'] as List).first as num).toDouble();
+      final minTemp =
+          ((daily['temperature_2m_min'] as List).first as num).toDouble();
+      final precipProb =
+          ((daily['precipitation_probability_max'] as List).first as num?)
+              ?.toInt() ??
+          0;
+
+      final desc = describeWmoCode(code);
+      final isRainy = desc.isRainy || precipProb >= 55;
+
+      return WeatherSnapshot(
+        city: resolvedName,
+        tempC: tempC,
+        maxTempC: maxTemp,
+        minTempC: minTemp,
+        weatherCode: code,
+        conditionText: desc.text,
+        isRainy: isRainy,
+        recommendedSeason: recommendSeasonForTemp(tempC),
+        needsOuterwear: tempC < 19 || isRainy,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}

@@ -1,15 +1,17 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/custom_tags_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../widgets/color_picker_chips.dart';
 import '../../widgets/pattern_chips.dart';
+import '../../widgets/server_image.dart';
 
 class EditItemScreen extends StatefulWidget {
   final ClothingItem item;
@@ -27,15 +29,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
   late final TextEditingController _priceController;
   late final TextEditingController _notesController;
 
-  late File? _imageFile;
+  late String? _imagePath;
+  String? _originalImagePath;
   late String _selectedCategory;
   late String? _selectedSubCategory;
+  late String? _selectedFit;
+  late String? _selectedFabric;
+  late bool _isWishlist;
   late List<ClothingColor> _selectedColors;
   late List<String> _selectedPatterns;
   late List<String> _selectedSeasons;
   late List<String> _selectedOccasions;
   bool _isSaving = false;
   bool _imageChanged = false;
+  bool _isTouchingUp = false;
 
   @override
   void initState() {
@@ -47,9 +54,12 @@ class _EditItemScreenState extends State<EditItemScreen> {
       text: item.price != null ? item.price!.toStringAsFixed(2) : '',
     );
     _notesController = TextEditingController(text: item.notes ?? '');
-    _imageFile = File(item.imagePath);
+    _imagePath = item.imagePath;
     _selectedCategory = item.category;
     _selectedSubCategory = item.subCategory;
+    _selectedFit = item.fit;
+    _selectedFabric = item.fabric;
+    _isWishlist = item.isWishlist;
     _selectedColors = List.from(item.colors);
     _selectedPatterns = List.from(item.patterns);
     _selectedSeasons = List.from(item.seasons);
@@ -84,7 +94,58 @@ class _EditItemScreenState extends State<EditItemScreen> {
           children: [
             // Fotoğraf
             _buildImagePicker(),
-            const SizedBox(height: 20),
+            if (_imagePath != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isTouchingUp ? null : _runTouchUp,
+                      icon: _isTouchingUp
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(LucideIcons.wand2, size: 18),
+                      label: Text(
+                        _isTouchingUp
+                            ? 'Oluşturuluyor...'
+                            : 'Stüdyo Fotoğrafı Yap',
+                      ),
+                    ),
+                  ),
+                  if (_originalImagePath != null &&
+                      _originalImagePath != _imagePath) ...[
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: _isTouchingUp
+                          ? null
+                          : () => setState(() {
+                                _imagePath = _originalImagePath;
+                                _imageChanged =
+                                    _originalImagePath != widget.item.imagePath;
+                              }),
+                      icon: const Icon(LucideIcons.undo2, size: 16),
+                      label: const Text('Orijinale Dön'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+
+            // Wishlist toggle
+            Card(
+              margin: EdgeInsets.zero,
+              child: SwitchListTile(
+                title: const Text('Wishlist (Almayı Düşünüyorum)'),
+                secondary: const Icon(LucideIcons.shoppingBag),
+                value: _isWishlist,
+                onChanged: (v) => setState(() => _isWishlist = v),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // İsim
             TextFormField(
@@ -103,60 +164,98 @@ class _EditItemScreenState extends State<EditItemScreen> {
             const SizedBox(height: 16),
 
             // Kategori
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Kategori *',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                ...context.read<CustomTagsProvider>().allCategories.map(
-                  (c) => DropdownMenuItem(value: c, child: Text(c)),
-                ),
-                const DropdownMenuItem(
-                  value: '__add_new__',
-                  child: Row(
-                    children: [
-                      Icon(Icons.add, size: 18),
-                      SizedBox(width: 8),
-                      Text('Ekle'),
-                    ],
-                  ),
-                ),
-              ],
-              onChanged: (value) {
-                if (value == '__add_new__') {
-                  _showAddCategoryDialog();
-                  return;
+            Builder(
+              builder: (context) {
+                final isMen = context.watch<ProfileProvider>().isMen;
+                final catItems = context
+                    .watch<CustomTagsProvider>()
+                    .allCategories
+                    .where(
+                      (c) =>
+                          !isMen ||
+                          !Categories.womenOnlyCategories.contains(c) ||
+                          c == _selectedCategory,
+                    )
+                    .toList();
+                if (!catItems.contains(_selectedCategory)) {
+                  catItems.insert(0, _selectedCategory);
                 }
-                setState(() {
-                  _selectedCategory = value!;
-                  _selectedSubCategory = null;
-                });
+                final subItems = Categories.subCategoriesFor(
+                  _selectedCategory,
+                  isMen: isMen,
+                );
+                final effectiveSubs = subItems == null
+                    ? null
+                    : List<String>.from(subItems);
+                if (effectiveSubs != null &&
+                    _selectedSubCategory != null &&
+                    !effectiveSubs.contains(_selectedSubCategory)) {
+                  effectiveSubs.insert(0, _selectedSubCategory!);
+                }
+
+                return Column(
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Kategori *',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        ...catItems.map(
+                          (c) => DropdownMenuItem(value: c, child: Text(c)),
+                        ),
+                        const DropdownMenuItem(
+                          value: '__add_new__',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.plus, size: 18),
+                              SizedBox(width: 8),
+                              Text('Ekle'),
+                            ],
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == '__add_new__') {
+                          _showAddCategoryDialog();
+                          return;
+                        }
+                        setState(() {
+                          _selectedCategory = value!;
+                          _selectedSubCategory = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Alt kategori
+                    if (effectiveSubs != null) ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedSubCategory,
+                        decoration: const InputDecoration(
+                          labelText: 'Alt Kategori',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Seçilmedi'),
+                          ),
+                          ...effectiveSubs.map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          setState(() => _selectedSubCategory = value);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ],
+                );
               },
             ),
-            const SizedBox(height: 16),
-
-            // Alt kategori
-            if (Categories.subCategories.containsKey(_selectedCategory)) ...[
-              DropdownButtonFormField<String>(
-                initialValue: _selectedSubCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Alt Kategori',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Seçilmedi')),
-                  ...Categories.subCategories[_selectedCategory]!.map(
-                    (c) => DropdownMenuItem(value: c, child: Text(c)),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() => _selectedSubCategory = value);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
 
             // Renkler
             ColorPickerChips(
@@ -166,7 +265,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   ..clear()
                   ..addAll(colors);
               }),
-              imagePath: _imageFile?.path,
+              imagePath: _imagePath,
             ),
             const SizedBox(height: 16),
 
@@ -178,6 +277,64 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   ..clear()
                   ..addAll(patterns);
               }),
+            ),
+            const SizedBox(height: 16),
+
+            // Kesim / Kalıp
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kesim / Kalıp',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: Fits.all.map((fit) {
+                    final isSelected = _selectedFit == fit;
+                    return ChoiceChip(
+                      label: Text(fit),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        setState(() {
+                          _selectedFit = selected ? fit : null;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Kumaş / Doku
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kumaş / Doku',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: Fabrics.all.map((fabric) {
+                    final isSelected = _selectedFabric == fabric;
+                    return ChoiceChip(
+                      label: Text(fabric),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        setState(() {
+                          _selectedFabric = selected ? fabric : null;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
 
@@ -296,12 +453,12 @@ class _EditItemScreenState extends State<EditItemScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (_imageFile != null)
-                Image.file(_imageFile!, fit: BoxFit.cover)
+              if (_imagePath != null)
+                ServerImage(imagePath: _imagePath!, fit: BoxFit.cover)
               else
                 Container(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: const Icon(Icons.broken_image, size: 60),
+                  child: const Icon(LucideIcons.imageOff, size: 60),
                 ),
               Positioned(
                 bottom: 8,
@@ -309,7 +466,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                 child: CircleAvatar(
                   backgroundColor: Colors.black54,
                   child: IconButton(
-                    icon: const Icon(Icons.edit, color: Colors.white),
+                    icon: const Icon(LucideIcons.pencil, color: Colors.white),
                     onPressed: _pickImage,
                   ),
                 ),
@@ -322,43 +479,39 @@ class _EditItemScreenState extends State<EditItemScreen> {
   }
 
   Future<void> _pickImage() async {
-    final source = await showModalBottomSheet<_ImageSourceChoice>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Kamera'),
-              onTap: () => Navigator.pop(ctx, _ImageSourceChoice.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Galeri'),
-              onTap: () => Navigator.pop(ctx, _ImageSourceChoice.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
+    final path = await ImageService.pickImageWithSource(context);
 
-    if (source == null || !mounted) return;
-
-    File? file;
-    if (source == _ImageSourceChoice.camera) {
-      file = await ImageService.pickFromCamera();
-    } else {
-      file = await ImageService.pickFromGallery();
-    }
-
-    if (file != null && mounted) {
-      final cropped = await ImageService.cropImage(file);
-      if (!mounted) return;
+    if (path != null && mounted) {
       setState(() {
-        _imageFile = cropped ?? file;
+        _imagePath = path;
+        _originalImagePath = path;
         _imageChanged = true;
       });
+    }
+  }
+
+  Future<void> _runTouchUp() async {
+    final src = _originalImagePath ?? _imagePath;
+    if (src == null) return;
+    setState(() => _isTouchingUp = true);
+    try {
+      final newPath = await ApiService.touchUpImage(src);
+      if (!mounted) return;
+      setState(() {
+        _originalImagePath ??= src;
+        _imagePath = newPath;
+        _imageChanged = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stüdyo fotoğrafı hazır ✓')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isTouchingUp = false);
     }
   }
 
@@ -419,14 +572,17 @@ class _EditItemScreenState extends State<EditItemScreen> {
       final item = widget.item;
 
       // Fotoğraf değiştiyse eski fotoğrafı sil
-      if (_imageChanged && _imageFile != null) {
+      if (_imageChanged && _imagePath != null) {
         await ImageService.deleteImage(item.imagePath);
-        item.imagePath = _imageFile!.path;
+        item.imagePath = _imagePath!;
       }
 
       item.name = _nameController.text.trim();
       item.category = _selectedCategory;
       item.subCategory = _selectedSubCategory;
+      item.fit = _selectedFit;
+      item.fabric = _selectedFabric;
+      item.isWishlist = _isWishlist;
       item.colors = _selectedColors;
       item.patterns = _selectedPatterns;
       item.seasons = _selectedSeasons;
@@ -458,5 +614,3 @@ class _EditItemScreenState extends State<EditItemScreen> {
     }
   }
 }
-
-enum _ImageSourceChoice { camera, gallery }

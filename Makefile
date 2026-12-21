@@ -1,38 +1,73 @@
-# Gardırop — Build & Run
-# Kullanım: make run
+# Gardırop — Build & Run (Web + Go Backend)
+# Kullanım: make up
 
-SIMULATOR_NAME = iPhone 17 Pro
+PROJECT_ID=tabak-d8490
+REGION=europe-west1
+SERVICE=gardrop
+IMAGE=$(REGION)-docker.pkg.dev/$(PROJECT_ID)/gardrop/server:latest
 
-# Fiziksel cihaza yüklemek için:
-# make device-run
-DEVICE_ID = $(shell flutter devices | grep "iPhone" | grep -v "Simulator" | head -1 | grep -oE '[a-f0-9\-]{20,}')
-SIMULATOR_ID = $(shell xcrun simctl list devices available | grep "$(SIMULATOR_NAME)" | head -1 | grep -oE '[0-9A-F\-]{36}')
+.PHONY: all up down server web deps analyze clean deploy build-image push-image
 
-.PHONY: all run build boot install clean devices
+## === Cloud Run Deploy ===
 
-## Tam akış: derle, emülatörü aç, kur ve çalıştır
-all: run
+## Docker image build (Cloud Run)
+build-image:
+	docker build -f Dockerfile.cloudrun -t $(IMAGE) .
 
-## Emülatörü aç, eski uygulamayı sil, yeniden derle ve çalıştır
-run: boot
-	xcrun simctl terminate $(SIMULATOR_ID) com.example.gardrop 2>/dev/null || true
-	xcrun simctl uninstall $(SIMULATOR_ID) com.example.gardrop 2>/dev/null || true
-	flutter run --device-id $(SIMULATOR_ID)
+## Push image to Artifact Registry
+push-image:
+	docker push $(IMAGE)
 
-## Sadece derle (release)
-build:
-	flutter build ios --debug --no-codesign
+## Deploy to Cloud Run
+deploy: build-image push-image
+	gcloud run deploy $(SERVICE) \
+		--project=$(PROJECT_ID) \
+		--region=$(REGION) \
+		--image=$(IMAGE) \
+		--execution-environment=gen2 \
+		--cpu=1 --memory=512Mi \
+		--min-instances=0 --max-instances=1 \
+		--cpu-throttling \
+		--port=8080 \
+		--add-volume=name=gcs,type=cloud-storage,bucket=gardrop-data-prod \
+		--add-volume-mount=volume=gcs,mount-path=/app/gcs \
+		--labels="app=gardrop" \
+		--set-env-vars="UPLOADS_DIR=/app/gcs/uploads,DB_PATH=/app/gcs/gardrop.db,WEB_DIR=/app/web,GEMINI_MODEL=gemini-3.5-flash-lite,VERTEX_PROJECT=$(PROJECT_ID),VERTEX_LOCATION=global" \
+		--update-secrets="AUTH_CREDS=gardrop-auth-creds:latest,GEMINI_API_KEY=gardrop-gemini-api-key:latest" \
+		--service-account=gardrop-sa@$(PROJECT_ID).iam.gserviceaccount.com \
+		--allow-unauthenticated
 
-## Emülatörü başlat (zaten açıksa atlar)
-boot:
-	open -a Simulator
-	xcrun simctl boot $(SIMULATOR_ID) 2>/dev/null || true
-	@echo "Simülatör başlatılıyor: $(SIMULATOR_NAME) ($(SIMULATOR_ID))"
-	@xcrun simctl bootstatus $(SIMULATOR_ID) -b
+## === Local Dev ===
+
+## Docker ile her şeyi başlat
+up:
+	docker compose up --build -d
+
+## Docker'ı durdur
+down:
+	docker compose down
+
+## Yeniden başlat
+restart:
+	docker compose down
+	docker compose up --build -d
+
+## Docker loglarını göster
+logs:
+	docker compose logs -f
+
+## Sadece Go sunucuyu yerel olarak çalıştır
+server:
+	cd server && go run ./cmd/server
+
+## Flutter web build
+web:
+	flutter build web
 
 ## Bağımlılıkları indir
 deps:
 	flutter pub get
+	cd server && go mod tidy
 
 ## Statik analiz
 analyze:
@@ -42,15 +77,16 @@ analyze:
 clean:
 	flutter clean
 	flutter pub get
+	cd server && rm -f gardrop-server
 
-## Fiziksel cihazda çalıştır (USB ile bağlı iPhone 13)
-device-run:
-	flutter run --device-id $(DEVICE_ID)
+## Test verisi yükle
+seed:
+	./scripts/seed.sh http://localhost:10180
 
-## Fiziksel cihaz için release build
-device-release:
-	flutter run --release --device-id $(DEVICE_ID)
+## Test verisini sil
+seed-clear:
+	./scripts/seed-clear.sh http://localhost:10180
 
-## Mevcut simülatörleri listele
-devices:
-	flutter devices
+## Go sunucuyu derle
+server-build:
+	cd server && go build -o gardrop-server ./cmd/server

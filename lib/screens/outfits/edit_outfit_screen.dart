@@ -1,12 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/outfit.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../widgets/server_image.dart';
 
 class EditOutfitScreen extends StatefulWidget {
   final Outfit outfit;
@@ -184,8 +184,8 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.file(
-                            File(item.imagePath),
+                          child: ServerImage(
+                            imagePath: item.imagePath,
                             width: 70,
                             height: 70,
                             fit: BoxFit.cover,
@@ -201,7 +201,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                               radius: 10,
                               backgroundColor: Colors.red,
                               child: Icon(
-                                Icons.close,
+                                LucideIcons.x,
                                 size: 12,
                                 color: Colors.white,
                               ),
@@ -298,8 +298,8 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                Image.file(
-                                  File(item.imagePath),
+                                ServerImage(
+                                  imagePath: item.imagePath,
                                   fit: BoxFit.cover,
                                 ),
                                 if (isSelected)
@@ -308,7 +308,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                                         .withValues(alpha: 0.3),
                                     child: const Center(
                                       child: Icon(
-                                        Icons.check_circle,
+                                        LucideIcons.checkCircle,
                                         color: Colors.white,
                                         size: 32,
                                       ),

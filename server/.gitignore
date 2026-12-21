@@ -1,0 +1,10 @@
+# Binary
+gardrop-server
+/server
+
+# Data
+data/
+uploads/
+
+# Go
+vendor/

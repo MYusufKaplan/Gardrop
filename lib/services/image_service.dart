@@ -1,78 +1,114 @@
-import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:image_picker/image_picker.dart';
-import 'package:image_cropper/image_cropper.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 
+import 'api_service.dart';
+import 'camera_picker.dart';
+
+/// Image service for Flutter Web — supports camera capture & gallery selection.
 class ImageService {
-  static final ImagePicker _picker = ImagePicker();
   static const _uuid = Uuid();
 
-  /// Kameradan fotoğraf çek
-  static Future<File?> pickFromCamera() async {
-    final XFile? photo = await _picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1200,
-      maxHeight: 1200,
-      imageQuality: 85,
-    );
-    if (photo == null) return null;
-    return _saveToAppDirectory(File(photo.path));
-  }
+  /// Show a bottom sheet letting the user choose Camera or Gallery.
+  /// Starts the `<input type="file">` click synchronously inside `onTap` so
+  /// mobile Safari/Chrome accept it as a direct user gesture.
+  static Future<String?> pickImageWithSource(BuildContext context) async {
+    if (!CameraPicker.isSupported) {
+      return pickImage();
+    }
 
-  /// Galeriden fotoğraf seç
-  static Future<File?> pickFromGallery() async {
-    final XFile? photo = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      maxHeight: 1200,
-      imageQuality: 85,
-    );
-    if (photo == null) return null;
-    return _saveToAppDirectory(File(photo.path));
-  }
-
-  /// Fotoğrafı kırp
-  static Future<File?> cropImage(File imageFile) async {
-    final croppedFile = await ImageCropper().cropImage(
-      sourcePath: imageFile.path,
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: 'Fotoğrafı Kırp',
-          toolbarColor: Colors.deepPurple,
-          toolbarWidgetColor: Colors.white,
-          initAspectRatio: CropAspectRatioPreset.original,
-          lockAspectRatio: false,
+    final pickFuture = await showModalBottomSheet<Future<PickedCameraFile?>>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(LucideIcons.camera, size: 20),
+                ),
+                title: const Text('Kamera ile Çek'),
+                subtitle: const Text('Yeni bir kıyafet fotoğrafı çek'),
+                onTap: () {
+                  final future = CameraPicker.pick(fromCamera: true);
+                  Navigator.pop(ctx, future);
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(LucideIcons.image, size: 20),
+                ),
+                title: const Text('Galeriden Seç'),
+                subtitle: const Text('Mevcut bir fotoğrafı yükle'),
+                onTap: () {
+                  final future = CameraPicker.pick(fromCamera: false);
+                  Navigator.pop(ctx, future);
+                },
+              ),
+            ],
+          ),
         ),
-        IOSUiSettings(title: 'Fotoğrafı Kırp'),
-      ],
+      ),
     );
-    if (croppedFile == null) return null;
-    return File(croppedFile.path);
+
+    if (pickFuture == null) return null;
+    final picked = await pickFuture;
+    if (picked == null) return null;
+
+    final dotIdx = picked.filename.lastIndexOf('.');
+    final ext = (dotIdx >= 0 && dotIdx < picked.filename.length - 1)
+        ? picked.filename.substring(dotIdx + 1).toLowerCase()
+        : 'jpg';
+    final filename = '${_uuid.v4()}.$ext';
+    return ApiService.uploadImage(picked.bytes, filename);
   }
 
-  /// Fotoğrafı uygulama dizinine kaydet
-  static Future<File> _saveToAppDirectory(File file) async {
-    final appDir = await getApplicationDocumentsDirectory();
-    final clothesDir = Directory('${appDir.path}/clothes_images');
-    if (!await clothesDir.exists()) {
-      await clothesDir.create(recursive: true);
-    }
+  /// Pick image from device (fallback file picker)
+  static Future<String?> pickImage() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+      withData: true,
+    );
 
-    final extension = file.path.split('.').last;
-    final newFileName = '${_uuid.v4()}.$extension';
-    final newPath = '${clothesDir.path}/$newFileName';
+    if (result == null || result.files.isEmpty) return null;
 
-    return file.copy(newPath);
+    final file = result.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) return null;
+
+    final extension = file.extension ?? 'jpg';
+    final filename = '${_uuid.v4()}.$extension';
+
+    // Upload to server
+    final imagePath = await ApiService.uploadImage(bytes, filename);
+    return imagePath;
   }
 
-  /// Fotoğrafı sil
+  /// Upload raw bytes directly (e.g., after cropping)
+  static Future<String?> uploadBytes(
+    Uint8List bytes, {
+    String extension = 'jpg',
+  }) async {
+    final filename = '${_uuid.v4()}.$extension';
+    final imagePath = await ApiService.uploadImage(bytes, filename);
+    return imagePath;
+  }
+
+  /// Delete image — handled server-side when clothing item is deleted
   static Future<void> deleteImage(String imagePath) async {
-    final file = File(imagePath);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    // Server handles image deletion when the clothing item is deleted
+    // No separate call needed
+  }
+
+  /// Get the display URL for an image path
+  static String getImageUrl(String imagePath) {
+    return ApiService.getImageUrl(imagePath);
   }
 }

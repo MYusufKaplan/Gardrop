@@ -1,20 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../models/clothing_item.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../providers/outfit_provider.dart';
+import '../../services/api_service.dart';
+import '../../services/color_harmony_service.dart';
+import '../add_item/add_item_screen.dart';
+import '../outfits/smart_suggest_screen.dart';
+import '../wardrobe/clothing_detail_screen.dart';
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
+
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends State<StatsScreen> {
+  Map<String, dynamic>? _gapAnalysis;
+  bool _isAnalyzingGaps = false;
+  Map<String, dynamic>? _styleDna;
+  bool _isLoadingDna = false;
 
   @override
   Widget build(BuildContext context) {
     final wardrobe = context.watch<WardrobeProvider>();
     final outfits = context.watch<OutfitProvider>();
 
-    final allItems = wardrobe.allItems.where((i) => !i.isArchived).toList();
-    final allOutfits = outfits.allOutfits;
+    final allItems = wardrobe.ownedItems;
+    final wishlistUids = wardrobe.wishlistUids;
+    final allOutfits = outfits.allOutfits
+        .where((o) => !o.clothingItemUids.any(wishlistUids.contains))
+        .toList();
 
     // Kategori dağılımı
     final categoryCount = <String, int>{};
@@ -46,6 +66,12 @@ class StatsScreen extends StatelessWidget {
       (sum, item) => sum + (item.price ?? 0),
     );
 
+    // Ortalama giyim başına maliyet (#14)
+    final pricedItems = allItems.where((i) => i.price != null && i.price! > 0);
+    final totalPricedCost = pricedItems.fold<double>(0, (s, i) => s + i.price!);
+    final totalPricedWears = pricedItems.fold<int>(0, (s, i) => s + i.timesWorn);
+    final avgCpw = totalPricedWears > 0 ? totalPricedCost / totalPricedWears : null;
+
     return Scaffold(
       appBar: AppBar(title: const Text('İstatistikler')),
       body: allItems.isEmpty
@@ -54,7 +80,7 @@ class StatsScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.bar_chart,
+                    LucideIcons.barChart2,
                     size: 80,
                     color: Theme.of(context).colorScheme.outline,
                   ),
@@ -75,9 +101,12 @@ class StatsScreen extends StatelessWidget {
                 ],
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
                 // Genel özet
                 _SummaryCards(
                   totalItems: allItems.length,
@@ -189,6 +218,17 @@ class StatsScreen extends StatelessWidget {
                           contentPadding: EdgeInsets.zero,
                           title: Text(item.name),
                           subtitle: Text(item.category),
+                          trailing: TextButton(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      SmartSuggestScreen(pinnedItem: item),
+                                ),
+                              );
+                            },
+                            child: const Text('Kombin Öner'),
+                          ),
                         ),
                       ),
                 ],
@@ -199,9 +239,22 @@ class StatsScreen extends StatelessWidget {
                 if (allItems.any(
                   (i) => i.price != null && i.timesWorn > 0,
                 )) ...[
-                  Text(
-                    'Giyim Başına Maliyet',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Row(
+                    children: [
+                      Text(
+                        'Giyim Başına Maliyet',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      if (avgCpw != null)
+                        Chip(
+                          label: Text(
+                            'Ort. ₺${avgCpw.toStringAsFixed(1)}/giyim',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -334,11 +387,17 @@ class StatsScreen extends StatelessWidget {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: Text(item.name),
-                            subtitle: Text(item.category),
-                            trailing: Text(
-                              '$days gün',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: Colors.orange),
+                            subtitle: Text('${item.category} • $days gün'),
+                            trailing: TextButton(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        SmartSuggestScreen(pinnedItem: item),
+                                  ),
+                                );
+                              },
+                              child: const Text('Kombin Öner'),
                             ),
                           );
                         }),
@@ -347,10 +406,334 @@ class StatsScreen extends StatelessWidget {
                   },
                 ),
 
+                const SizedBox(height: 24),
+
+                // #15 Görsel Renk Haritası (Hue × Açıklık)
+                if (allItems.any((i) => i.colors.isNotEmpty)) ...[
+                  Text(
+                    'Gardırop Renk Haritası',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sol şerit nötrler, sağ alan ise ton × açıklık dağılımını gösterir',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _WardrobeColorMap(items: allItems),
+                  const SizedBox(height: 24),
+                ],
+
+                // #7 Kişisel Stil DNA Kartı
+                _buildStyleDnaCard(),
+                const SizedBox(height: 24),
+
+                // AI Gardırop Eksikleri (#8)
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              LucideIcons.sparkles,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'AI Gardırop Eksikleri',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                            FilledButton.tonal(
+                              onPressed: _isAnalyzingGaps
+                                  ? null
+                                  : _analyzeGaps,
+                              child: Text(
+                                _isAnalyzingGaps
+                                    ? 'Analiz...'
+                                    : _gapAnalysis == null
+                                    ? 'Analiz Et'
+                                    : 'Yenile',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (_gapAnalysis == null)
+                          Text(
+                            'Gardırobundaki renk ve kategori dengesini inceleyip en çok yeni kombin açacak eksik parçaları bul.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                          )
+                        else ...[
+                          Text(_gapAnalysis!['summary'] as String? ?? ''),
+                          const SizedBox(height: 10),
+                          ...((_gapAnalysis!['gaps'] as List<dynamic>? ??
+                                  const [])
+                              .whereType<Map<String, dynamic>>()
+                              .map((gap) {
+                                final title = gap['title'] as String? ?? '';
+                                final reason = gap['reason'] as String? ?? '';
+                                final est =
+                                    (gap['estimatedNewOutfits'] as num?)
+                                        ?.toInt() ??
+                                    0;
+                                return Card(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                title,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleSmall,
+                                              ),
+                                            ),
+                                            if (est > 0)
+                                              Chip(
+                                                label: Text('+$est kombin'),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                              ),
+                                          ],
+                                        ),
+                                        if (reason.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            reason,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                          ),
+                                        ],
+                                        const SizedBox(height: 8),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) => AddItemScreen(
+                                                    initialIsWishlist: true,
+                                                    initialName: title,
+                                                    initialCategory:
+                                                        gap['category']
+                                                            as String?,
+                                                    initialSubCategory:
+                                                        gap['subCategory']
+                                                            as String?,
+                                                    initialFit:
+                                                        gap['fit'] as String?,
+                                                    initialFabric:
+                                                        gap['fabric']
+                                                            as String?,
+                                                    initialColorName:
+                                                        gap['colorName']
+                                                            as String?,
+                                                    initialColorHex:
+                                                        gap['colorHex']
+                                                            as String?,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            icon: const Icon(
+                                              LucideIcons.shoppingBag,
+                                              size: 16,
+                                            ),
+                                            label: const Text(
+                                              'Wishlist\'e Ekle',
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              })),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+
                 const SizedBox(height: 32),
-              ],
+                  ],
+                ),
+              ),
             ),
     );
+  }
+
+  Future<void> _analyzeGaps() async {
+    setState(() => _isAnalyzingGaps = true);
+    try {
+      final res = await ApiService.analyzeWardrobeGaps();
+      if (mounted) {
+        setState(() => _gapAnalysis = res);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Analiz hatası: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isAnalyzingGaps = false);
+    }
+  }
+
+  Widget _buildStyleDnaCard() {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  LucideIcons.fingerprint,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Stil DNA\'m',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                FilledButton.tonal(
+                  onPressed: _isLoadingDna ? null : _loadStyleDna,
+                  child: Text(
+                    _isLoadingDna
+                        ? 'Çıkarılıyor...'
+                        : _styleDna == null
+                        ? 'Oluştur'
+                        : 'Yenile',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (_styleDna == null)
+              Text(
+                'Favori kombinlerinden ve en çok giydiğin parçalardan kişisel stil profilini çıkar.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else ...[
+              Text(
+                _styleDna!['archetype'] as String? ?? '',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(_styleDna!['summary'] as String? ?? ''),
+              const SizedBox(height: 10),
+              if ((_styleDna!['signatureColors'] as List<dynamic>?)
+                      ?.isNotEmpty ==
+                  true) ...[
+                Text(
+                  'İmza Renklerin',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: (_styleDna!['signatureColors'] as List<dynamic>)
+                      .whereType<Map<String, dynamic>>()
+                      .map((c) {
+                        final hex = (c['hex'] as String? ?? '808080')
+                            .replaceAll('#', '');
+                        final v = int.tryParse('FF$hex', radix: 16);
+                        return Chip(
+                          avatar: CircleAvatar(
+                            backgroundColor: v != null ? Color(v) : Colors.grey,
+                            radius: 10,
+                          ),
+                          label: Text(c['name'] as String? ?? ''),
+                          visualDensity: VisualDensity.compact,
+                        );
+                      })
+                      .toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ...((_styleDna!['favoriteFits'] as List<dynamic>? ?? const [])
+                      .map((f) => Chip(
+                            label: Text('Kesim: $f'),
+                            visualDensity: VisualDensity.compact,
+                          ))),
+                  ...((_styleDna!['favoriteFabrics'] as List<dynamic>? ??
+                          const [])
+                      .map((f) => Chip(
+                            label: Text('Doku: $f'),
+                            visualDensity: VisualDensity.compact,
+                          ))),
+                ],
+              ),
+              if ((_styleDna!['styleTips'] as List<dynamic>?)?.isNotEmpty ==
+                  true) ...[
+                const SizedBox(height: 10),
+                ...(_styleDna!['styleTips'] as List<dynamic>).map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      '• $t',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _loadStyleDna() async {
+    setState(() => _isLoadingDna = true);
+    try {
+      final res = await ApiService.getStyleDna();
+      if (mounted) setState(() => _styleDna = res);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Stil DNA hatası: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingDna = false);
+    }
   }
 
   static String _getCurrentSeason(int month) {
@@ -385,25 +768,25 @@ class _SummaryCards extends StatelessWidget {
       childAspectRatio: 1.6,
       children: [
         _StatCard(
-          icon: Icons.checkroom,
+          icon: LucideIcons.shirt,
           label: 'Toplam Kıyafet',
           value: '$totalItems',
           color: Colors.blue,
         ),
         _StatCard(
-          icon: Icons.style,
+          icon: LucideIcons.sparkles,
           label: 'Toplam Kombin',
           value: '$totalOutfits',
           color: Colors.purple,
         ),
         _StatCard(
-          icon: Icons.attach_money,
+          icon: LucideIcons.banknote,
           label: 'Toplam Değer',
           value: '₺${totalValue.toStringAsFixed(0)}',
           color: Colors.green,
         ),
         _StatCard(
-          icon: Icons.archive,
+          icon: LucideIcons.archive,
           label: 'Arşivde',
           value: '$archivedCount',
           color: Colors.orange,
@@ -500,4 +883,148 @@ class _BarRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// #15 Gardırop Renk Haritası — OKLCH ton × açıklık dağılımını çizer.
+class _WardrobeColorMap extends StatelessWidget {
+  final List<ClothingItem> items;
+
+  const _WardrobeColorMap({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dots = <({ClothingItem item, Color color, double x, double y})>[];
+
+    for (final item in items) {
+      if (item.colorHexValues.isEmpty) continue;
+      final hex = item.colorHexValues.first.replaceAll('#', '');
+      final val = int.tryParse('FF$hex', radix: 16);
+      if (val == null) continue;
+      try {
+        final ok = ColorHarmonyService.hexToOKLCH(hex);
+        final isNeutral = ColorHarmonyService.isNeutralOKLCH(ok);
+        final x = isNeutral ? 0.08 : (0.18 + (ok.h / 360.0) * 0.78);
+        final y = (1.0 - ok.l).clamp(0.08, 0.92);
+        dots.add((item: item, color: Color(val), x: x, y: y));
+      } catch (_) {}
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 170,
+              width: double.infinity,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final w = constraints.maxWidth;
+                  const h = 170.0;
+                  return Stack(
+                    children: [
+                      CustomPaint(
+                        size: Size(w, h),
+                        painter: _ColorMapBgPainter(
+                          dividerColor: cs.outlineVariant,
+                          labelColor: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      ...dots.map(
+                        (d) => Positioned(
+                          left: (d.x * w - 9).clamp(0.0, w - 18),
+                          top: (d.y * h - 9).clamp(0.0, h - 18),
+                          child: Tooltip(
+                            message:
+                                '${d.item.name} (${d.item.colorNames.join(", ")})',
+                            child: GestureDetector(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ClothingDetailScreen(item: d.item),
+                                ),
+                              ),
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: d.color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: cs.surface,
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.25),
+                                      blurRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorMapBgPainter extends CustomPainter {
+  final Color dividerColor;
+  final Color labelColor;
+
+  _ColorMapBgPainter({required this.dividerColor, required this.labelColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final neutralRect = Rect.fromLTWH(0, 0, size.width * 0.15, size.height);
+    canvas.drawRect(
+      neutralRect,
+      Paint()..color = dividerColor.withValues(alpha: 0.2),
+    );
+
+    final spectrumRect = Rect.fromLTWH(
+      size.width * 0.16,
+      size.height - 8,
+      size.width * 0.84,
+      8,
+    );
+    const hues = [
+      Color(0xFFFF0000),
+      Color(0xFFFFFF00),
+      Color(0xFF00FF00),
+      Color(0xFF00FFFF),
+      Color(0xFF0000FF),
+      Color(0xFFFF00FF),
+      Color(0xFFFF0000),
+    ];
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(spectrumRect, const Radius.circular(4)),
+      Paint()
+        ..shader = const LinearGradient(colors: hues).createShader(spectrumRect),
+    );
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'Nötr',
+        style: TextStyle(color: labelColor, fontSize: 10),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset((size.width * 0.15 - tp.width) / 2, size.height - 16));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

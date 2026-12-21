@@ -1,0 +1,20 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "10180:10180"
+    environment:
+      - PORT=10180
+      - UPLOADS_DIR=/app/uploads
+      - DB_PATH=/app/data/gardrop.db
+      - WEB_DIR=/app/web
+    volumes:
+      - gardrop-uploads:/app/uploads
+      - gardrop-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  gardrop-uploads:
+  gardrop-data:

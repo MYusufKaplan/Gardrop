@@ -1,0 +1,627 @@
+package ai
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	defaultGeminiModel          = "gemini-3.5-flash-lite"
+	defaultGeminiImageModel     = "gemini-3.1-flash-lite-image"
+	defaultGeminiMannequinModel = "gemini-3.1-flash-image"
+	geminiCallTimeout           = 25 * time.Second
+	geminiImageTimeout          = 45 * time.Second
+	geminiMannequinTimeout      = 60 * time.Second
+	geminiMaxAttempts           = 3
+)
+
+// ImageInput represents a labeled reference image passed to Gemini.
+type ImageInput struct {
+	Bytes    []byte
+	MimeType string
+	Label    string
+}
+
+// GeminiClient calls Vertex AI (when VERTEX_PROJECT is set) or the Gemini API
+// directly with an API key (local dev fallback), with zero extra deps.
+type GeminiClient struct {
+	apiKey         string
+	model          string
+	imageModel     string
+	mannequinModel string
+	vertexProject  string
+	vertexLocation string
+	httpClient     *http.Client
+
+	tokenMu     sync.Mutex
+	cachedToken string
+	tokenExpiry time.Time
+}
+
+func NewGeminiClient() *GeminiClient {
+	apiKey := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	model := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
+	if model == "" {
+		model = defaultGeminiModel
+	}
+	imageModel := strings.TrimSpace(os.Getenv("GEMINI_IMAGE_MODEL"))
+	if imageModel == "" {
+		imageModel = defaultGeminiImageModel
+	}
+	mannequinModel := strings.TrimSpace(os.Getenv("GEMINI_MANNEQUIN_MODEL"))
+	if mannequinModel == "" {
+		mannequinModel = defaultGeminiMannequinModel
+	}
+	vertexProject := strings.TrimSpace(os.Getenv("VERTEX_PROJECT"))
+	vertexLocation := strings.TrimSpace(os.Getenv("VERTEX_LOCATION"))
+	if vertexLocation == "" {
+		vertexLocation = "global"
+	}
+	return &GeminiClient{
+		apiKey:         apiKey,
+		model:          model,
+		imageModel:     imageModel,
+		mannequinModel: mannequinModel,
+		vertexProject:  vertexProject,
+		vertexLocation: vertexLocation,
+		httpClient: &http.Client{
+			Timeout: geminiCallTimeout,
+		},
+	}
+}
+
+func (c *GeminiClient) Available() bool {
+	return c != nil && (c.vertexProject != "" || c.apiKey != "")
+}
+
+func (c *GeminiClient) getAccessToken(ctx context.Context) (string, error) {
+	c.tokenMu.Lock()
+	defer c.tokenMu.Unlock()
+
+	if c.cachedToken != "" && time.Now().Before(c.tokenExpiry) {
+		return c.cachedToken, nil
+	}
+
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(
+		reqCtx,
+		http.MethodGet,
+		"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+		nil,
+	)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Metadata-Flavor", "Google")
+
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return "", fmt.Errorf("fetch metadata token: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("read metadata token: %w", err)
+	}
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("metadata token HTTP %d: %s", resp.StatusCode, string(body))
+	}
+
+	var parsed struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int    `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", fmt.Errorf("decode metadata token: %w", err)
+	}
+	if parsed.AccessToken == "" {
+		return "", fmt.Errorf("empty metadata access token")
+	}
+
+	ttl := parsed.ExpiresIn - 60
+	if ttl < 30 {
+		ttl = 30
+	}
+	c.cachedToken = parsed.AccessToken
+	c.tokenExpiry = time.Now().Add(time.Duration(ttl) * time.Second)
+	return c.cachedToken, nil
+}
+
+func (c *GeminiClient) endpointAndAuth(ctx context.Context, model string) (string, string, error) {
+	if c.vertexProject != "" {
+		loc := c.vertexLocation
+		if loc == "" {
+			loc = "global"
+		}
+		var url string
+		if loc == "global" {
+			url = fmt.Sprintf(
+				"https://aiplatform.googleapis.com/v1/projects/%s/locations/global/publishers/google/models/%s:generateContent",
+				c.vertexProject, model,
+			)
+		} else {
+			url = fmt.Sprintf(
+				"https://%s-aiplatform.googleapis.com/v1/projects/%s/locations/%s/publishers/google/models/%s:generateContent",
+				loc, c.vertexProject, loc, model,
+			)
+		}
+		tok, err := c.getAccessToken(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		return url, tok, nil
+	}
+	url := fmt.Sprintf(
+		"https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
+		model, c.apiKey,
+	)
+	return url, "", nil
+}
+
+func (c *GeminiClient) Model() string {
+	if c == nil || c.model == "" {
+		return defaultGeminiModel
+	}
+	return c.model
+}
+
+type geminiPart struct {
+	Text       string            `json:"text,omitempty"`
+	Thought    bool              `json:"thought,omitempty"`
+	InlineData *geminiInlineData `json:"inlineData,omitempty"`
+}
+
+type geminiInlineData struct {
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
+}
+
+type geminiContent struct {
+	Role  string       `json:"role,omitempty"`
+	Parts []geminiPart `json:"parts"`
+}
+
+type geminiRequest struct {
+	SystemInstruction *geminiContent         `json:"systemInstruction,omitempty"`
+	Contents          []geminiContent        `json:"contents"`
+	GenerationConfig  geminiGenerationConfig `json:"generationConfig"`
+	Labels            map[string]string      `json:"labels,omitempty"`
+}
+
+func (c *GeminiClient) billingLabels(feature string) map[string]string {
+	if c.vertexProject == "" {
+		return nil
+	}
+	return map[string]string{
+		"app":     "gardrop",
+		"feature": feature,
+	}
+}
+
+type geminiGenerationConfig struct {
+	Temperature        float64  `json:"temperature"`
+	ResponseMIMEType   string   `json:"responseMimeType,omitempty"`
+	ResponseModalities []string `json:"responseModalities,omitempty"`
+}
+
+type geminiResponse struct {
+	Candidates []struct {
+		Content struct {
+			Parts []geminiPart `json:"parts"`
+		} `json:"content"`
+	} `json:"candidates"`
+	UsageMetadata *struct {
+		PromptTokenCount     int `json:"promptTokenCount"`
+		CandidatesTokenCount int `json:"candidatesTokenCount"`
+		TotalTokenCount      int `json:"totalTokenCount"`
+	} `json:"usageMetadata"`
+	Error *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+func (c *GeminiClient) GenerateJSON(ctx context.Context, systemPrompt, userPrompt string, temperature float64) (string, error) {
+	return c.call(ctx, systemPrompt, []geminiPart{{Text: userPrompt}}, temperature)
+}
+
+func (c *GeminiClient) GenerateJSONWithImage(
+	ctx context.Context,
+	systemPrompt, userPrompt string,
+	imageBytes []byte,
+	mimeType string,
+	temperature float64,
+) (string, error) {
+	if mimeType == "" {
+		mimeType = "image/jpeg"
+	}
+	parts := []geminiPart{
+		{
+			InlineData: &geminiInlineData{
+				MimeType: mimeType,
+				Data:     base64.StdEncoding.EncodeToString(imageBytes),
+			},
+		},
+		{Text: userPrompt},
+	}
+	return c.call(ctx, systemPrompt, parts, temperature)
+}
+
+func (c *GeminiClient) call(ctx context.Context, systemPrompt string, parts []geminiPart, temperature float64) (string, error) {
+	if !c.Available() {
+		return "", fmt.Errorf("gemini API key not configured")
+	}
+
+	reqBody := geminiRequest{
+		Contents: []geminiContent{
+			{Role: "user", Parts: parts},
+		},
+		GenerationConfig: geminiGenerationConfig{
+			Temperature:      temperature,
+			ResponseMIMEType: "application/json",
+		},
+		Labels: c.billingLabels("text_json"),
+	}
+	if strings.TrimSpace(systemPrompt) != "" {
+		reqBody.SystemInstruction = &geminiContent{
+			Parts: []geminiPart{{Text: systemPrompt}},
+		}
+	}
+
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", fmt.Errorf("marshal gemini request: %w", err)
+	}
+
+	url, bearer, err := c.endpointAndAuth(ctx, c.model)
+	if err != nil {
+		return "", err
+	}
+
+	backoff := 300 * time.Millisecond
+	var lastErr error
+
+	for attempt := 1; attempt <= geminiMaxAttempts; attempt++ {
+		callCtx, cancel := context.WithTimeout(ctx, geminiCallTimeout)
+		start := time.Now()
+
+		req, err := http.NewRequestWithContext(callCtx, http.MethodPost, url, bytes.NewReader(payload))
+		if err != nil {
+			cancel()
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			cancel()
+			lastErr = err
+			if attempt < geminiMaxAttempts {
+				time.Sleep(backoff)
+				backoff *= 2
+				continue
+			}
+			break
+		}
+
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		resp.Body.Close()
+		elapsed := time.Since(start)
+		cancel()
+
+		if readErr != nil {
+			lastErr = readErr
+			continue
+		}
+
+		if resp.StatusCode == 429 || resp.StatusCode >= 500 {
+			lastErr = fmt.Errorf("gemini HTTP %d: %s", resp.StatusCode, string(body))
+			if attempt < geminiMaxAttempts {
+				time.Sleep(backoff)
+				backoff *= 2
+				continue
+			}
+			break
+		}
+
+		if resp.StatusCode != 200 {
+			return "", fmt.Errorf("gemini HTTP %d: %s", resp.StatusCode, string(body))
+		}
+
+		var parsed geminiResponse
+		if err := json.Unmarshal(body, &parsed); err != nil {
+			return "", fmt.Errorf("decode gemini response: %w", err)
+		}
+		if parsed.Error != nil {
+			return "", fmt.Errorf("gemini error %d: %s", parsed.Error.Code, parsed.Error.Message)
+		}
+
+		if parsed.UsageMetadata != nil {
+			slog.Info("gemini.call",
+				"model", c.model,
+				"latency_ms", elapsed.Milliseconds(),
+				"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
+				"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
+				"total_tokens", parsed.UsageMetadata.TotalTokenCount,
+			)
+		}
+
+		for _, cand := range parsed.Candidates {
+			for _, p := range cand.Content.Parts {
+				if p.Thought || strings.TrimSpace(p.Text) == "" {
+					continue
+				}
+				return stripJSONFences(p.Text), nil
+			}
+		}
+		return "", fmt.Errorf("empty gemini response")
+	}
+
+	return "", lastErr
+}
+
+func (c *GeminiClient) GenerateImageEdit(
+	ctx context.Context,
+	prompt string,
+	imageBytes []byte,
+	mimeType string,
+) ([]byte, string, error) {
+	if !c.Available() {
+		return nil, "", fmt.Errorf("gemini API key not configured")
+	}
+	if mimeType == "" {
+		mimeType = "image/jpeg"
+	}
+	model := c.imageModel
+	if model == "" {
+		model = defaultGeminiImageModel
+	}
+
+	reqBody := geminiRequest{
+		Contents: []geminiContent{
+			{
+				Role: "user",
+				Parts: []geminiPart{
+					{
+						InlineData: &geminiInlineData{
+							MimeType: mimeType,
+							Data:     base64.StdEncoding.EncodeToString(imageBytes),
+						},
+					},
+					{Text: prompt},
+				},
+			},
+		},
+		GenerationConfig: geminiGenerationConfig{
+			Temperature:        0.2,
+			ResponseModalities: []string{"IMAGE"},
+		},
+		Labels: c.billingLabels("touch_up"),
+	}
+
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, "", fmt.Errorf("marshal gemini image request: %w", err)
+	}
+
+	url, bearer, err := c.endpointAndAuth(ctx, model)
+	if err != nil {
+		return nil, "", err
+	}
+
+	imgClient := &http.Client{Timeout: geminiImageTimeout}
+	callCtx, cancel := context.WithTimeout(ctx, geminiImageTimeout)
+	defer cancel()
+
+	start := time.Now()
+	req, err := http.NewRequestWithContext(callCtx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+
+	resp, err := imgClient.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+	if err != nil {
+		return nil, "", err
+	}
+	if resp.StatusCode != 200 {
+		return nil, "", fmt.Errorf("gemini image HTTP %d: %s", resp.StatusCode, string(body))
+	}
+
+	var parsed geminiResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, "", fmt.Errorf("decode gemini image response: %w", err)
+	}
+	if parsed.Error != nil {
+		return nil, "", fmt.Errorf("gemini image error %d: %s", parsed.Error.Code, parsed.Error.Message)
+	}
+
+	if parsed.UsageMetadata != nil {
+		slog.Info("gemini.image_edit",
+			"model", model,
+			"latency_ms", time.Since(start).Milliseconds(),
+			"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
+			"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
+			"total_tokens", parsed.UsageMetadata.TotalTokenCount,
+		)
+	}
+
+	for _, cand := range parsed.Candidates {
+		for _, p := range cand.Content.Parts {
+			if p.InlineData != nil && p.InlineData.Data != "" {
+				decoded, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
+				if err != nil {
+					return nil, "", fmt.Errorf("decode output image: %w", err)
+				}
+				outMime := p.InlineData.MimeType
+				if outMime == "" {
+					outMime = "image/jpeg"
+				}
+				return decoded, outMime, nil
+			}
+		}
+	}
+	return nil, "", fmt.Errorf("empty gemini image response")
+}
+
+func (c *GeminiClient) GenerateMannequinImage(
+	ctx context.Context,
+	prompt string,
+	images []ImageInput,
+) ([]byte, string, error) {
+	if !c.Available() {
+		return nil, "", fmt.Errorf("gemini API key not configured")
+	}
+	if len(images) == 0 {
+		return nil, "", fmt.Errorf("at least one reference image is required")
+	}
+	model := c.mannequinModel
+	if model == "" {
+		model = defaultGeminiMannequinModel
+	}
+
+	parts := make([]geminiPart, 0, len(images)*2+1)
+	for _, img := range images {
+		mimeType := img.MimeType
+		if mimeType == "" {
+			mimeType = "image/jpeg"
+		}
+		if strings.TrimSpace(img.Label) != "" {
+			parts = append(parts, geminiPart{Text: "Reference item: " + img.Label})
+		}
+		parts = append(parts, geminiPart{
+			InlineData: &geminiInlineData{
+				MimeType: mimeType,
+				Data:     base64.StdEncoding.EncodeToString(img.Bytes),
+			},
+		})
+	}
+	parts = append(parts, geminiPart{Text: prompt})
+
+	reqBody := geminiRequest{
+		Contents: []geminiContent{
+			{
+				Role:  "user",
+				Parts: parts,
+			},
+		},
+		GenerationConfig: geminiGenerationConfig{
+			Temperature:        0.25,
+			ResponseModalities: []string{"IMAGE"},
+		},
+		Labels: c.billingLabels("mannequin"),
+	}
+
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, "", fmt.Errorf("marshal gemini mannequin request: %w", err)
+	}
+
+	url, bearer, err := c.endpointAndAuth(ctx, model)
+	if err != nil {
+		return nil, "", err
+	}
+
+	imgClient := &http.Client{Timeout: geminiMannequinTimeout}
+	callCtx, cancel := context.WithTimeout(ctx, geminiMannequinTimeout)
+	defer cancel()
+
+	start := time.Now()
+	req, err := http.NewRequestWithContext(callCtx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+
+	resp, err := imgClient.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+	if err != nil {
+		return nil, "", err
+	}
+	if resp.StatusCode != 200 {
+		return nil, "", fmt.Errorf("gemini mannequin HTTP %d: %s", resp.StatusCode, string(body))
+	}
+
+	var parsed geminiResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, "", fmt.Errorf("decode gemini mannequin response: %w", err)
+	}
+	if parsed.Error != nil {
+		return nil, "", fmt.Errorf("gemini mannequin error %d: %s", parsed.Error.Code, parsed.Error.Message)
+	}
+
+	if parsed.UsageMetadata != nil {
+		slog.Info("gemini.mannequin",
+			"model", model,
+			"latency_ms", time.Since(start).Milliseconds(),
+			"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
+			"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
+			"total_tokens", parsed.UsageMetadata.TotalTokenCount,
+		)
+	}
+
+	for _, cand := range parsed.Candidates {
+		for _, p := range cand.Content.Parts {
+			if p.InlineData != nil && p.InlineData.Data != "" {
+				decoded, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
+				if err != nil {
+					return nil, "", fmt.Errorf("decode mannequin image: %w", err)
+				}
+				outMime := p.InlineData.MimeType
+				if outMime == "" {
+					outMime = "image/jpeg"
+				}
+				return decoded, outMime, nil
+			}
+		}
+	}
+	return nil, "", fmt.Errorf("empty gemini mannequin response")
+}
+
+func stripJSONFences(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if strings.HasPrefix(trimmed, "```") {
+		lines := strings.Split(trimmed, "\n")
+		if len(lines) >= 3 {
+			lines = lines[1:]
+			if strings.HasPrefix(strings.TrimSpace(lines[len(lines)-1]), "```") {
+				lines = lines[:len(lines)-1]
+			}
+			trimmed = strings.Join(lines, "\n")
+		}
+	}
+	return strings.TrimSpace(trimmed)
+}

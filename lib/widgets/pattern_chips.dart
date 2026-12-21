@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/custom_tags_provider.dart';
@@ -55,7 +56,7 @@ class _PatternChipsState extends State<PatternChips> {
               );
             }),
             ActionChip(
-              avatar: const Icon(Icons.add, size: 18),
+              avatar: const Icon(LucideIcons.plus, size: 18),
               label: const Text('Ekle'),
               onPressed: _showAddPatternDialog,
             ),

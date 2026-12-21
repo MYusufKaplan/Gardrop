@@ -17,6 +17,19 @@ class WardrobeProvider extends ChangeNotifier {
 
   List<ClothingItem> get items => _filteredItems;
   List<ClothingItem> get allItems => _items;
+  List<ClothingItem> get ownedItems =>
+      _items.where((i) => !i.isWishlist && !i.isArchived).toList();
+  List<ClothingItem> get wishlistItems {
+    final result = _items
+        .where((i) => i.isWishlist && !i.isArchived)
+        .toList();
+    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return result;
+  }
+
+  Set<String> get wishlistUids =>
+      _items.where((i) => i.isWishlist).map((i) => i.uid).toSet();
+
   String? get selectedCategory => _selectedCategory;
   String get searchQuery => _searchQuery;
   bool get showArchived => _showArchived;
@@ -24,6 +37,7 @@ class WardrobeProvider extends ChangeNotifier {
 
   List<ClothingItem> get _filteredItems {
     var result = _items.where((item) {
+      if (item.isWishlist) return false;
       if (!_showArchived && item.isArchived) return false;
       if (_showArchived && !item.isArchived) return false;
       if (_showFavoritesOnly && !item.isFavorite) return false;
@@ -54,6 +68,8 @@ class WardrobeProvider extends ChangeNotifier {
     required String imagePath,
     required String category,
     String? subCategory,
+    String? fit,
+    String? fabric,
     required List<ClothingColor> colors,
     List<String> patterns = const [],
     String? brand,
@@ -62,6 +78,7 @@ class WardrobeProvider extends ChangeNotifier {
     double? price,
     DateTime? purchaseDate,
     String? notes,
+    bool isWishlist = false,
   }) async {
     final now = DateTime.now();
     final item = ClothingItem(
@@ -70,6 +87,8 @@ class WardrobeProvider extends ChangeNotifier {
       imagePath: imagePath,
       category: category,
       subCategory: subCategory,
+      fit: fit,
+      fabric: fabric,
       colors: colors,
       patterns: patterns,
       brand: brand,
@@ -78,6 +97,7 @@ class WardrobeProvider extends ChangeNotifier {
       price: price,
       purchaseDate: purchaseDate,
       notes: notes,
+      isWishlist: isWishlist,
       createdAt: now,
       updatedAt: now,
     );
@@ -101,7 +121,7 @@ class WardrobeProvider extends ChangeNotifier {
   Future<void> deleteItem(ClothingItem item) async {
     await ImageService.deleteImage(item.imagePath);
     if (item.id != null) {
-      await _db.deleteClothingItem(item.id!);
+      await _db.deleteClothingItem(item.id!, uid: item.uid);
     }
     _items.removeWhere((i) => i.id == item.id);
     notifyListeners();
@@ -114,6 +134,12 @@ class WardrobeProvider extends ChangeNotifier {
 
   Future<void> toggleArchive(ClothingItem item) async {
     item.isArchived = !item.isArchived;
+    await updateItem(item);
+  }
+
+  Future<void> markAsPurchased(ClothingItem item) async {
+    item.isWishlist = false;
+    item.purchaseDate ??= DateTime.now();
     await updateItem(item);
   }
 
