@@ -39,7 +39,18 @@ func LoginAPI(w http.ResponseWriter, r *http.Request) {
 
 	authmw.SetSessionCookie(w, req.User)
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"ok":true}`))
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":    true,
+		"user":  req.User,
+		"token": authmw.SignToken(req.User),
+	})
+}
+
+func MeAPI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"user": authmw.UserFromContext(r),
+	})
 }
 
 func LogoutAPI(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +63,7 @@ const loginHTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gardırop — Giriş</title>
+<title>Ruella — Giriş</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #1e1e2e; color: #cdd6f4; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
@@ -70,7 +81,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 </head>
 <body>
 <div class="card">
-  <h1>👗 Gardırop</h1>
+  <h1>Ruella</h1>
   <p class="subtitle">Giriş yap</p>
   <form id="f">
     <label for="user">Kullanıcı</label>

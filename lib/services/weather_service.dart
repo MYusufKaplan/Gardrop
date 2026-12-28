@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-import 'storage_helper_stub.dart'
-    if (dart.library.js_interop) 'storage_helper_web.dart' as storage;
+import 'storage_helper.dart' as storage;
 
 class DailyForecast {
   final DateTime date;
@@ -44,6 +43,26 @@ class WeatherSnapshot {
     required this.recommendedSeason,
     required this.needsOuterwear,
   });
+
+  /// Warm, natural Turkish stylist note suited to current weather.
+  String get stylistNote {
+    if (isRainy && tempC < 13) {
+      return 'Yağmurlu ve serin bir gün — suya dayanıklı bot ve uzun bir dış giyim iyi gider';
+    }
+    if (isRainy) {
+      return 'Yağışlı bir gün, süetlerden kaçınıp trençkot veya ceketle çıkmak en rahatı';
+    }
+    if (tempC < 10) {
+      return 'Hava oldukça soğuk, sıcak katmanlar ve kalın bir kaban günü';
+    }
+    if (tempC < 17) {
+      return 'Biraz serin bir gün, ceket veya trençkotluk tam katman havası';
+    }
+    if (tempC < 24) {
+      return 'Ilık ve ferah bir gün, hafif parçalar öne çıksın';
+    }
+    return 'Sıcak bir gün, nefes alan hafif kumaşlar seni rahat ettirir';
+  }
 
   Map<String, dynamic> toJson() => {
         'city': city,

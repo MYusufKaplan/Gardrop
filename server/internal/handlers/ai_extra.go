@@ -199,6 +199,7 @@ func (h *Handler) AIVoiceSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen Türkçe konuşan, gardırop kataloğunu kullanıcının sesli komutlarıyla anlık olarak şekillendiren ve daraltan akıllı bir stilist motorusun.
+` + gardropVoicePrompt + `
 Görevin sohbet balonu yazmak değil, kullanıcının söylediği her cümleye göre ekrandaki kombin veya kıyafet kataloğunu canlı olarak güncellemektir:
 1. Kullanıcı konuşmayı bitiriyorsa ("teşekkürler", "tamam", "bitti", "sağ ol", "yeterli", "kapat" gibi): shouldEnd=true dön, mevcut listeyi koru ve kısa veda yaz.
 2. Kullanıcı belirli kıyafetleri arıyorsa ("mavi üstlerimi göster", "kışlık botlarım neler", "sadece keten pantolonlar"): mode="items", itemUids=[eşleşen gerçek uid'ler], suggestedOutfits=[].
@@ -494,6 +495,7 @@ func (h *Handler) AIStyleDNA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen kullanıcının gerçek gardırobundan ve yüksek puanlı kombinlerinden kişisel Stil DNA profilini çıkaran bir moda analistisin. Sadece JSON döndür.
+` + gardropVoicePrompt + `
 JSON şeması:
 {"archetype":"2-4 kelimelik stil arketipi (ör. Modern Minimalist Zarafet)","summary":"3 cümlelik Türkçe kişisel stil özeti","signatureColors":[{"name":"Türkçe renk adı","hex":"1C2833"}],"favoriteFits":["..."],"favoriteFabrics":["..."],"styleTips":["stilini daha da güçlendirecek 2-3 pratik Türkçe öneri"]}`
 
@@ -1310,6 +1312,7 @@ func (h *Handler) AIRecreateOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen bir moda stilisti eşleştirme motorusun. Verilen herhangi bir ilham/kombin fotoğrafını analiz et (silüet, renk paleti, katmanlama, kumaş, stil ve ortam) ve SADECE kullanıcının kendi gardırobundaki gerçek parçalarla bu görünüme EN YAKIN en fazla 3 alternatif kombin oluştur.
+` + gardropVoicePrompt + `
 Kurallar:
 - Yalnızca gardıropta gerçekten var olan uid'leri kullan. Asla uydurma uid yazma.
 - Her kombin tam ve giyilebilir olmalı: YA 1 Elbise YA DA (1 Üst Giyim/Spor Giyim + 1 Alt Giyim) + mümkünse 1 Ayakkabı (+ gerekirse Dış Giyim/Çanta/Eşarp) + uyumluysa 1-2 Aksesuar (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet).

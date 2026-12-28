@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
-import '../../models/outfit.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../models/outfit.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
@@ -15,151 +18,210 @@ import '../../widgets/skeleton_grid.dart';
 import 'calendar_tab.dart';
 import 'create_outfit_screen.dart';
 import 'outfit_detail_screen.dart';
-import 'recreate_outfit_screen.dart';
-import 'smart_suggest_screen.dart';
-import 'voice_stylist_screen.dart';
+import 'outfit_reel_screen.dart';
 
-class OutfitsScreen extends StatelessWidget {
+class OutfitsScreen extends StatefulWidget {
   const OutfitsScreen({super.key});
 
   @override
+  State<OutfitsScreen> createState() => _OutfitsScreenState();
+}
+
+class _OutfitsScreenState extends State<OutfitsScreen> {
+  int _tabIndex = 0; // 0: Lookbook, 1: Takvim
+
+  @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final provider = context.watch<OutfitProvider>();
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Kombinlerim'),
-          actions: [
-            IconButton(
-              icon: const Icon(LucideIcons.imagePlus),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const RecreateOutfitScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Fotoğraftan Kombin Kur',
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.mic),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const VoiceStylistScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Sesli Stilist',
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.sparkles),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SmartSuggestScreen()),
-                );
-              },
-              tooltip: 'Akıllı Öneri',
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.shuffle),
-              onPressed: () => _generateRandom(context),
-              tooltip: 'Rastgele Kombin',
-            ),
-            IconButton(
-              icon: provider.showFavoritesOnly
-                  ? const Icon(LucideIcons.heart, color: Colors.red)
-                  : const Icon(LucideIcons.heart),
-              onPressed: () {
-                provider.setShowFavoritesOnly(!provider.showFavoritesOnly);
-              },
-              tooltip: 'Favoriler',
-            ),
-            if (provider.hasActiveFilters)
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Kombinler'),
+        actions: [
+          IconButton(
+            icon: const Icon(LucideIcons.shuffle, size: 19),
+            tooltip: 'Kombin Karıştırıcı',
+            onPressed: () {
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(builder: (_) => const OutfitReelScreen()),
+              );
+            },
+          ),
+          Stack(
+            alignment: Alignment.center,
+            children: [
               IconButton(
-                icon: const Icon(LucideIcons.filterX),
-                onPressed: () => provider.clearFilters(),
-                tooltip: 'Filtreleri Temizle',
+                icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
+                tooltip: 'Filtrele',
+                onPressed: () => _showFilterSheet(context),
               ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Kombinler'),
-              Tab(text: 'Takvim'),
+              if (provider.hasActiveFilters)
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: cs.secondary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
             ],
           ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CreateOutfitScreen()),
-            );
-          },
-          icon: const Icon(LucideIcons.plus),
-          label: const Text('Yeni Kombin'),
-        ),
-        body: TabBarView(
-          children: [
-            Column(
-              children: [
-                const _FolderChips(),
-                _FilterChips(),
-                const Expanded(child: _OutfitList()),
-              ],
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 34),
+              ),
+              onPressed: () {
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CreateOutfitScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(LucideIcons.plus, size: 15),
+              label: const Text('Yeni', style: TextStyle(fontSize: 12.5)),
             ),
-            const CalendarTab(),
-          ],
-        ),
+          ),
+          const GardropSettingsAvatarButton(),
+        ],
+      ),
+      body: Column(
+        children: [
+          AtelierTabRow<int>(
+            selected: _tabIndex,
+            onChanged: (v) => setState(() => _tabIndex = v),
+            segments: const [
+              (value: 0, label: 'Lookbook', count: null),
+              (value: 1, label: 'Takvim', count: null),
+            ],
+          ),
+          Expanded(
+            child: _tabIndex == 0
+                ? const Column(
+                    children: [
+                      _FolderChips(),
+                      Expanded(child: _OutfitList()),
+                    ],
+                  )
+                : const CalendarTab(),
+          ),
+        ],
       ),
     );
   }
 
-  void _generateRandom(BuildContext context) {
-    final outfitProvider = context.read<OutfitProvider>();
-    final wardrobeProvider = context.read<WardrobeProvider>();
-
-    final randomOutfit = outfitProvider.generateRandomOutfit(
-      wardrobeProvider.ownedItems,
-    );
-
-    if (randomOutfit == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Rastgele kombin oluşturmak için en az bir üst ve bir alt giyim gerekli',
-          ),
-        ),
-      );
-      return;
-    }
-
-    final items = wardrobeProvider.getItemsByUids(
-      randomOutfit.clothingItemUids,
-    );
-    showModalBottomSheet(
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       isScrollControlled: true,
-      builder: (ctx) => _RandomOutfitSheet(
-        outfit: randomOutfit,
-        items: items,
-        onSave: () async {
-          await outfitProvider.createOutfit(
-            name: 'Rastgele Kombin',
-            clothingItemUids: randomOutfit.clothingItemUids,
-          );
-          if (context.mounted) {
-            Navigator.pop(ctx);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Kombin kaydedildi ✓')),
-            );
-          }
-        },
-        onShuffle: () {
-          Navigator.pop(ctx);
-          _generateRandom(context);
-        },
+      builder: (_) => const _OutfitFilterSheet(),
+    );
+  }
+}
+
+class _OutfitFilterSheet extends StatelessWidget {
+  const _OutfitFilterSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<OutfitProvider>();
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('Kombin Filtreleri', style: tt.titleMedium),
+                const Spacer(),
+                if (provider.hasActiveFilters)
+                  TextButton(
+                    onPressed: provider.clearFilters,
+                    child: const Text('Temizle'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sadece Favoriler'),
+              value: provider.showFavoritesOnly,
+              onChanged: provider.setShowFavoritesOnly,
+            ),
+            const SizedBox(height: 8),
+            Text('Kullanım', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Hepsi'),
+                  showCheckmark: false,
+                  selected: provider.filterOccasion == null,
+                  onSelected: (_) => provider.setFilterOccasion(null),
+                ),
+                ...Occasions.all.map(
+                  (o) => ChoiceChip(
+                    label: Text(o),
+                    showCheckmark: false,
+                    selected: provider.filterOccasion == o,
+                    onSelected: (_) => provider.setFilterOccasion(
+                      provider.filterOccasion == o ? null : o,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text('Mevsim', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Hepsi'),
+                  showCheckmark: false,
+                  selected: provider.filterSeason == null,
+                  onSelected: (_) => provider.setFilterSeason(null),
+                ),
+                ...Seasons.all.map(
+                  (s) => ChoiceChip(
+                    label: Text(s),
+                    showCheckmark: false,
+                    selected: provider.filterSeason == s,
+                    onSelected: (_) => provider.setFilterSeason(
+                      provider.filterSeason == s ? null : s,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Uygula'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -177,6 +239,7 @@ class _FolderChipsState extends State<_FolderChips> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final outfitProvider = context.watch<OutfitProvider>();
     final wishlistUids = context.watch<WardrobeProvider>().wishlistUids;
     final folders = outfitProvider.foldersFor(wishlistUids);
@@ -188,58 +251,55 @@ class _FolderChipsState extends State<_FolderChips> {
       return const SizedBox.shrink();
     }
 
-    return SizedBox(
-      height: 46,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              avatar: const Icon(LucideIcons.folderOpen, size: 14),
-              label: const Text('Tüm Klasörler'),
-              selected: outfitProvider.filterFolder == null,
-              onSelected: (_) => outfitProvider.setFilterFolder(null),
-            ),
+    return AtelierCategoryRail(
+      selected: outfitProvider.filterFolder,
+      onSelected: outfitProvider.setFilterFolder,
+      items: [
+        (value: null, label: 'Tümü', onLongPress: null),
+        for (final folder in folders)
+          (
+            value: folder,
+            label: folder,
+            onLongPress: () => _renameFolderDialog(context, folder),
           ),
-          ...folders.map(
-            (folder) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onLongPress: () => _renameFolderDialog(context, folder),
-                child: ChoiceChip(
-                  avatar: const Icon(LucideIcons.folder, size: 14),
-                  label: Text(folder),
-                  selected: outfitProvider.filterFolder == folder,
-                  onSelected: (_) {
-                    outfitProvider.setFilterFolder(
-                      outfitProvider.filterFolder == folder ? null : folder,
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          if (hasUnfoldered)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: _organizing
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+      ],
+      trailing: hasUnfoldered
+          ? InkWell(
+              onTap: _organizing ? null : _organizeWithAi,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_organizing)
+                      SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: cs.secondary,
+                        ),
                       )
-                    : const Icon(LucideIcons.sparkles, size: 14),
-                label: Text(
-                  _organizing ? 'Klasörleniyor...' : 'AI ile Klasörle',
+                    else
+                      Icon(
+                        LucideIcons.sparkles,
+                        size: 12,
+                        color: cs.secondary,
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _organizing ? 'Klasörleniyor...' : 'AI Klasörle',
+                      style: GardropTypography.eyebrow(
+                        context,
+                        fontSize: 9.5,
+                        color: cs.secondary,
+                      ).copyWith(letterSpacing: 0.7),
+                    ),
+                  ],
                 ),
-                onPressed: _organizing ? null : _organizeWithAi,
               ),
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 
@@ -255,7 +315,7 @@ class _FolderChipsState extends State<_FolderChips> {
         SnackBar(
           content: Text(
             updated > 0
-                ? '$updated kombin klasörlere yerleştirildi ✓ (Ad değiştirmek için klasöre basılı tut)'
+                ? '$updated kombin klasörlere yerleştirildi (ad değiştirmek için basılı tut)'
                 : 'Klasörlenecek yeni kombin bulunamadı',
           ),
         ),
@@ -303,61 +363,6 @@ class _FolderChipsState extends State<_FolderChips> {
   }
 }
 
-class _FilterChips extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<OutfitProvider>();
-
-    return SizedBox(
-      height: 50,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          // Kullanım / Occasion filtreleri
-          ...Occasions.all.map(
-            (occasion) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Text(occasion),
-                selected: provider.filterOccasion == occasion,
-                onSelected: (_) {
-                  provider.setFilterOccasion(
-                    provider.filterOccasion == occasion ? null : occasion,
-                  );
-                },
-              ),
-            ),
-          ),
-          // Ayırıcı
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-            child: VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          // Mevsim filtreleri
-          ...Seasons.all.map(
-            (season) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Text(season),
-                selected: provider.filterSeason == season,
-                onSelected: (_) {
-                  provider.setFilterSeason(
-                    provider.filterSeason == season ? null : season,
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _OutfitList extends StatelessWidget {
   const _OutfitList();
 
@@ -366,74 +371,88 @@ class _OutfitList extends StatelessWidget {
     final wardrobeProvider = context.watch<WardrobeProvider>();
     final outfitProvider = context.watch<OutfitProvider>();
     if (outfitProvider.isLoading) {
-      return const SkeletonGrid(itemCount: 6, childAspectRatio: 0.50);
+      return const SkeletonGrid(
+        itemCount: 6,
+        crossAxisCount: 2,
+        childAspectRatio: 0.56,
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 20),
+      );
     }
     final outfits = outfitProvider.regularOutfits(
       wardrobeProvider.wishlistUids,
     );
 
     if (outfits.isEmpty) {
-      final hasFilters = context.read<OutfitProvider>().hasActiveFilters;
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              hasFilters ? LucideIcons.filterX : LucideIcons.sparkles,
-              size: 80,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              hasFilters
-                  ? 'Filtrelerle eşleşen kombin yok'
-                  : 'Henüz kombin yok',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+      final hasFilters = outfitProvider.hasActiveFilters;
+      return RefreshIndicator(
+        onRefresh: outfitProvider.loadOutfits,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: SizedBox(
+              height: constraints.maxHeight,
+              child: GardropEmptyState(
+                icon: hasFilters ? LucideIcons.filterX : LucideIcons.layers,
+                title: hasFilters
+                    ? 'Filtrelerle eşleşen kombin yok'
+                    : 'Henüz kayıtlı kombinin yok',
+                message: hasFilters
+                    ? 'Filtreleri değiştirerek yeniden deneyebilirsin'
+                    : 'İlk kombinini oluştur ya da bugünkü havaya göre birlikte birkaç fikir çıkaralım',
+                primaryAction: hasFilters
+                    ? OutlinedButton(
+                        onPressed: outfitProvider.clearFilters,
+                        child: const Text('Filtreleri Temizle'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CreateOutfitScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(LucideIcons.plus, size: 17),
+                        label: const Text('İlk Kombinini Oluştur'),
+                      ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              hasFilters
-                  ? 'Filtreleri değiştirmeyi dene'
-                  : 'İlk kombinini oluşturmak için butona bas',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final crossAxisCount = w >= 1100
-            ? 5
-            : w >= 840
-            ? 4
-            : w >= 600
-            ? 3
-            : 2;
-        return GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            childAspectRatio: 0.50,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: outfits.length,
-          itemBuilder: (context, index) {
-            final outfit = outfits[index];
-            final items = wardrobeProvider.getItemsByUids(
-              outfit.clothingItemUids,
-            );
-            return _OutfitCard(outfit: outfit, items: items);
-          },
-        );
-      },
+    return RefreshIndicator(
+      onRefresh: outfitProvider.loadOutfits,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final crossAxisCount = w >= 1100
+              ? 5
+              : w >= 840
+              ? 4
+              : w >= 600
+              ? 3
+              : 2;
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              childAspectRatio: 0.56,
+              crossAxisSpacing: 11,
+              mainAxisSpacing: 16,
+            ),
+            itemCount: outfits.length,
+            itemBuilder: (context, index) {
+              final outfit = outfits[index];
+              final items = wardrobeProvider.getItemsByUids(
+                outfit.clothingItemUids,
+              );
+              return _OutfitCard(outfit: outfit, items: items);
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -469,27 +488,9 @@ class _OutfitCardState extends State<_OutfitCard> {
     }
   }
 
-  Widget _overlayIconButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-  }) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.58),
-      shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 15, color: Colors.white),
-        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-        padding: EdgeInsets.zero,
-        visualDensity: VisualDensity.compact,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final outfit = widget.outfit;
     final items = widget.items;
     final hasMannequin =
@@ -498,231 +499,177 @@ class _OutfitCardState extends State<_OutfitCard> {
     final showingMannequin = hasMannequin && !_preferLayout;
 
     final meta = [
-      if (outfit.folder != null) outfit.folder!,
+      if (outfit.folder != null && outfit.folder!.isNotEmpty) outfit.folder!,
       if (outfit.occasion != null) outfit.occasion!,
       if (outfit.season != null) outfit.season!,
     ].join(' • ');
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => OutfitDetailScreen(outfit: outfit),
-            ),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Dikey manken / lookbook kolaj önizleme
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  showingMannequin
-                      ? ServerImage(
-                          imagePath: outfit.mannequinImagePath!,
-                          fit: BoxFit.cover,
-                        )
-                      : OutfitCollage(items: items, height: null),
-                  if (hasMannequin)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: _overlayIconButton(
-                        icon: showingMannequin
-                            ? LucideIcons.layoutGrid
-                            : LucideIcons.shirt,
-                        tooltip: showingMannequin
-                            ? 'Kolaj görünümüne geç'
-                            : 'Manken görünümüne geç',
-                        onPressed: () =>
-                            setState(() => _preferLayout = !_preferLayout),
-                      ),
-                    ),
-                  if (showingMannequin)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: _overlayIconButton(
-                        icon: LucideIcons.refreshCw,
-                        tooltip: 'Mankeni Yeniden Oluştur',
-                        onPressed: _regenerateMannequin,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // Kompakt alt bilgi
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    outfit.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  if (outfit.rating > 0 || outfit.isFavorite) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (outfit.rating > 0)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(
-                              5,
-                              (i) => Icon(
-                                i < outfit.rating
-                                    ? Icons.star_rounded
-                                    : Icons.star_outline_rounded,
-                                size: 13,
-                                color: i < outfit.rating
-                                    ? Colors.amber
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant,
-                              ),
-                            ),
-                          ),
-                        const Spacer(),
-                        if (outfit.isFavorite)
-                          const Icon(
-                            LucideIcons.heart,
-                            color: Colors.red,
-                            size: 16,
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RandomOutfitSheet extends StatelessWidget {
-  final Outfit outfit;
-  final List<ClothingItem> items;
-  final VoidCallback onSave;
-  final VoidCallback onShuffle;
-
-  const _RandomOutfitSheet({
-    required this.outfit,
-    required this.items,
-    required this.onSave,
-    required this.onShuffle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.6,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
-      expand: false,
-      builder: (context, scrollController) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Rastgele Kombin 🎲',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            Expanded(
-              child: GridView.builder(
-                controller: scrollController,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ServerImage(
-                          imagePath: item.imagePath,
-                          fit: BoxFit.cover,
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Container(
-                            color: Colors.black54,
-                            padding: const EdgeInsets.all(6),
-                            child: Text(
-                              item.name,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: onShuffle,
-                      icon: const Icon(LucideIcons.shuffle),
-                      label: const Text('Tekrar Karıştır'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: onSave,
-                      icon: const Icon(LucideIcons.save),
-                      label: const Text('Kaydet'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return InkWell(
+      borderRadius: BorderRadius.circular(GardropRadii.gallery),
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(
+            builder: (_) => OutfitDetailScreen(outfit: outfit),
+          ),
         );
       },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Hero(
+              tag: 'outfit-${outfit.id ?? outfit.uid}',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(GardropRadii.gallery),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 360),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        return AnimatedBuilder(
+                          animation: animation,
+                          child: child,
+                          builder: (context, child) {
+                            final angle = (1.0 - animation.value) * 0.42;
+                            return FadeTransition(
+                              opacity: animation,
+                              child: Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.identity()
+                                  ..setEntry(3, 2, 0.0012)
+                                  ..rotateY(angle),
+                                child: child,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      child: showingMannequin
+                          ? KeyedSubtree(
+                              key: const ValueKey('card-mannequin'),
+                              child: Container(
+                                color: GardropStudioWell.defaultColor(context),
+                                child: ServerImage(
+                                  imagePath: outfit.mannequinImagePath!,
+                                  thumbnail: true,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey('card-collage'),
+                              child: OutfitCollage(items: items, height: null),
+                            ),
+                    ),
+                    if (hasMannequin)
+                      Positioned(
+                        top: 7,
+                        left: 7,
+                        child: GardropFrostedIconButton(
+                          size: 30,
+                          iconSize: 14,
+                          icon: showingMannequin
+                              ? LucideIcons.layoutGrid
+                              : LucideIcons.shirt,
+                          tooltip: showingMannequin
+                              ? 'Kolaj görünümüne geç'
+                              : 'Manken görünümüne geç',
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _preferLayout = !_preferLayout);
+                          },
+                        ),
+                      ),
+                    if (showingMannequin)
+                      Positioned(
+                        top: 7,
+                        right: 7,
+                        child: GardropFrostedIconButton(
+                          size: 30,
+                          iconSize: 13,
+                          icon: LucideIcons.refreshCw,
+                          tooltip: 'Mankeni Yeniden Oluştur',
+                          onPressed: _regenerateMannequin,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 7, 2, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        outfit.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (outfit.isFavorite)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.favorite_rounded,
+                          color: Color(0xFFE06C6C),
+                          size: 13,
+                        ),
+                      ),
+                  ],
+                ),
+                if (meta.isNotEmpty || outfit.rating > 0) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (meta.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (outfit.rating > 0) ...[
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 12.5,
+                          color: Color(0xFFC2A679),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${outfit.rating}',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

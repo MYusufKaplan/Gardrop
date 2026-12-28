@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Pulsing shimmer skeleton grid shown while wardrobe/outfit grids load.
+/// Borderless Warm Atelier shimmer skeleton grid matching clothing & outfit cards.
 class SkeletonGrid extends StatefulWidget {
   final int itemCount;
   final double childAspectRatio;
@@ -28,8 +28,8 @@ class _SkeletonGridState extends State<SkeletonGrid>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 950),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 1250),
+    )..repeat();
   }
 
   @override
@@ -40,60 +40,70 @@ class _SkeletonGridState extends State<SkeletonGrid>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final base = cs.surfaceContainerHighest;
-    final highlight = cs.surfaceContainerLow;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final base = isDark ? const Color(0xFF25221E) : const Color(0xFFECE7DE);
+    final highlight =
+        isDark ? const Color(0xFF312D28) : const Color(0xFFF6F2EC);
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final color = Color.lerp(base, highlight, _controller.value)!;
+        final slide = _controller.value * 2.4 - 1.2;
+        final gradient = LinearGradient(
+          begin: Alignment(slide - 0.8, -0.3),
+          end: Alignment(slide + 0.8, 0.3),
+          colors: [base, highlight, base],
+          stops: const [0.15, 0.5, 0.85],
+        );
+
+        Widget shimmerBox({
+          double? height,
+          double? widthFactor,
+          double radius = 6,
+        }) {
+          final box = Container(
+            height: height,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              borderRadius: BorderRadius.circular(radius),
+            ),
+          );
+          if (widthFactor != null) {
+            return FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: widthFactor,
+              child: box,
+            );
+          }
+          return box;
+        }
+
         return GridView.builder(
           padding: widget.padding,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: widget.crossAxisCount,
             childAspectRatio: widget.childAspectRatio,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+            crossAxisSpacing: 11,
+            mainAxisSpacing: 16,
           ),
           itemCount: widget.itemCount,
-          itemBuilder: (_, _) => ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              color: cs.surfaceContainer,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: Container(color: color)),
-                  Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 12,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          height: 10,
-                          width: 72,
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          itemBuilder: (_, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: shimmerBox(radius: 6)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 7, 2, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    shimmerBox(height: 11, widthFactor: 0.78, radius: 5),
+                    const SizedBox(height: 6),
+                    shimmerBox(height: 9, widthFactor: 0.46, radius: 4),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         );
       },

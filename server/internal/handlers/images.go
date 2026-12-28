@@ -82,16 +82,16 @@ func resizeImage(src image.Image, maxDim int) image.Image {
 				return uint8(math.Round(top*(1-wy) + bot*wy))
 			}
 
-			// Flatten transparent PNGs onto light studio neutral so JPEG looks crisp
+			// Flatten transparent PNGs onto warm Studio Stone (#EDEBE8) so cutouts match Gardrop wells
 			a := interp(c00.A, c10.A, c01.A, c11.A)
 			r := interp(c00.R, c10.R, c01.R, c11.R)
 			g := interp(c00.G, c10.G, c01.G, c11.G)
 			bl := interp(c00.B, c10.B, c01.B, c11.B)
 			if a < 255 {
 				af := float64(a) / 255.0
-				r = uint8(math.Round(float64(r)*af + 246*(1-af)))
-				g = uint8(math.Round(float64(g)*af + 245*(1-af)))
-				bl = uint8(math.Round(float64(bl)*af + 248*(1-af)))
+				r = uint8(math.Round(float64(r)*af + 237*(1-af)))
+				g = uint8(math.Round(float64(g)*af + 235*(1-af)))
+				bl = uint8(math.Round(float64(bl)*af + 232*(1-af)))
 			}
 			dst.SetRGBA(x, y, color.RGBA{R: r, G: g, B: bl, A: 255})
 		}
@@ -107,9 +107,9 @@ func flattenForJPEG(src image.Image) image.Image {
 			c := color.RGBAModel.Convert(src.At(b.Min.X+x, b.Min.Y+y)).(color.RGBA)
 			if c.A < 255 {
 				af := float64(c.A) / 255.0
-				c.R = uint8(math.Round(float64(c.R)*af + 246*(1-af)))
-				c.G = uint8(math.Round(float64(c.G)*af + 245*(1-af)))
-				c.B = uint8(math.Round(float64(c.B)*af + 248*(1-af)))
+				c.R = uint8(math.Round(float64(c.R)*af + 237*(1-af)))
+				c.G = uint8(math.Round(float64(c.G)*af + 235*(1-af)))
+				c.B = uint8(math.Round(float64(c.B)*af + 232*(1-af)))
 				c.A = 255
 			}
 			dst.SetRGBA(x, y, c)
@@ -222,8 +222,8 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	if ext == "" {
 		ext = ".jpg"
 	}
-	imagePath := uuid.New().String() + ext
-	if err := os.WriteFile(filepath.Join(h.uploadsDir, imagePath), raw, 0o644); err != nil {
+	imagePath, err := saveCompressedAndThumb(h.uploadsDir, ext, raw)
+	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to save file: %v", err), http.StatusInternalServerError)
 		return
 	}

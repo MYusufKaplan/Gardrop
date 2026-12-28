@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/outfit_suggestion_service.dart';
 import '../../services/wishlist_score_service.dart';
+import '../../utils/currency_format.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
 import '../outfits/create_outfit_screen.dart';
@@ -20,9 +23,61 @@ class ClothingDetailScreen extends StatelessWidget {
 
   const ClothingDetailScreen({super.key, required this.item});
 
+  void _openZoomDialog(BuildContext context, String imagePath, String title) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.transparent,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: Center(
+                child: ServerImage(
+                  imagePath: imagePath,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(ctx).padding.top + 12,
+              left: 16,
+              right: 16,
+              child: Row(
+                children: [
+                  GardropFrostedIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Kapat',
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Watch for updates
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final provider = context.watch<WardrobeProvider>();
     final outfitProvider = context.watch<OutfitProvider>();
     final currentItem = provider.allItems.firstWhere(
@@ -30,211 +85,414 @@ class ClothingDetailScreen extends StatelessWidget {
       orElse: () => item,
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(currentItem.name),
-        actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.pencil),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => EditItemScreen(item: currentItem),
-                ),
-              );
-            },
-            tooltip: 'Düzenle',
-          ),
-          IconButton(
-            icon: Icon(
-              currentItem.isFavorite ? LucideIcons.heart : LucideIcons.heart,
-              color: currentItem.isFavorite ? Colors.red : null,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              provider.toggleFavorite(currentItem);
-            },
-            tooltip: 'Favori',
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) =>
-                _handleMenuAction(context, value, currentItem),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'archive',
-                child: Text(
-                  currentItem.isArchived ? 'Arşivden Çıkar' : 'Arşivle',
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'delete',
-                child: Text('Sil', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Fotoğraf
-            AspectRatio(
-              aspectRatio: 1,
-              child: ServerImage(
-                imagePath: currentItem.imagePath,
-                fit: BoxFit.cover,
-              ),
-            ),
+    final matchingOutfits = outfitProvider.outfitsForItem(
+      currentItem.uid,
+      provider.wishlistUids,
+    );
 
-            Padding(
-              padding: const EdgeInsets.all(16),
+    final cpw = (!currentItem.isWishlist &&
+            currentItem.price != null &&
+            currentItem.price! > 0 &&
+            currentItem.timesWorn > 0)
+        ? currentItem.price! / currentItem.timesWorn
+        : null;
+
+    final categoryEyebrow = [
+      currentItem.category,
+      if (currentItem.subCategory != null) currentItem.subCategory!,
+    ].join(' • ');
+
+    final hasAttributes = currentItem.patterns.isNotEmpty ||
+        (currentItem.fit?.isNotEmpty ?? false) ||
+        (currentItem.fabric?.isNotEmpty ?? false) ||
+        (currentItem.brand?.isNotEmpty ?? false) ||
+        currentItem.seasons.isNotEmpty ||
+        currentItem.occasions.isNotEmpty;
+
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 370,
+            pinned: true,
+            automaticallyImplyLeading: false,
+            backgroundColor: GardropStudioWell.defaultColor(context),
+            surfaceTintColor: Colors.transparent,
+            leadingWidth: 60,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Center(
+                child: GardropFrostedIconButton(
+                  icon: LucideIcons.arrowLeft,
+                  tooltip: 'Geri',
+                  onPressed: () => Navigator.maybePop(context),
+                ),
+              ),
+            ),
+            actions: [
+              Center(
+                child: GardropFrostedIconButton(
+                  icon: LucideIcons.pencil,
+                  tooltip: 'Düzenle',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EditItemScreen(item: currentItem),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Center(
+                child: GardropFrostedIconButton(
+                  icon: currentItem.isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  iconColor: currentItem.isFavorite
+                      ? const Color(0xFFE06C6C)
+                      : Colors.white,
+                  tooltip: 'Favori',
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    provider.toggleFavorite(currentItem);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Center(
+                child: PopupMenuButton<String>(
+                  tooltip: 'Daha fazla',
+                  onSelected: (value) =>
+                      _handleMenuAction(context, value, currentItem),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'archive',
+                      child: Text(
+                        currentItem.isArchived ? 'Arşivden Çıkar' : 'Arşivle',
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Sil', style: TextStyle(color: Colors.red)),
+                    ),
+                  ],
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.52),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      LucideIcons.moreVertical,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              background: GestureDetector(
+                onTap: () => _openZoomDialog(
+                  context,
+                  currentItem.imagePath,
+                  currentItem.name,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: 'clothing-${currentItem.uid}',
+                      child: GardropStudioWell(
+                        radius: 0,
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          MediaQuery.of(context).padding.top + 56,
+                          24,
+                          20,
+                        ),
+                        child: ServerImage(
+                          imagePath: currentItem.imagePath,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 14,
+                      bottom: 14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.maximize2,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Yakınlaştır',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // İsim ve kategori
+                  // Eyebrow + Editorial Title
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(
-                          currentItem.name,
-                          style: Theme.of(context).textTheme.headlineSmall,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              categoryEyebrow.toUpperCase(),
+                              style: tt.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                letterSpacing: 0.9,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              currentItem.name,
+                              style: GardropTypography.editorial(
+                                context,
+                                fontSize: 25,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (currentItem.isWishlist)
-                        const Chip(
-                          avatar: Icon(LucideIcons.shoppingBag, size: 16),
-                          label: Text('Wishlist'),
-                          visualDensity: VisualDensity.compact,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.secondaryContainer.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: cs.secondary.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.shoppingBag,
+                                size: 13,
+                                color: cs.secondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Wishlist',
+                                style: tt.labelSmall?.copyWith(
+                                  color: cs.secondary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      currentItem.category,
-                      if (currentItem.subCategory != null)
-                        currentItem.subCategory,
-                    ].join(' • '),
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
                   ),
 
                   const SizedBox(height: 16),
 
-                  // Renkler
-                  if (currentItem.colors.isNotEmpty) ...[
-                    Text(
-                      'Renkler',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: SizedBox(
-                        height: 12,
-                        child: Row(
-                          children: currentItem.colors.map((clothingColor) {
-                            final colorValue = int.tryParse(
-                              'FF${clothingColor.hex.replaceAll('#', '')}',
-                              radix: 16,
-                            );
-                            final hasPct = currentItem.colors.any(
-                              (c) => (c.percentage ?? 0) > 0,
-                            );
-                            final flex = hasPct
-                                ? (clothingColor.percentage ?? 1).clamp(1, 100)
-                                : 1;
-                            return Expanded(
-                              flex: flex,
-                              child: Container(
-                                color: colorValue != null
-                                    ? Color(colorValue)
-                                    : Colors.grey,
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: currentItem.colors.map((clothingColor) {
-                        final hex = clothingColor.hex.replaceAll('#', '');
-                        final colorValue = int.tryParse('FF$hex', radix: 16);
-                        final color = colorValue != null
-                            ? Color(colorValue)
-                            : null;
-                        final roleLabel = clothingColor.roleLabelTr;
-                        final pctLabel = clothingColor.percentage != null
-                            ? ' %${clothingColor.percentage}'
-                            : '';
-                        final label = roleLabel != null
-                            ? '$roleLabel • ${clothingColor.name}$pctLabel'
-                            : '${clothingColor.name}$pctLabel';
-                        return Chip(
-                          avatar: color != null
-                              ? CircleAvatar(backgroundColor: color)
-                              : null,
-                          label: Text(label),
-                        );
-                      }).toList(),
+                  // Quick Glance Metric Strip
+                  if (!currentItem.isWishlist || currentItem.price != null) ...[
+                    Row(
+                      children: [
+                        if (!currentItem.isWishlist)
+                          Expanded(
+                            child: _MetricTile(
+                              label: 'Giyilme',
+                              value: '${currentItem.timesWorn} kez',
+                            ),
+                          ),
+                        if (!currentItem.isWishlist &&
+                            currentItem.price != null)
+                          const SizedBox(width: 8),
+                        if (currentItem.price != null)
+                          Expanded(
+                            child: _MetricTile(
+                              label: 'Fiyat',
+                              value: formatTry(currentItem.price!),
+                            ),
+                          ),
+                        if (cpw != null) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MetricTile(
+                              label: 'Giyim Başına',
+                              value: formatTry(cpw, decimals: 1),
+                              accent: cs.tertiary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 16),
                   ],
 
-                  // Detaylar
-                  _DetailRow(
-                    label: 'Desen',
-                    value: currentItem.patterns.isNotEmpty
-                        ? currentItem.patterns.join(', ')
-                        : null,
-                  ),
-                  _DetailRow(label: 'Kesim', value: currentItem.fit),
-                  _DetailRow(label: 'Kumaş', value: currentItem.fabric),
-                  _DetailRow(label: 'Marka', value: currentItem.brand),
-                  _DetailRow(
-                    label: 'Mevsim',
-                    value: currentItem.seasons.isNotEmpty
-                        ? currentItem.seasons.join(', ')
-                        : null,
-                  ),
-                  _DetailRow(
-                    label: 'Kullanım',
-                    value: currentItem.occasions.isNotEmpty
-                        ? currentItem.occasions.join(', ')
-                        : null,
-                  ),
-                  _DetailRow(
-                    label: 'Fiyat',
-                    value: currentItem.price != null
-                        ? '₺${currentItem.price!.toStringAsFixed(2)}'
-                        : null,
-                  ),
-                  if (!currentItem.isWishlist)
-                    _DetailRow(
-                      label: 'Giyilme Sayısı',
-                      value: '${currentItem.timesWorn}',
+                  // Color DNA
+                  if (currentItem.colors.isNotEmpty) ...[
+                    GardropSectionCard(
+                      title: 'Renk DNA\'sı',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(
+                              height: 10,
+                              child: Row(
+                                children: currentItem.colors.map((c) {
+                                  final v = int.tryParse(
+                                    'FF${c.hex.replaceAll('#', '')}',
+                                    radix: 16,
+                                  );
+                                  final hasPct = currentItem.colors.any(
+                                    (x) => (x.percentage ?? 0) > 0,
+                                  );
+                                  return Expanded(
+                                    flex: hasPct
+                                        ? (c.percentage ?? 1).clamp(1, 100)
+                                        : 1,
+                                    child: Container(
+                                      color: v != null ? Color(v) : Colors.grey,
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: currentItem.colors.map((c) {
+                              final hex = c.hex.replaceAll('#', '');
+                              final v = int.tryParse('FF$hex', radix: 16);
+                              final roleLabel = c.roleLabelTr;
+                              final pctLabel =
+                                  c.percentage != null ? ' %${c.percentage}' : '';
+                              final label = roleLabel != null
+                                  ? '$roleLabel • ${c.name}$pctLabel'
+                                  : '${c.name}$pctLabel';
+                              return Chip(
+                                avatar: CircleAvatar(
+                                  backgroundColor:
+                                      v != null ? Color(v) : Colors.grey,
+                                ),
+                                label: Text(label),
+                                visualDensity: VisualDensity.compact,
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
                     ),
-
-                  const SizedBox(height: 16),
-
-                  // Notlar
-                  if (currentItem.notes != null &&
-                      currentItem.notes!.isNotEmpty) ...[
-                    Text(
-                      'Notlar',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(currentItem.notes!),
+                    const SizedBox(height: 12),
                   ],
 
-                  const SizedBox(height: 24),
+                  // Attributes Card
+                  if (hasAttributes) ...[
+                    GardropSectionCard(
+                      title: 'Detaylar',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _DetailRow(label: 'Marka', value: currentItem.brand),
+                          _DetailRow(label: 'Kesim', value: currentItem.fit),
+                          _DetailRow(label: 'Kumaş', value: currentItem.fabric),
+                          _DetailRow(
+                            label: 'Desen',
+                            value: currentItem.patterns.isNotEmpty
+                                ? currentItem.patterns.join(', ')
+                                : null,
+                          ),
+                          if (currentItem.seasons.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: currentItem.seasons
+                                  .map(
+                                    (s) => Chip(
+                                      avatar: Icon(
+                                        LucideIcons.sun,
+                                        size: 13,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                      label: Text(s),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (currentItem.occasions.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: currentItem.occasions
+                                  .map(
+                                    (o) => Chip(
+                                      label: Text(o),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (currentItem.notes != null &&
+                      currentItem.notes!.isNotEmpty) ...[
+                    GardropSectionCard(
+                      title: 'Notlar',
+                      child: Text(
+                        currentItem.notes!,
+                        style: tt.bodyMedium?.copyWith(height: 1.45),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
 
                   if (currentItem.isWishlist)
                     _WishlistSection(
@@ -242,143 +500,167 @@ class ClothingDetailScreen extends StatelessWidget {
                       provider: provider,
                       outfitProvider: outfitProvider,
                     )
-                  else ...[
-                    // #12 Bu Parçanın Geçtiği Kombinler
-                    ...(() {
-                      final matchingOutfits = outfitProvider.outfitsForItem(
-                        currentItem.uid,
-                        provider.wishlistUids,
-                      );
-                      if (matchingOutfits.isEmpty) {
-                        return const <Widget>[];
-                      }
-                      return <Widget>[
-                        Text(
-                          'Bu Parçanın Geçtiği Kombinler (${matchingOutfits.length})',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          height: 256,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: matchingOutfits.length,
-                            itemBuilder: (context, index) {
-                              final o = matchingOutfits[index];
-                              final oPieces = provider.getItemsByUids(
-                                o.clothingItemUids,
-                              );
-                              return SizedBox(
-                                width: 136,
-                                child: Card(
-                                  margin: const EdgeInsets.only(right: 10),
-                                  child: InkWell(
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              OutfitDetailScreen(outfit: o),
-                                        ),
-                                      );
-                                    },
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        OutfitCollage(
-                                          items: oPieces,
-                                          height: 190,
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            8,
-                                            6,
-                                            8,
-                                            4,
-                                          ),
-                                          child: Text(
-                                            o.name,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.labelMedium,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        if (o.rating > 0)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                            ),
-                                            child: Row(
-                                              children: List.generate(
-                                                5,
-                                                (i) => Icon(
-                                                  i < o.rating
-                                                      ? Icons.star_rounded
-                                                      : Icons
-                                                            .star_outline_rounded,
-                                                  size: 12,
-                                                  color: i < o.rating
-                                                      ? Colors.amber
-                                                      : Theme.of(context)
-                                                            .colorScheme
-                                                            .outlineVariant,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                      ];
-                    })(),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  SmartSuggestScreen(pinnedItem: currentItem),
-                            ),
-                          );
-                        },
-                        icon: const Icon(LucideIcons.sparkles),
-                        label: const Text('Bu Parçayla Kombin Öner'),
-                      ),
+                  else if (matchingOutfits.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Bu Parçanın Geçtiği Kombinler (${matchingOutfits.length})',
+                      style: tt.titleMedium,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          provider.incrementWorn(currentItem);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Giyilme sayısı güncellendi ✓'),
-                              duration: Duration(seconds: 1),
+                      height: 242,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: matchingOutfits.length,
+                        itemBuilder: (context, index) {
+                          final o = matchingOutfits[index];
+                          final oPieces = provider.getItemsByUids(
+                            o.clothingItemUids,
+                          );
+                          return SizedBox(
+                            width: 136,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          OutfitDetailScreen(outfit: o),
+                                    ),
+                                  );
+                                },
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: (o.mannequinImagePath != null &&
+                                                o.mannequinImagePath!
+                                                    .isNotEmpty)
+                                            ? ServerImage(
+                                                imagePath:
+                                                    o.mannequinImagePath!,
+                                                thumbnail: true,
+                                                fit: BoxFit.cover,
+                                              )
+                                            : OutfitCollage(
+                                                items: oPieces,
+                                                height: null,
+                                              ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      o.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: tt.labelMedium?.copyWith(
+                                        color: cs.onSurface,
+                                      ),
+                                    ),
+                                    if (o.rating > 0)
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.star_rounded,
+                                            size: 12,
+                                            color: Color(0xFFC2A679),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            '${o.rating}/5',
+                                            style: tt.labelSmall?.copyWith(
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           );
                         },
-                        icon: const Icon(LucideIcons.shirt),
-                        label: const Text('Bugün Giydim'),
                       ),
                     ),
                   ],
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+      bottomNavigationBar: currentItem.isWishlist
+          ? GardropBottomActionBar(
+              secondary: OutlinedButton.icon(
+                onPressed: () =>
+                    _showPurchaseDialog(context, currentItem, provider),
+                icon: const Icon(LucideIcons.checkCircle, size: 16),
+                label: const Text(
+                  'Satın Aldım',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              primary: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.secondary,
+                  foregroundColor: cs.onSecondary,
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SmartSuggestScreen(
+                        pinnedItem: currentItem,
+                        wishlistMode: true,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(LucideIcons.sparkles, size: 17),
+                label: const Text('Kombinleri Dene'),
+              ),
+            )
+          : GardropBottomActionBar(
+              secondary: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.secondaryContainer.withValues(alpha: 0.6),
+                  foregroundColor: cs.onSecondaryContainer,
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SmartSuggestScreen(
+                        pinnedItem: currentItem,
+                      ),
+                    ),
+                  );
+                },
+                icon: Icon(LucideIcons.sparkles, size: 16, color: cs.secondary),
+                label: const Text(
+                  'Kombin Öner',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              primary: FilledButton.icon(
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  provider.incrementWorn(currentItem);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Giyilme sayısı güncellendi'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                icon: const Icon(LucideIcons.shirt, size: 17),
+                label: const Text('Bugün Giydim'),
+              ),
+            ),
     );
   }
 
@@ -424,315 +706,8 @@ class ClothingDetailScreen extends StatelessWidget {
         break;
     }
   }
-}
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String? value;
-
-  const _DetailRow({required this.label, this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    if (value == null || value!.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ),
-          Expanded(child: Text(value!)),
-        ],
-      ),
-    );
-  }
-}
-
-class _WishlistSection extends StatelessWidget {
-  final ClothingItem item;
-  final WardrobeProvider provider;
-  final OutfitProvider outfitProvider;
-
-  const _WishlistSection({
-    required this.item,
-    required this.provider,
-    required this.outfitProvider,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scorecard = WishlistScoreService.evaluate(
-      item: item,
-      allOutfits: outfitProvider.allOutfits,
-    );
-    final ratedOutfits = outfitProvider
-        .wishlistOutfitsFor(item.uid)
-        .where((o) => o.rating > 0)
-        .toList();
-
-    // #31 Etki Önizlemesi: bu parça dolabınla kaç yeni yüksek puanlı kombin açar?
-    final impactCandidates = OutfitSuggestionService.suggestOutfits(
-      allItems: provider.ownedItems,
-      pinnedItem: item,
-      ratedOutfits: outfitProvider.allOutfits,
-      count: 20,
-    );
-    final highScoreUnlocked = impactCandidates
-        .where((s) => s.displayScore >= 75)
-        .length;
-
-    final scoreColor = scorecard.ratedCount == 0
-        ? Theme.of(context).colorScheme.outline
-        : scorecard.finalScore >= 80
-        ? Colors.green
-        : scorecard.finalScore >= 60
-        ? Colors.teal
-        : scorecard.finalScore >= 40
-        ? Colors.orange
-        : Colors.red;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Alınmaya Değer mi?',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scoreColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: scoreColor.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: Text(
-                        scorecard.ratedCount == 0
-                            ? '—'
-                            : '${scorecard.finalScore}/100',
-                        style: TextStyle(
-                          color: scoreColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  scorecard.verdictLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scoreColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ScoreMetric(
-                        label: 'Giyilebilir Kombin',
-                        value: '${scorecard.ratedCount}',
-                      ),
-                    ),
-                    Expanded(
-                      child: _ScoreMetric(
-                        label: 'Ort. Puan',
-                        value: scorecard.ratedCount > 0
-                            ? '${scorecard.averageRating.toStringAsFixed(1)}/5'
-                            : '—',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ScoreMetric(
-                        label: 'Fiyat',
-                        value: scorecard.price != null
-                            ? '₺${scorecard.price!.toStringAsFixed(0)}'
-                            : 'Girilmedi',
-                      ),
-                    ),
-                    Expanded(
-                      child: _ScoreMetric(
-                        label: 'Kombin Başına',
-                        value: scorecard.costPerOutfit != null
-                            ? '₺${scorecard.costPerOutfit!.toStringAsFixed(0)}'
-                            : '—',
-                      ),
-                    ),
-                  ],
-                ),
-                if (scorecard.ratedCount > 0) ...[
-                  const SizedBox(height: 16),
-                  _ProgressMetric(
-                    label: 'Kombin Çeşitliliği & Kalite (%60)',
-                    value: scorecard.outfitPowerScore / 100.0,
-                  ),
-                  if (scorecard.costEfficiencyScore != null) ...[
-                    const SizedBox(height: 8),
-                    _ProgressMetric(
-                      label: 'Fiyat Verimi (%40)',
-                      value: scorecard.costEfficiencyScore! / 100.0,
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Fiyat eklersen kombin başına maliyet verimi de hesaplanır.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (highScoreUnlocked > 0)
-          Card(
-            color: Theme.of(
-              context,
-            ).colorScheme.primaryContainer.withValues(alpha: 0.5),
-            child: ListTile(
-              leading: Icon(
-                LucideIcons.sparkles,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: Text(
-                '$highScoreUnlocked+ yeni yüksek puanlı kombin açıyor (≥75)',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              subtitle: const Text('Mevcut dolabınla uyumlu eşleşmeler hazır'),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SmartSuggestScreen(
-                      pinnedItem: item,
-                      wishlistMode: true,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SmartSuggestScreen(
-                  pinnedItem: item,
-                  wishlistMode: true,
-                ),
-              ),
-            );
-          },
-          icon: const Icon(LucideIcons.sparkles),
-          label: const Text('Kombinleri Dene & Puanla'),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CreateOutfitScreen(
-                  initialItemUid: item.uid,
-                  showRatingPicker: true,
-                ),
-              ),
-            );
-          },
-          icon: const Icon(LucideIcons.plus),
-          label: const Text('Manuel Kombin Oluştur'),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => _showPurchaseDialog(context, item, provider),
-          icon: const Icon(LucideIcons.checkCircle),
-          label: const Text('Satın Aldım → Gardıroba Taşı'),
-        ),
-        if (ratedOutfits.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Text(
-            'Puanlanan Deneme Kombinleri (${ratedOutfits.length})',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 8),
-          ...ratedOutfits.map((outfit) {
-            final pieces = provider.getItemsByUids(outfit.clothingItemUids);
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(8),
-                leading: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: OutfitCollage(items: pieces, height: 56),
-                  ),
-                ),
-                title: Text(outfit.name),
-                subtitle: Row(
-                  children: List.generate(
-                    5,
-                    (i) => Icon(
-                      i < outfit.rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 16,
-                      color: i < outfit.rating
-                          ? Colors.amber
-                          : Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
-                trailing: const Icon(LucideIcons.chevronRight, size: 16),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => OutfitDetailScreen(outfit: outfit),
-                    ),
-                  );
-                },
-              ),
-            );
-          }),
-        ],
-      ],
-    );
-  }
-
-  Future<void> _showPurchaseDialog(
+  static Future<void> _showPurchaseDialog(
     BuildContext context,
     ClothingItem item,
     WardrobeProvider provider,
@@ -756,7 +731,6 @@ class _WishlistSection extends StatelessWidget {
                 decoration: const InputDecoration(
                   labelText: 'Satın Alma Fiyatı (₺)',
                   prefixText: '₺ ',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -806,7 +780,7 @@ class _WishlistSection extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Gardırobuna eklendi! Puanladığın kombinler artık Kombinlerim sekmesinde ✓',
+              'Gardırobuna eklendi — puanladığın kombinler artık Kombinler sekmesinde',
             ),
           ),
         );
@@ -815,30 +789,343 @@ class _WishlistSection extends StatelessWidget {
   }
 }
 
-class _ScoreMetric extends StatelessWidget {
+class _MetricTile extends StatelessWidget {
   final String label;
   final String value;
+  final Color? accent;
 
-  const _ScoreMetric({required this.label, required this.value});
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    this.accent,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: GardropStudioWell.defaultColor(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: accent ?? cs.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String? value;
+
+  const _DetailRow({required this.label, this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    if (value == null || value!.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value!,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WishlistSection extends StatelessWidget {
+  final ClothingItem item;
+  final WardrobeProvider provider;
+  final OutfitProvider outfitProvider;
+
+  const _WishlistSection({
+    required this.item,
+    required this.provider,
+    required this.outfitProvider,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final scorecard = WishlistScoreService.evaluate(
+      item: item,
+      allOutfits: outfitProvider.allOutfits,
+    );
+    final ratedOutfits = outfitProvider
+        .wishlistOutfitsFor(item.uid)
+        .where((o) => o.rating > 0)
+        .toList();
+
+    final impactCandidates = OutfitSuggestionService.suggestOutfits(
+      allItems: provider.ownedItems,
+      pinnedItem: item,
+      ratedOutfits: outfitProvider.allOutfits,
+      count: 20,
+    );
+    final highScoreUnlocked = impactCandidates
+        .where((s) => s.displayScore >= 75)
+        .length;
+
+    final scoreColor = scorecard.ratedCount == 0
+        ? cs.onSurfaceVariant
+        : scorecard.finalScore >= 80
+        ? GardropColors.success(context)
+        : scorecard.finalScore >= 60
+        ? cs.tertiary
+        : scorecard.finalScore >= 40
+        ? GardropColors.warning(context)
+        : cs.error;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.outline,
+        if (highScoreUnlocked > 0) ...[
+          GardropSectionCard(
+            color: cs.secondaryContainer.withValues(alpha: 0.42),
+            borderColor: cs.secondary.withValues(alpha: 0.28),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => SmartSuggestScreen(
+                    pinnedItem: item,
+                    wishlistMode: true,
+                  ),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                Icon(LucideIcons.sparkles, color: cs.secondary, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$highScoreUnlocked+ yüksek puanlı kombin açıyor',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        'Dolabınla uyumlu eşleşmeleri puanlamaya hazır',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 16,
+                  color: cs.secondary,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        GardropSectionCard(
+          title: 'Alınmaya Değer mi?',
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: scoreColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scoreColor.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              scorecard.ratedCount == 0 ? '—' : '${scorecard.finalScore}/100',
+              style: TextStyle(
+                color: scoreColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                scorecard.verdictLabel,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: scoreColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Giyilebilir Kombin',
+                      value: '${scorecard.ratedCount}',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Ort. Puan',
+                      value: scorecard.ratedCount > 0
+                          ? '${scorecard.averageRating.toStringAsFixed(1)}/5'
+                          : '—',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Kombin Başı',
+                      value: scorecard.costPerOutfit != null
+                          ? formatTry(scorecard.costPerOutfit!)
+                          : '—',
+                    ),
+                  ),
+                ],
+              ),
+              if (scorecard.ratedCount > 0) ...[
+                const SizedBox(height: 14),
+                _ProgressMetric(
+                  label: 'Kombin Çeşitliliği & Kalite (%60)',
+                  value: scorecard.outfitPowerScore / 100.0,
+                ),
+                if (scorecard.costEfficiencyScore != null) ...[
+                  const SizedBox(height: 8),
+                  _ProgressMetric(
+                    label: 'Fiyat Verimi (%40)',
+                    value: scorecard.costEfficiencyScore! / 100.0,
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Fiyat eklersen kombin başına maliyet verimi de hesaplanır.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ],
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CreateOutfitScreen(
+                  initialItemUid: item.uid,
+                  showRatingPicker: true,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(LucideIcons.plus, size: 16),
+          label: const Text('Manuel Deneme Kombini Oluştur'),
         ),
+        if (ratedOutfits.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            'Puanlanan Deneme Kombinleri (${ratedOutfits.length})',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          ...ratedOutfits.map((outfit) {
+            final pieces = provider.getItemsByUids(outfit.clothingItemUids);
+            return GardropSectionCard(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(8),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => OutfitDetailScreen(outfit: outfit),
+                  ),
+                );
+              },
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    height: 60,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: OutfitCollage(items: pieces, height: 60),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          outfit.name,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Row(
+                          children: List.generate(
+                            5,
+                            (i) => Icon(
+                              i < outfit.rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              size: 14,
+                              color: i < outfit.rating
+                                  ? const Color(0xFFC2A679)
+                                  : cs.outlineVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ],
     );
   }
@@ -852,6 +1139,7 @@ class _ProgressMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -873,7 +1161,9 @@ class _ProgressMetric extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: value.clamp(0.0, 1.0),
-            minHeight: 6,
+            minHeight: 5,
+            color: cs.secondary,
+            backgroundColor: cs.outlineVariant.withValues(alpha: 0.45),
           ),
         ),
       ],

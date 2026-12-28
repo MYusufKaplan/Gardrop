@@ -43,6 +43,10 @@ func ValidateLogin(user, pass string) bool {
 	return false
 }
 
+func SignToken(user string) string {
+	return signValue(user)
+}
+
 func signValue(value string) string {
 	mac := hmac.New(sha256.New, sessionSecret)
 	mac.Write([]byte(value))
@@ -101,15 +105,27 @@ func CookieAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		// Check session cookie
-		cookie, err := r.Cookie(cookieName)
-		if err != nil || cookie.Value == "" {
-			http.Redirect(w, r, "/login", http.StatusFound)
-			return
+		// Check Bearer token first (native mobile apps), then session cookie (web browser)
+		var user string
+		var ok bool
+		if authHeader := strings.TrimSpace(r.Header.Get("Authorization")); len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
+			token := strings.TrimSpace(authHeader[7:])
+			if token != "" {
+				user, ok = VerifyValue(token)
+			}
 		}
-
-		user, ok := VerifyValue(cookie.Value)
 		if !ok {
+			if cookie, err := r.Cookie(cookieName); err == nil && cookie.Value != "" {
+				user, ok = VerifyValue(cookie.Value)
+			}
+		}
+		if !ok {
+			if strings.HasPrefix(path, "/api/") {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				w.Write([]byte(`{"error":"unauthorized"}`))
+				return
+			}
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
+import '../../widgets/before_after_slider.dart';
 import '../../widgets/color_picker_chips.dart';
 import '../../widgets/pattern_chips.dart';
 import '../../widgets/server_image.dart';
@@ -77,335 +80,386 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kıyafeti Düzenle'),
-        actions: [
-          TextButton(
-            onPressed: _isSaving ? null : _saveItem,
-            child: const Text('Kaydet'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Parçayı Düzenle')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           children: [
-            // Fotoğraf
-            _buildImagePicker(),
+            GardropPillSegment<bool>(
+              padding: const EdgeInsets.only(bottom: 12),
+              selected: _isWishlist,
+              onChanged: (v) => setState(() => _isWishlist = v),
+              segments: const [
+                (value: false, label: 'Dolabımda', icon: LucideIcons.shirt),
+                (value: true, label: 'Wishlist', icon: LucideIcons.shoppingBag),
+              ],
+            ),
+
+            // Photo stage
+            Builder(
+              builder: (context) {
+                final hasComparison =
+                    _imagePath != null &&
+                    _originalImagePath != null &&
+                    _originalImagePath != _imagePath;
+
+                final stage = hasComparison
+                    ? GardropStudioWell(
+                        padding: EdgeInsets.zero,
+                        border: Border.all(color: cs.outlineVariant),
+                        child: BeforeAfterRevealSlider(
+                          before: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: ServerImage(
+                              imagePath: _originalImagePath!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          after: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: ServerImage(
+                              imagePath: _imagePath!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      )
+                    : GestureDetector(
+                        onTap: _pickImage,
+                        child: GardropStudioWell(
+                          padding: const EdgeInsets.all(12),
+                          border: Border.all(color: cs.outlineVariant),
+                          child: _imagePath != null
+                              ? ServerImage(
+                                  imagePath: _imagePath!,
+                                  fit: BoxFit.contain,
+                                )
+                              : const Center(
+                                  child: Icon(LucideIcons.imageOff, size: 48),
+                                ),
+                        ),
+                      );
+
+                return SizedBox(
+                  height: 290,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      stage,
+                      Positioned(
+                        bottom: 10,
+                        right: 10,
+                        child: GardropFrostedIconButton(
+                          icon: LucideIcons.camera,
+                          tooltip: 'Fotoğrafı Değiştir',
+                          onPressed: _pickImage,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+
             if (_imagePath != null) ...[
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _isTouchingUp ? null : _runTouchUp,
-                      icon: _isTouchingUp
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(LucideIcons.wand2, size: 18),
-                      label: Text(
-                        _isTouchingUp
-                            ? 'Oluşturuluyor...'
-                            : 'Stüdyo Fotoğrafı Yap',
+              GardropSectionCard(
+                color: cs.secondaryContainer.withValues(alpha: 0.30),
+                borderColor: cs.secondary.withValues(alpha: 0.25),
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: cs.secondaryContainer.withValues(
+                            alpha: 0.65,
+                          ),
+                          foregroundColor: cs.onSecondaryContainer,
+                        ),
+                        onPressed: _isTouchingUp ? null : _runTouchUp,
+                        icon: _isTouchingUp
+                            ? SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: cs.secondary,
+                                ),
+                              )
+                            : Icon(
+                                LucideIcons.wand2,
+                                size: 16,
+                                color: cs.secondary,
+                              ),
+                        label: Text(
+                          _isTouchingUp
+                              ? 'Oluşturuluyor...'
+                              : 'Stüdyo Fotoğrafı Yap',
+                        ),
                       ),
                     ),
-                  ),
-                  if (_originalImagePath != null &&
-                      _originalImagePath != _imagePath) ...[
-                    const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: _isTouchingUp
-                          ? null
-                          : () => setState(() {
+                    if (_originalImagePath != null &&
+                        _originalImagePath != _imagePath) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _isTouchingUp
+                            ? null
+                            : () => setState(() {
                                 _imagePath = _originalImagePath;
                                 _imageChanged =
                                     _originalImagePath != widget.item.imagePath;
                               }),
-                      icon: const Icon(LucideIcons.undo2, size: 16),
-                      label: const Text('Orijinale Dön'),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-            const SizedBox(height: 16),
-
-            // Wishlist toggle
-            Card(
-              margin: EdgeInsets.zero,
-              child: SwitchListTile(
-                title: const Text('Wishlist (Almayı Düşünüyorum)'),
-                secondary: const Icon(LucideIcons.shoppingBag),
-                value: _isWishlist,
-                onChanged: (v) => setState(() => _isWishlist = v),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // İsim
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Kıyafet Adı *',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Lütfen bir isim gir';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Kategori
-            Builder(
-              builder: (context) {
-                final isMen = context.watch<ProfileProvider>().isMen;
-                final catItems = context
-                    .watch<CustomTagsProvider>()
-                    .allCategories
-                    .where(
-                      (c) =>
-                          !isMen ||
-                          !Categories.womenOnlyCategories.contains(c) ||
-                          c == _selectedCategory,
-                    )
-                    .toList();
-                if (!catItems.contains(_selectedCategory)) {
-                  catItems.insert(0, _selectedCategory);
-                }
-                final subItems = Categories.subCategoriesFor(
-                  _selectedCategory,
-                  isMen: isMen,
-                );
-                final effectiveSubs = subItems == null
-                    ? null
-                    : List<String>.from(subItems);
-                if (effectiveSubs != null &&
-                    _selectedSubCategory != null &&
-                    !effectiveSubs.contains(_selectedSubCategory)) {
-                  effectiveSubs.insert(0, _selectedSubCategory!);
-                }
-
-                return Column(
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedCategory,
-                      decoration: const InputDecoration(
-                        labelText: 'Kategori *',
-                        border: OutlineInputBorder(),
+                        icon: const Icon(LucideIcons.undo2, size: 15),
+                        label: const Text('Orijinal'),
                       ),
-                      items: [
-                        ...catItems.map(
-                          (c) => DropdownMenuItem(value: c, child: Text(c)),
-                        ),
-                        const DropdownMenuItem(
-                          value: '__add_new__',
-                          child: Row(
-                            children: [
-                              Icon(LucideIcons.plus, size: 18),
-                              SizedBox(width: 8),
-                              Text('Ekle'),
-                            ],
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value == '__add_new__') {
-                          _showAddCategoryDialog();
-                          return;
-                        }
-                        setState(() {
-                          _selectedCategory = value!;
-                          _selectedSubCategory = null;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Alt kategori
-                    if (effectiveSubs != null) ...[
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedSubCategory,
-                        decoration: const InputDecoration(
-                          labelText: 'Alt Kategori',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: null,
-                            child: Text('Seçilmedi'),
-                          ),
-                          ...effectiveSubs.map(
-                            (c) => DropdownMenuItem(value: c, child: Text(c)),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          setState(() => _selectedSubCategory = value);
-                        },
-                      ),
-                      const SizedBox(height: 16),
                     ],
                   ],
-                );
-              },
-            ),
-
-            // Renkler
-            ColorPickerChips(
-              selected: _selectedColors,
-              onChanged: (colors) => setState(() {
-                _selectedColors
-                  ..clear()
-                  ..addAll(colors);
-              }),
-              imagePath: _imagePath,
-            ),
-            const SizedBox(height: 16),
-
-            // Desen
-            PatternChips(
-              selected: _selectedPatterns,
-              onChanged: (patterns) => setState(() {
-                _selectedPatterns
-                  ..clear()
-                  ..addAll(patterns);
-              }),
-            ),
-            const SizedBox(height: 16),
-
-            // Kesim / Kalıp
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kesim / Kalıp',
-                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: Fits.all.map((fit) {
-                    final isSelected = _selectedFit == fit;
-                    return ChoiceChip(
-                      label: Text(fit),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedFit = selected ? fit : null;
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+              ),
+            ],
 
-            // Kumaş / Doku
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kumaş / Doku',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: Fabrics.all.map((fabric) {
-                    final isSelected = _selectedFabric == fabric;
-                    return ChoiceChip(
-                      label: Text(fabric),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedFabric = selected ? fabric : null;
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // Mevsim
-            _buildChipSection(
-              title: 'Mevsim',
-              options: Seasons.all,
-              selected: _selectedSeasons,
-            ),
-            const SizedBox(height: 16),
+            // Essential Info
+            GardropSectionCard(
+              title: 'Temel Bilgiler',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Kıyafet Adı *',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Lütfen bir isim gir';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Builder(
+                    builder: (context) {
+                      final isMen = context.watch<ProfileProvider>().isMen;
+                      final catItems = context
+                          .watch<CustomTagsProvider>()
+                          .allCategories
+                          .where(
+                            (c) =>
+                                !isMen ||
+                                !Categories.womenOnlyCategories.contains(c) ||
+                                c == _selectedCategory,
+                          )
+                          .toList();
+                      if (!catItems.contains(_selectedCategory)) {
+                        catItems.insert(0, _selectedCategory);
+                      }
+                      final subItems = Categories.subCategoriesFor(
+                        _selectedCategory,
+                        isMen: isMen,
+                      );
+                      final effectiveSubs = subItems == null
+                          ? null
+                          : List<String>.from(subItems);
+                      if (effectiveSubs != null &&
+                          _selectedSubCategory != null &&
+                          !effectiveSubs.contains(_selectedSubCategory)) {
+                        effectiveSubs.insert(0, _selectedSubCategory!);
+                      }
 
-            // Kullanım
-            _buildChipSection(
-              title: 'Kullanım',
-              options: Occasions.all,
-              selected: _selectedOccasions,
-            ),
-            const SizedBox(height: 16),
-
-            // Marka
-            TextFormField(
-              controller: _brandController,
-              decoration: const InputDecoration(
-                labelText: 'Marka',
-                border: OutlineInputBorder(),
+                      return Column(
+                        children: [
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedCategory,
+                            decoration: const InputDecoration(
+                              labelText: 'Kategori *',
+                            ),
+                            items: [
+                              ...catItems.map(
+                                (c) =>
+                                    DropdownMenuItem(value: c, child: Text(c)),
+                              ),
+                              const DropdownMenuItem(
+                                value: '__add_new__',
+                                child: Row(
+                                  children: [
+                                    Icon(LucideIcons.plus, size: 16),
+                                    SizedBox(width: 8),
+                                    Text('Yeni Kategori Ekle'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value == '__add_new__') {
+                                _showAddCategoryDialog();
+                                return;
+                              }
+                              setState(() {
+                                _selectedCategory = value!;
+                                _selectedSubCategory = null;
+                              });
+                            },
+                          ),
+                          if (effectiveSubs != null) ...[
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedSubCategory,
+                              decoration: const InputDecoration(
+                                labelText: 'Alt Kategori',
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: null,
+                                  child: Text('Seçilmedi'),
+                                ),
+                                ...effectiveSubs.map(
+                                  (c) => DropdownMenuItem(
+                                    value: c,
+                                    child: Text(c),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) {
+                                setState(() => _selectedSubCategory = value);
+                              },
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  ColorPickerChips(
+                    selected: _selectedColors,
+                    onChanged: (colors) => setState(() {
+                      _selectedColors
+                        ..clear()
+                        ..addAll(colors);
+                    }),
+                    imagePath: _imagePath,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
 
-            // Fiyat
-            TextFormField(
-              controller: _priceController,
-              decoration: const InputDecoration(
-                labelText: 'Fiyat (₺)',
-                border: OutlineInputBorder(),
-                prefixText: '₺ ',
-              ),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
-            // Notlar
-            TextFormField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Notlar',
-                hintText: 'Bakım talimatları, nereden alındığı vb.',
-                border: OutlineInputBorder(),
+            GardropSectionCard(
+              title: 'Detaylar',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PatternChips(
+                    selected: _selectedPatterns,
+                    onChanged: (patterns) => setState(() {
+                      _selectedPatterns
+                        ..clear()
+                        ..addAll(patterns);
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildSingleChoiceSection(
+                    title: 'Kesim / Kalıp',
+                    options: Fits.all,
+                    selected: _selectedFit,
+                    onSelected: (v) => setState(() => _selectedFit = v),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildSingleChoiceSection(
+                    title: 'Kumaş / Doku',
+                    options: Fabrics.all,
+                    selected: _selectedFabric,
+                    onSelected: (v) => setState(() => _selectedFabric = v),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildChipSection(
+                    title: 'Mevsim',
+                    options: Seasons.all,
+                    selected: _selectedSeasons,
+                  ),
+                  const SizedBox(height: 14),
+                  _buildChipSection(
+                    title: 'Kullanım',
+                    options: Occasions.all,
+                    selected: _selectedOccasions,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _brandController,
+                    decoration: const InputDecoration(labelText: 'Marka'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _priceController,
+                    decoration: const InputDecoration(
+                      labelText: 'Fiyat (₺)',
+                      prefixText: '₺ ',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: const InputDecoration(
+                      labelText: 'Notlar',
+                      hintText: 'Bakım notları, nereden alındığı vb.',
+                    ),
+                    maxLines: 3,
+                  ),
+                ],
               ),
-              maxLines: 3,
             ),
-            const SizedBox(height: 24),
-
-            // Kaydet butonu
-            SizedBox(
-              height: 50,
-              child: FilledButton(
-                onPressed: _isSaving ? null : _saveItem,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Kaydet', style: TextStyle(fontSize: 16)),
-              ),
-            ),
-            const SizedBox(height: 32),
           ],
         ),
       ),
+      bottomNavigationBar: GardropBottomActionBar(
+        primary: FilledButton.icon(
+          onPressed: _isSaving ? null : _saveItem,
+          icon: _isSaving
+              ? const SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(LucideIcons.check, size: 17),
+          label: const Text('Değişiklikleri Kaydet'),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSingleChoiceSection({
+    required String title,
+    required List<String> options,
+    required String? selected,
+    required ValueChanged<String?> onSelected,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: options.map((opt) {
+            final isSelected = selected == opt;
+            return ChoiceChip(
+              label: Text(opt),
+              showCheckmark: false,
+              selected: isSelected,
+              onSelected: (v) => onSelected(v ? opt : null),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 
@@ -420,12 +474,13 @@ class _EditItemScreenState extends State<EditItemScreen> {
         Text(title, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: 6,
+          runSpacing: 6,
           children: options.map((option) {
             final isSelected = selected.contains(option);
             return FilterChip(
               label: Text(option),
+              showCheckmark: false,
               selected: isSelected,
               onSelected: (value) {
                 setState(() {
@@ -443,45 +498,10 @@ class _EditItemScreenState extends State<EditItemScreen> {
     );
   }
 
-  Widget _buildImagePicker() {
-    return GestureDetector(
-      onTap: _pickImage,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (_imagePath != null)
-                ServerImage(imagePath: _imagePath!, fit: BoxFit.cover)
-              else
-                Container(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: const Icon(LucideIcons.imageOff, size: 60),
-                ),
-              Positioned(
-                bottom: 8,
-                right: 8,
-                child: CircleAvatar(
-                  backgroundColor: Colors.black54,
-                  child: IconButton(
-                    icon: const Icon(LucideIcons.pencil, color: Colors.white),
-                    onPressed: _pickImage,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _pickImage() async {
     final path = await ImageService.pickImageWithSource(context);
-
     if (path != null && mounted) {
+      HapticFeedback.lightImpact();
       setState(() {
         _imagePath = path;
         _originalImagePath = path;
@@ -503,7 +523,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
         _imageChanged = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stüdyo fotoğrafı hazır ✓')),
+        const SnackBar(content: Text('Stüdyo fotoğrafı hazır')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -526,7 +546,6 @@ class _EditItemScreenState extends State<EditItemScreen> {
           decoration: const InputDecoration(
             labelText: 'Kategori Adı',
             hintText: 'ör. Plaj Giyim',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
         ),
@@ -542,9 +561,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
         ],
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      controller.dispose();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
 
     if (result != null && result.isNotEmpty) {
       if (!mounted) return;
@@ -561,7 +578,6 @@ class _EditItemScreenState extends State<EditItemScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
-
     try {
       final provider = context.read<WardrobeProvider>();
       double? price;
@@ -570,8 +586,6 @@ class _EditItemScreenState extends State<EditItemScreen> {
       }
 
       final item = widget.item;
-
-      // Fotoğraf değiştiyse eski fotoğrafı sil
       if (_imageChanged && _imagePath != null) {
         await ImageService.deleteImage(item.imagePath);
         item.imagePath = _imagePath!;
@@ -598,9 +612,10 @@ class _EditItemScreenState extends State<EditItemScreen> {
       await provider.updateItem(item);
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Kıyafet güncellendi ✓')));
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kıyafet güncellendi')),
+        );
         Navigator.pop(context);
       }
     } catch (e) {

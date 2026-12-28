@@ -385,6 +385,7 @@ func (h *Handler) AIEvaluateAddition(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen dürüst, keskin gözlü ve yapıcı bir kişisel moda stilisti ve kapsül gardırop danışmanısın. Türkçe konuş ve SADECE geçerli JSON döndür.
+` + gardropVoicePrompt + `
 Kullanıcı satın almayı düşündüğü bir parçanın fotoğrafını gönderdi. Görevin:
 1. Fotoğraftaki parçayı analiz edip gardırop taksonomisine uygun etiketlerini çıkar (isClothingItem=false ise uyarı yaz, kıyafet/aksesuar değilse uydurma kombin üretme).
    - Eğer fotoğraf tam bir kombin içeriyorsa ana hedef parçayı değerlendir ve hangisini seçtiğini warning alanında belirt.

@@ -1,5 +1,7 @@
 import 'package:web/web.dart' as web;
 
+Future<void> initLocalStorage() async {}
+
 String? readLocalValue(String key) {
   try {
     return web.window.localStorage.getItem(key);

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:web/web.dart' as web;
 
+import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/backup_service.dart';
+import '../../services/reminder_service.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/server_image.dart';
 
@@ -22,6 +25,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  bool _reminderEnabled = ReminderService.isEnabled;
+
   bool _needsBackfill(ClothingItem item) {
     if (item.isArchived) return false;
     return item.fit == null ||
@@ -38,168 +43,307 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final wardrobe = context.watch<WardrobeProvider>();
+    final username = context.watch<AuthProvider>().username?.trim() ?? '';
     final missingCount = wardrobe.allItems.where(_needsBackfill).length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          const _SectionHeader(title: 'AI Araçları'),
-          ListTile(
-            leading: const Icon(LucideIcons.sparkles),
-            title: const Text('Eksik Bilgileri AI ile Doldur'),
-            subtitle: Text(
-              missingCount == 0
-                  ? 'Tüm kıyafetlerin bilgileri tam ✓'
-                  : '$missingCount kıyafette eksik alan var (kesim, kumaş, renk vb.)',
-            ),
-            onTap: missingCount == 0
-                ? null
-                : () => _runAiBackfill(missingCount),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.shieldAlert),
-            title: const Text('Etiket Tutarlılık Denetimi'),
-            subtitle: const Text(
-              'Olası yanlış sezon, kumaş veya kesim etiketlerini inceleyip onayla',
-            ),
-            onTap: _runTagAudit,
-          ),
-          Builder(
-            builder: (context) {
-              final outfits = context.watch<OutfitProvider>().allOutfits;
-              final wishlist = context.watch<WardrobeProvider>().wishlistUids;
-              final missingMannequins = outfits
-                  .where(
-                    (o) =>
-                        !o.clothingItemUids.any(wishlist.contains) &&
-                        (o.mannequinImagePath == null ||
-                            o.mannequinImagePath!.trim().isEmpty),
-                  )
-                  .toList();
-              return ListTile(
-                leading: const Icon(LucideIcons.shirt),
-                title: const Text('Mankensiz Kombinlere Manken Üret'),
-                subtitle: Text(
-                  missingMannequins.isEmpty
-                      ? 'Tüm kayıtlı kombinlerin manken fotoğrafı hazır ✓'
-                      : '${missingMannequins.length} kombinde manken fotoğrafı eksik',
+          const _SectionHeader(title: 'Hesap'),
+          GardropSectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                if (username.isNotEmpty) ...[
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: GardropStudioWell.defaultColor(context),
+                      child: Text(
+                        username[0].toUpperCase(),
+                        style: TextStyle(
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    title: Text('@$username'),
+                    subtitle: const Text('Aktif oturum'),
+                  ),
+                  const Divider(height: 1),
+                ],
+                ListTile(
+                  leading: Icon(LucideIcons.logOut, color: cs.error),
+                  title: Text(
+                    'Çıkış Yap',
+                    style: TextStyle(color: cs.error),
+                  ),
+                  subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
+                  onTap: () => context.read<AuthProvider>().logout(),
                 ),
-                onTap: missingMannequins.isEmpty
-                    ? null
-                    : () => _runBatchMannequins(missingMannequins),
-              );
-            },
+              ],
+            ),
           ),
-          const Divider(),
+
+          const _SectionHeader(title: 'Stil & Tercihler'),
+          GardropSectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
+                    return ListTile(
+                      leading: const Icon(LucideIcons.user),
+                      title: const Text('Stil Profili'),
+                      subtitle: Text(
+                        profile.isMen
+                            ? 'Erkek (erkek manken, tesettür gizli)'
+                            : profile.hijabiMode
+                                ? 'Kadın (kadın manken, tesettür açık)'
+                                : 'Kadın (kadın manken, tesettür kapalı)',
+                      ),
+                      trailing: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: 'women', label: Text('Kadın')),
+                          ButtonSegment(value: 'men', label: Text('Erkek')),
+                        ],
+                        selected: {profile.gender},
+                        onSelectionChanged: (s) async {
+                          try {
+                            await profile.setGender(s.first);
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Profil güncellenemedi: $e'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  },
+                ),
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
+                    if (profile.isMen) return const SizedBox.shrink();
+                    return Column(
+                      children: [
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          secondary: const Icon(LucideIcons.sparkles),
+                          title: const Text('Tesettür Modu (Varsayılan)'),
+                          subtitle: const Text(
+                            'Kombin önerilerinde ve atölye araçlarında otomatik açık',
+                          ),
+                          value: profile.hijabiMode,
+                          onChanged: profile.setHijabiMode,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(LucideIcons.bell),
+                  title: const Text('Sabah Kombin Hatırlatıcısı'),
+                  subtitle: Text(
+                    _reminderEnabled
+                        ? 'Her sabah ${ReminderService.formattedTime} — 3 hazır kombin'
+                        : 'Günün havasına göre sabah bildirimi al',
+                  ),
+                  value: _reminderEnabled,
+                  onChanged: (v) async {
+                    await ReminderService.setEnabled(v);
+                    if (mounted) setState(() => _reminderEnabled = v);
+                  },
+                ),
+                if (_reminderEnabled) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(LucideIcons.clock),
+                    title: const Text('Hatırlatma Saati'),
+                    subtitle: Text(ReminderService.formattedTime),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: ReminderService.hour,
+                          minute: ReminderService.minute,
+                        ),
+                      );
+                      if (picked != null) {
+                        await ReminderService.setEnabled(
+                          true,
+                          h: picked.hour,
+                          m: picked.minute,
+                        );
+                        if (mounted) setState(() {});
+                      }
+                    },
+                  ),
+                ],
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.cloudSun),
+                  title: const Text('Hava Durumu Şehri'),
+                  subtitle: Text(WeatherService.getSavedCity()),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                  onTap: _editWeatherCity,
+                ),
+                const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final cal = context.watch<CalendarProvider>();
+                    return ListTile(
+                      leading: const Icon(LucideIcons.repeat),
+                      title: const Text('Tekrar Giyim Uyarısı'),
+                      subtitle: Text(
+                        cal.noRepeatDays == 0
+                            ? 'Kapalı'
+                            : 'Son ${cal.noRepeatDays} günde giyilen ana parçalar',
+                      ),
+                      trailing: DropdownButton<int>(
+                        value: [0, 3, 5, 7, 14].contains(cal.noRepeatDays)
+                            ? cal.noRepeatDays
+                            : 7,
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 0, child: Text('Kapalı')),
+                          DropdownMenuItem(value: 3, child: Text('3 gün')),
+                          DropdownMenuItem(value: 5, child: Text('5 gün')),
+                          DropdownMenuItem(value: 7, child: Text('7 gün')),
+                          DropdownMenuItem(value: 14, child: Text('14 gün')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) cal.setNoRepeatDays(v);
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          const _SectionHeader(title: 'AI Atölye Araçları'),
+          GardropSectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(LucideIcons.sparkles, color: cs.secondary),
+                  title: const Text('Eksik Bilgileri AI ile Doldur'),
+                  subtitle: Text(
+                    missingCount == 0
+                        ? 'Tüm kıyafetlerin bilgileri tam'
+                        : '$missingCount kıyafette eksik alan var',
+                  ),
+                  onTap: missingCount == 0
+                      ? null
+                      : () => _runAiBackfill(missingCount),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(LucideIcons.shieldAlert, color: cs.secondary),
+                  title: const Text('Etiket Tutarlılık Denetimi'),
+                  subtitle: const Text(
+                    'Olası yanlış sezon, kumaş veya kesim etiketlerini gözden geçir',
+                  ),
+                  onTap: _runTagAudit,
+                ),
+                const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final outfits = context.watch<OutfitProvider>().allOutfits;
+                    final wishlist =
+                        context.watch<WardrobeProvider>().wishlistUids;
+                    final missingMannequins = outfits
+                        .where(
+                          (o) =>
+                              !o.clothingItemUids.any(wishlist.contains) &&
+                              (o.mannequinImagePath == null ||
+                                  o.mannequinImagePath!.trim().isEmpty),
+                        )
+                        .toList();
+                    return ListTile(
+                      leading: Icon(LucideIcons.shirt, color: cs.secondary),
+                      title: const Text('Mankensiz Kombinlere Manken Üret'),
+                      subtitle: Text(
+                        missingMannequins.isEmpty
+                            ? 'Tüm kayıtlı kombinlerin manken fotoğrafı hazır'
+                            : '${missingMannequins.length} kombinde manken fotoğrafı eksik',
+                      ),
+                      onTap: missingMannequins.isEmpty
+                          ? null
+                          : () => _runBatchMannequins(missingMannequins),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
 
           const _SectionHeader(title: 'Veri Yönetimi'),
-          ListTile(
-            leading: const Icon(LucideIcons.upload),
-            title: const Text('Yedeği Dışa Aktar'),
-            subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
-            onTap: _exportBackup,
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.download),
-            title: const Text('Yedeği İçe Aktar'),
-            subtitle: const Text('JSON yedek dosyasından verileri geri yükle'),
-            onTap: _importBackup,
-          ),
-          const Divider(),
-
-          const _SectionHeader(title: 'Tercihler'),
-          Builder(
-            builder: (context) {
-              final profile = context.watch<ProfileProvider>();
-              return ListTile(
-                leading: const Icon(LucideIcons.user),
-                title: const Text('Stil Profili'),
-                subtitle: Text(
-                  profile.isMen
-                      ? 'Erkek (erkek manken, tesettür gizli)'
-                      : 'Kadın (kadın manken, tesettür seçeneği açık)',
+          GardropSectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(LucideIcons.upload),
+                  title: const Text('Yedeği Dışa Aktar'),
+                  subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
+                  onTap: _exportBackup,
                 ),
-                trailing: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 'women', label: Text('Kadın')),
-                    ButtonSegment(value: 'men', label: Text('Erkek')),
-                  ],
-                  selected: {profile.gender},
-                  onSelectionChanged: (s) async {
-                    try {
-                      await profile.setGender(s.first);
-                    } catch (e) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Profil güncellenemedi: $e')),
-                      );
-                    }
-                  },
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.download),
+                  title: const Text('Yedeği İçe Aktar'),
+                  subtitle: const Text(
+                    'JSON yedek dosyasından verileri geri yükle',
+                  ),
+                  onTap: _importBackup,
                 ),
-              );
-            },
+              ],
+            ),
           ),
-          ListTile(
-            leading: const Icon(LucideIcons.cloudSun),
-            title: const Text('Hava Durumu Şehri'),
-            subtitle: Text(WeatherService.getSavedCity()),
-            onTap: _editWeatherCity,
-          ),
-          Builder(
-            builder: (context) {
-              final cal = context.watch<CalendarProvider>();
-              return ListTile(
-                leading: const Icon(LucideIcons.repeat),
-                title: const Text('Tekrar Giyim Uyarısı'),
-                subtitle: Text(
-                  cal.noRepeatDays == 0
-                      ? 'Kapalı'
-                      : 'Son ${cal.noRepeatDays} günde giyilen ana parçalarda uyar',
-                ),
-                trailing: DropdownButton<int>(
-                  value: [0, 3, 5, 7, 14].contains(cal.noRepeatDays)
-                      ? cal.noRepeatDays
-                      : 7,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Kapalı')),
-                    DropdownMenuItem(value: 3, child: Text('3 gün')),
-                    DropdownMenuItem(value: 5, child: Text('5 gün')),
-                    DropdownMenuItem(value: 7, child: Text('7 gün')),
-                    DropdownMenuItem(value: 14, child: Text('14 gün')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) cal.setNoRepeatDays(v);
-                  },
-                ),
-              );
-            },
-          ),
-          const Divider(),
-
-          const _SectionHeader(title: 'Hesap'),
-          ListTile(
-            leading: const Icon(LucideIcons.logOut),
-            title: const Text('Çıkış Yap'),
-            subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
-            onTap: () => web.window.location.assign('/api/logout'),
-          ),
-          const Divider(),
 
           const _SectionHeader(title: 'Hakkında'),
-          ListTile(
-            leading: const Icon(LucideIcons.info),
-            title: const Text('Gardırop'),
-            subtitle: const Text('Sürüm 1.0.0'),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.shieldCheck),
-            title: const Text('Gizlilik'),
-            subtitle: const Text(
-              'Veriler sunucuda saklanır. Sadece sen erişebilirsin.',
+          GardropSectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                const ListTile(
+                  leading: Icon(LucideIcons.info),
+                  title: Text('Ruella'),
+                  subtitle: Text('Sürüm 1.0.0 • ruella.app'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.compass),
+                  title: const Text('Karşılama Rehberini Gör'),
+                  subtitle: const Text(
+                    'İlk kurulum ve stil tercihleri tanıtımına dön',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                  onTap: () => context.push('/welcome'),
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  leading: Icon(LucideIcons.shieldCheck),
+                  title: Text('Gizlilik'),
+                  subtitle: Text(
+                    'Verilerin sunucuda saklanır. Sadece sen erişebilirsin.',
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -769,11 +913,12 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

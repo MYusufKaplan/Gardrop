@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -55,7 +57,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
   bool _hijabiMode = false;
   String _liveTranscript = '';
   String _summary =
-      'Mikrofona basıp ne aradığını söyle (ör. "Mavi bir şeyler giymek istiyorum")';
+      'Ne giyeceğini birlikte düşünelim — mikrofona dokunup aklındakini söyle';
   String _mode = 'outfits'; // 'outfits' | 'items'
   List<String> _activeChips = [];
   List<_WarpingOutfit> _outfits = [];
@@ -73,6 +75,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
   @override
   void initState() {
     super.initState();
+    _hijabiMode = context.read<ProfileProvider>().hijabiMode;
     _weather = widget.initialWeather;
     if (_weather == null) {
       WeatherService.fetchCurrentWeather().then((w) {
@@ -121,160 +124,38 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
       ),
       body: Column(
         children: [
-          // Sesli kontrol paneli (Chatbox değil — canlı kontrol barı)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  cs.surfaceContainerLow,
-                  cs.primary.withValues(alpha: _listening ? 0.22 : 0.12),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: _listening
-                    ? cs.primary
-                    : cs.outlineVariant,
-                width: _listening ? 1.5 : 1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _processing ? null : _toggleMic,
-                      child: AnimatedScale(
-                        scale: _listening ? 1.1 : 1.0,
-                        duration: const Duration(milliseconds: 220),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _listening ? cs.error : cs.primary,
-                            boxShadow: _listening
-                                ? [
-                                    BoxShadow(
-                                      color: cs.error.withValues(alpha: 0.4),
-                                      blurRadius: 16,
-                                      spreadRadius: 2,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: _processing
-                              ? Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: cs.onPrimary,
-                                  ),
-                                )
-                              : Icon(
-                                  _listening
-                                      ? LucideIcons.square
-                                      : LucideIcons.mic,
-                                  color: _listening
-                                      ? cs.onError
-                                      : cs.onPrimary,
-                                  size: 22,
+          // Aktif filtre etiketleri (üst şerit)
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: _activeChips.isEmpty
+                ? const SizedBox.shrink()
+                : SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                      children: _activeChips
+                          .map(
+                            (c) => Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Chip(
+                                label: Text(
+                                  c,
+                                  style: const TextStyle(fontSize: 11.5),
                                 ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _listening
-                                ? (_liveTranscript.isEmpty
-                                      ? 'Dinleniyor... Türkçe konuşun'
-                                      : _liveTranscript)
-                                : _summary,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  color: cs.onSurface,
-                                  fontWeight: FontWeight.w600,
+                                backgroundColor: cs.secondaryContainer
+                                    .withValues(alpha: 0.55),
+                                side: BorderSide(
+                                  color: cs.secondary.withValues(alpha: 0.28),
                                 ),
-                          ),
-                          if (_weather != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_weather!.city} • ${_weather!.tempC.toStringAsFixed(0)}°C • ${_weather!.conditionText}',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant),
+                                visualDensity: VisualDensity.compact,
+                              ),
                             ),
-                          ],
-                        ],
-                      ),
+                          )
+                          .toList(),
                     ),
-                  ],
-                ),
-
-                // Aktif filtre etiketleri (canlı animasyonlu)
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  child: _activeChips.isEmpty
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: _activeChips
-                                .map(
-                                  (c) => Chip(
-                                    label: Text(
-                                      c,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    backgroundColor: cs.primaryContainer,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                ),
-
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _textController,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: _submitUtterance,
-                        decoration: InputDecoration(
-                          hintText:
-                              'Veya yazarak ekle: "ilkinde ayakkabıyı siyah yap"...',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          suffixIcon: IconButton(
-                            icon: const Icon(LucideIcons.send, size: 18),
-                            onPressed: _processing
-                                ? null
-                                : () => _submitUtterance(_textController.text),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
           ),
 
           // Canlı Şekillenen Katalog Alanı
@@ -290,6 +171,140 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                   : _buildOutfitsCatalog(cs),
             ),
           ),
+
+          // Başparmak bölgesine sabitlenmiş Warm Terracotta Sesli Kontrol Barı
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? GardropColors.darkCard
+                  : GardropColors.lightCard,
+              border: Border(
+                top: BorderSide(
+                  color: _listening
+                      ? cs.secondary
+                      : cs.secondary.withValues(alpha: 0.30),
+                  width: _listening ? 1.5 : 1,
+                ),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _processing ? null : _toggleMic,
+                          child: AnimatedScale(
+                            scale: _listening ? 1.08 : 1.0,
+                            duration: const Duration(milliseconds: 220),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _listening ? cs.error : cs.secondary,
+                                boxShadow: _listening
+                                    ? [
+                                        BoxShadow(
+                                          color: cs.error.withValues(
+                                            alpha: 0.38,
+                                          ),
+                                          blurRadius: 16,
+                                          spreadRadius: 2,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: _processing
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: cs.onSecondary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      _listening
+                                          ? LucideIcons.square
+                                          : LucideIcons.mic,
+                                      color: _listening
+                                          ? cs.onError
+                                          : cs.onSecondary,
+                                      size: 22,
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _listening
+                                    ? (_liveTranscript.isEmpty
+                                          ? 'Seni dinliyorum...'
+                                          : _liveTranscript)
+                                    : _summary,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: cs.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              if (_weather != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_weather!.city} • ${_weather!.tempC.toStringAsFixed(0)}°C • ${_weather!.stylistNote}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _textController,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: _submitUtterance,
+                      decoration: InputDecoration(
+                        hintText:
+                            'Yazarak ekle: "ilkinde ayakkabıyı siyah yap"...',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            LucideIcons.send,
+                            size: 18,
+                            color: cs.secondary,
+                          ),
+                          onPressed: _processing
+                              ? null
+                              : () => _submitUtterance(_textController.text),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -303,7 +318,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.mic, size: 52, color: cs.primary),
+            Icon(LucideIcons.mic, size: 52, color: cs.secondary),
             const SizedBox(height: 12),
             Text(
               'Konuşarak Kataloğu Şekillendir',
@@ -361,9 +376,13 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: ServerImage(
-                    imagePath: item.imagePath,
-                    fit: BoxFit.cover,
+                  child: GardropStudioWell(
+                    padding: const EdgeInsets.all(6),
+                    child: ServerImage(
+                      imagePath: item.imagePath,
+                      thumbnail: true,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
                 Padding(
@@ -457,10 +476,10 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
     );
     final score = breakdown.displayScore;
     final scoreColor = score >= 70
-        ? Colors.green
+        ? GardropColors.success(context)
         : score >= 50
-        ? Colors.orange
-        : Colors.red;
+        ? GardropColors.warning(context)
+        : Theme.of(context).colorScheme.error;
 
     return Card(
       margin: EdgeInsets.zero,

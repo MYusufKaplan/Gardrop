@@ -1,17 +1,33 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import '../services/storage_helper.dart';
 
-/// Kullanıcının stil profilini (`women` / `men`) yönetir.
+/// Kullanıcının stil profilini (`women` / `men`) ve varsayılan tesettür tercihini yönetir.
 class ProfileProvider extends ChangeNotifier {
+  static const _hijabiKey = 'ruella_hijabi_mode';
+
   String _username = '';
   String _gender = 'women';
+  bool _hijabiMode = false;
   bool _loaded = false;
+
+  ProfileProvider() {
+    _hijabiMode = readLocalValue(_hijabiKey) == 'true';
+  }
 
   String get username => _username;
   String get gender => _gender;
   bool get isMen => _gender == 'men';
+  bool get hijabiMode => !isMen && _hijabiMode;
   bool get loaded => _loaded;
+
+  void setHijabiMode(bool value) {
+    if (_hijabiMode == value) return;
+    _hijabiMode = value;
+    writeLocalValue(_hijabiKey, value ? 'true' : 'false');
+    notifyListeners();
+  }
 
   Future<void> load() async {
     try {

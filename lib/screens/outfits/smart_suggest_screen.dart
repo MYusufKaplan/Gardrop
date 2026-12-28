@@ -4,6 +4,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -54,6 +56,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
   @override
   void initState() {
     super.initState();
+    _hijabiMode = context.read<ProfileProvider>().hijabiMode;
     if (widget.pinnedItem?.category == 'Dış Giyim') {
       _includeOuterwear = true;
     }
@@ -121,7 +124,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
+                color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -131,7 +134,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                         ? LucideIcons.cloudRain
                         : LucideIcons.sun,
                     size: 16,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: Theme.of(context).colorScheme.secondary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -189,144 +192,57 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 ],
               ),
             ),
-          // Filtreler
+          // Tek satır Kompakt Filtre Çubuğu (kombinler ekranın üstünde görünsün)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _targetOccasion,
-                    decoration: const InputDecoration(
-                      labelText: 'Kullanım',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (_targetOccasion != null)
+                          _activeFilterPill(_targetOccasion!),
+                        if (_targetSeason != null)
+                          _activeFilterPill(_targetSeason!),
+                        if (_hijabiMode && !context.watch<ProfileProvider>().isMen)
+                          _activeFilterPill('Tesettür'),
+                        if (_includeOuterwear) _activeFilterPill('Dış Giyim'),
+                        if (_includeBag) _activeFilterPill('Çanta'),
+                        if (!_includeAccessories)
+                          _activeFilterPill('Aksesuarsız'),
+                        _activeFilterPill(
+                          _mode == SuggestionMode.bruteForce
+                              ? 'Tam Arama'
+                              : _mode == SuggestionMode.anchorMatch
+                              ? 'Ankraj'
+                              : 'Renk Önce',
+                          neutral: true,
+                        ),
+                      ],
                     ),
-                    isExpanded: true,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('Hepsi')),
-                      ...Occasions.all.map(
-                        (o) => DropdownMenuItem(value: o, child: Text(o)),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      setState(() {
-                        _targetOccasion = v;
-                        _reset();
-                      });
-                    },
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _targetSeason,
-                    decoration: const InputDecoration(
-                      labelText: 'Mevsim',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    isExpanded: true,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('Hepsi')),
-                      ...Seasons.all.map(
-                        (s) => DropdownMenuItem(value: s, child: Text(s)),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      setState(() {
-                        _targetSeason = v;
-                        if (v == 'Sonbahar' || v == 'Kış') {
-                          _includeOuterwear = true;
-                        }
-                        _reset();
-                      });
-                    },
+                    minimumSize: const Size(0, 36),
                   ),
+                  onPressed: _showSuggestFiltersSheet,
+                  icon: const Icon(LucideIcons.slidersHorizontal, size: 15),
+                  label: const Text('Filtreler'),
                 ),
               ],
             ),
           ),
 
-          // Seçenekler (Tesettür, Dış Giyim, Çanta, Aksesuar)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (!context.watch<ProfileProvider>().isMen)
-                  FilterChip(
-                    label: const Text('Tesettür'),
-                    selected: _hijabiMode,
-                    onSelected: (v) {
-                      setState(() {
-                        _hijabiMode = v;
-                        _reset();
-                      });
-                    },
-                  ),
-                FilterChip(
-                  label: const Text('Dış Giyim'),
-                  selected: _includeOuterwear,
-                  onSelected: (v) {
-                    setState(() {
-                      _includeOuterwear = v;
-                      _reset();
-                    });
-                  },
-                ),
-                FilterChip(
-                  label: const Text('Çanta'),
-                  selected: _includeBag,
-                  onSelected: (v) {
-                    setState(() {
-                      _includeBag = v;
-                      _reset();
-                    });
-                  },
-                ),
-                FilterChip(
-                  label: const Text('Aksesuar'),
-                  selected: _includeAccessories,
-                  onSelected: (v) {
-                    setState(() {
-                      _includeAccessories = v;
-                      _reset();
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-
-          // Mode selector
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: SegmentedButton<SuggestionMode>(
-              segments: const [
-                ButtonSegment(value: SuggestionMode.bruteForce, label: Text('Tam Arama')),
-                ButtonSegment(value: SuggestionMode.anchorMatch, label: Text('Ankraj')),
-                ButtonSegment(value: SuggestionMode.colorFirst, label: Text('Renk Önce')),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (s) {
-                setState(() {
-                  _mode = s.first;
-                  _reset();
-                });
-              },
-            ),
-          ),
-
-          const Divider(),
+          const Divider(height: 1),
 
           // Öneriler listesi / Kart kaydırma görünümü (#16)
           Expanded(
@@ -440,30 +356,242 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
   }
 
   Widget _buildEmptyState() {
+    final cs = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            LucideIcons.sparkles,
-            size: 64,
-            color: Theme.of(context).colorScheme.outline,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Filtreleri seç ve öneriler oluştur',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              LucideIcons.sparkles,
+              size: 64,
+              color: cs.secondary,
             ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _generateMore,
-            icon: const Icon(LucideIcons.sparkles),
-            label: const Text('Öneriler Oluştur'),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              'Filtrelerini seç, hazır olduğunda dolabından birkaç fikir çıkaralım',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: cs.secondary,
+                foregroundColor: cs.onSecondary,
+              ),
+              onPressed: _generateMore,
+              icon: const Icon(LucideIcons.sparkles),
+              label: const Text('Öneriler Oluştur'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _activeFilterPill(String label, {bool neutral = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: neutral
+            ? GardropStudioWell.defaultColor(context)
+            : cs.secondaryContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: neutral
+              ? cs.outlineVariant
+              : cs.secondary.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: neutral ? cs.onSurfaceVariant : cs.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  void _showSuggestFiltersSheet() {
+    final isMen = context.read<ProfileProvider>().isMen;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          void update(VoidCallback fn) {
+            setSheetState(fn);
+            setState(() {
+              _reset();
+            });
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Öneri Filtreleri',
+                      style: Theme.of(ctx).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _targetOccasion,
+                            decoration: const InputDecoration(
+                              labelText: 'Kullanım',
+                            ),
+                            isExpanded: true,
+                            items: [
+                              const DropdownMenuItem(
+                                value: null,
+                                child: Text('Hepsi'),
+                              ),
+                              ...Occasions.all.map(
+                                (o) => DropdownMenuItem(
+                                  value: o,
+                                  child: Text(o),
+                                ),
+                              ),
+                            ],
+                            onChanged: (v) =>
+                                update(() => _targetOccasion = v),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _targetSeason,
+                            decoration: const InputDecoration(
+                              labelText: 'Mevsim',
+                            ),
+                            isExpanded: true,
+                            items: [
+                              const DropdownMenuItem(
+                                value: null,
+                                child: Text('Hepsi'),
+                              ),
+                              ...Seasons.all.map(
+                                (s) => DropdownMenuItem(
+                                  value: s,
+                                  child: Text(s),
+                                ),
+                              ),
+                            ],
+                            onChanged: (v) => update(() {
+                              _targetSeason = v;
+                              if (v == 'Sonbahar' || v == 'Kış') {
+                                _includeOuterwear = true;
+                              }
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Parçalar',
+                      style: Theme.of(ctx).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (!isMen)
+                          FilterChip(
+                            label: const Text('Tesettür'),
+                            showCheckmark: false,
+                            selected: _hijabiMode,
+                            onSelected: (v) => update(() => _hijabiMode = v),
+                          ),
+                        FilterChip(
+                          label: const Text('Dış Giyim'),
+                          showCheckmark: false,
+                          selected: _includeOuterwear,
+                          onSelected: (v) =>
+                              update(() => _includeOuterwear = v),
+                        ),
+                        FilterChip(
+                          label: const Text('Çanta'),
+                          showCheckmark: false,
+                          selected: _includeBag,
+                          onSelected: (v) => update(() => _includeBag = v),
+                        ),
+                        FilterChip(
+                          label: const Text('Aksesuar'),
+                          showCheckmark: false,
+                          selected: _includeAccessories,
+                          onSelected: (v) =>
+                              update(() => _includeAccessories = v),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Öneri Modu',
+                      style: Theme.of(ctx).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    GardropPillSegment<SuggestionMode>(
+                      padding: EdgeInsets.zero,
+                      selected: _mode,
+                      onChanged: (m) => update(() => _mode = m),
+                      segments: const [
+                        (
+                          value: SuggestionMode.bruteForce,
+                          label: 'Tam Arama',
+                          icon: null,
+                        ),
+                        (
+                          value: SuggestionMode.anchorMatch,
+                          label: 'Ankraj',
+                          icon: null,
+                        ),
+                        (
+                          value: SuggestionMode.colorFirst,
+                          label: 'Renk Önce',
+                          icon: null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(ctx).colorScheme.secondary,
+                          foregroundColor: Theme.of(
+                            ctx,
+                          ).colorScheme.onSecondary,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _generateMore();
+                        },
+                        icon: const Icon(LucideIcons.sparkles, size: 17),
+                        label: const Text('Önerileri Yenile'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -561,18 +689,22 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.only(left: 24),
                 decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.18),
+                  color: GardropColors.success(context).withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(LucideIcons.heart, color: Colors.green, size: 32),
+                    Icon(
+                      LucideIcons.heart,
+                      color: GardropColors.success(context),
+                      size: 32,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       widget.wishlistMode ? '4★ Giyerim' : 'Kaydet',
-                      style: const TextStyle(
-                        color: Colors.green,
+                      style: TextStyle(
+                        color: GardropColors.success(context),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -686,7 +818,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                           ? Icons.star_rounded
                           : Icons.star_outline_rounded,
                       color: filled
-                          ? Colors.amber
+                          ? GardropColors.warning(context)
                           : Theme.of(context).colorScheme.outline,
                       size: 30,
                     ),
@@ -1090,7 +1222,9 @@ class _SuggestionCard extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.orange.withValues(alpha: 0.90),
+                              color: GardropColors.warning(
+                                context,
+                              ).withValues(alpha: 0.92),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -1158,7 +1292,7 @@ class _SuggestionCard extends StatelessWidget {
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
                             color: filled
-                                ? Colors.amber
+                                ? GardropColors.warning(context)
                                 : Theme.of(context).colorScheme.outline,
                           ),
                           onPressed: () => onRate!(i + 1),
@@ -1202,10 +1336,10 @@ class _ScoreBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = score >= 70
-        ? Colors.green
+        ? GardropColors.success(context)
         : score >= 50
-        ? Colors.orange
-        : Colors.red;
+        ? GardropColors.warning(context)
+        : Theme.of(context).colorScheme.error;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

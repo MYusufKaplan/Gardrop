@@ -83,6 +83,7 @@ func main() {
 	})
 
 	// Protected API
+	r.Get("/api/me", handlers.MeAPI)
 	r.Get("/api/profile", h.GetProfile)
 	r.Put("/api/profile", h.UpdateProfile)
 	r.Route("/api/clothing", func(r chi.Router) {
@@ -152,6 +153,6 @@ func main() {
 		})
 	}
 
-	fmt.Printf("Gardrop server running on port %s\n", port)
+	fmt.Printf("Ruella server running on port %s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }

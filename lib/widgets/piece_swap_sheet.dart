@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../design_system/gardrop_theme.dart';
 import '../models/clothing_item.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/wardrobe_provider.dart';
@@ -84,10 +85,10 @@ Future<ClothingItem?> showPieceSwapSheet(
                     final cand = swaps[index];
                     final score = cand.breakdown.displayScore;
                     final color = score >= 75
-                        ? Colors.green
+                        ? GardropColors.success(context)
                         : score >= 55
-                        ? Colors.orange
-                        : Colors.red;
+                        ? GardropColors.warning(context)
+                        : Theme.of(context).colorScheme.error;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),

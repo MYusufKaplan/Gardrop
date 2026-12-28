@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gardrop/constants/categories.dart';
 import 'package:gardrop/models/clothing_item.dart';
 import 'package:gardrop/models/outfit.dart';
+import 'package:gardrop/providers/wardrobe_provider.dart';
+import 'package:gardrop/services/api_service.dart';
 import 'package:gardrop/services/color_harmony_service.dart';
 import 'package:gardrop/services/outfit_scoring_service.dart';
 import 'package:gardrop/services/outfit_suggestion_service.dart';
@@ -369,6 +371,27 @@ void main() {
       expect(sunny.isRainy, isFalse);
       expect(rainy.isRainy, isTrue);
     });
+
+    test('WeatherSnapshot.stylistNote produces warm notes across conditions', () {
+      WeatherSnapshot wx(double temp, bool rainy) => WeatherSnapshot(
+            city: 'Istanbul',
+            tempC: temp,
+            maxTempC: temp + 2,
+            minTempC: temp - 2,
+            weatherCode: rainy ? 63 : 0,
+            conditionText: rainy ? 'Yağmurlu' : 'Açık',
+            isRainy: rainy,
+            recommendedSeason: WeatherService.recommendSeasonForTemp(temp),
+            needsOuterwear: temp < 19 || rainy,
+          );
+
+      expect(wx(10, true).stylistNote, contains('bot'));
+      expect(wx(16, true).stylistNote, contains('süetlerden'));
+      expect(wx(5, false).stylistNote, contains('kaban'));
+      expect(wx(14, false).stylistNote, contains('trençkotluk'));
+      expect(wx(21, false).stylistNote, contains('Ilık'));
+      expect(wx(28, false).stylistNote, contains('Sıcak'));
+    });
   });
 
   group('Weighted ClothingColor', () {
@@ -669,6 +692,60 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('WardrobeProvider filter & sort state', () {
+    test('tracks season, sort, activeFilterCount, and clearFilters cleanly', () {
+      final wp = WardrobeProvider();
+      expect(wp.sort, WardrobeSort.newest);
+      expect(wp.hasActiveFilters, isFalse);
+      expect(wp.activeFilterCount, 0);
+
+      wp.setSeason('Kış');
+      wp.setSort(WardrobeSort.mostWorn);
+      wp.setShowFavoritesOnly(true);
+      expect(wp.selectedSeason, 'Kış');
+      expect(wp.sort, WardrobeSort.mostWorn);
+      expect(wp.hasActiveFilters, isTrue);
+      expect(wp.activeFilterCount, 3);
+
+      wp.clearFilters();
+      expect(wp.selectedSeason, isNull);
+      expect(wp.sort, WardrobeSort.newest);
+      expect(wp.showFavoritesOnly, isFalse);
+      expect(wp.hasActiveFilters, isFalse);
+      expect(wp.activeFilterCount, 0);
+    });
+  });
+
+  group('ApiService legacy cookie & Bearer auth', () {
+    tearDown(() => ApiService.setAuthToken(null));
+
+    test('extractSessionCookie parses gardrop_session and returns null when absent', () {
+      const header =
+          'gardrop_session=yusra.deadbeef1234; Path=/; HttpOnly; Secure; SameSite=Lax';
+      expect(ApiService.extractSessionCookie(header), 'yusra.deadbeef1234');
+      expect(
+        ApiService.extractSessionCookie('other=1, gardrop_session=abc.def; Path=/'),
+        'abc.def',
+      );
+      expect(ApiService.extractSessionCookie('other=1; Path=/'), isNull);
+      expect(ApiService.extractSessionCookie(null), isNull);
+      expect(ApiService.extractSessionCookie(''), isNull);
+    });
+
+    test('authHeaders sets both Bearer and Cookie headers and clears cleanly', () {
+      ApiService.setAuthToken('yusra.sig123');
+      final headers = ApiService.authHeaders(jsonContent: true);
+      expect(headers['Content-Type'], 'application/json');
+      expect(headers['Authorization'], 'Bearer yusra.sig123');
+      expect(headers['Cookie'], 'gardrop_session=yusra.sig123');
+
+      ApiService.setAuthToken(null);
+      final cleared = ApiService.authHeaders();
+      expect(cleared.containsKey('Authorization'), isFalse);
+      expect(cleared.containsKey('Cookie'), isFalse);
     });
   });
 }
