@@ -76,6 +76,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
   bool _isSaving = false;
   bool _isAiAnalyzing = false;
   bool _isTouchingUp = false;
+  bool _isFetchingUrl = false;
+  bool _imageFromUrl = false;
+
+  bool get _isBusyWithAi => _isAiAnalyzing || _isTouchingUp || _isFetchingUrl;
 
   @override
   void initState() {
@@ -162,6 +166,58 @@ class _AddItemScreenState extends State<AddItemScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Linkten otomatik çek (tüm parçalar için)
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Linkten Otomatik Çek',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _scrapeUrlController,
+                            keyboardType: TextInputType.url,
+                            textInputAction: TextInputAction.go,
+                            onSubmitted: _isBusyWithAi
+                                ? null
+                                : (_) => _runFetchFromLink(),
+                            decoration: const InputDecoration(
+                              hintText: 'https://... ürün linki yapıştır',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.tonalIcon(
+                          onPressed: _isBusyWithAi ? null : _runFetchFromLink,
+                          icon: _isFetchingUrl
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.link, size: 16),
+                          label: Text(_isFetchingUrl ? 'Çekiliyor...' : 'Çek'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // Fotoğraf seçimi
             _buildImagePicker(),
             if (_imagePath != null) ...[
@@ -170,7 +226,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _isTouchingUp ? null : _runTouchUp,
+                      onPressed: _isBusyWithAi ? null : _runTouchUp,
                       icon: _isTouchingUp
                           ? const SizedBox(
                               width: 16,
@@ -189,7 +245,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _isAiAnalyzing ? null : _runAutoTag,
+                      onPressed: _isBusyWithAi ? null : _runAutoTag,
                       icon: _isAiAnalyzing
                           ? const SizedBox(
                               width: 16,
@@ -212,7 +268,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: _isTouchingUp
+                    onPressed: _isBusyWithAi
                         ? null
                         : () => setState(() => _imagePath = _originalImagePath),
                     icon: const Icon(LucideIcons.undo2, size: 16),
@@ -235,46 +291,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 onChanged: (v) => setState(() => _isWishlist = v),
               ),
             ),
-
-            if (_isWishlist) ...[
-              const SizedBox(height: 12),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Linkten Otomatik Çek',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _scrapeUrlController,
-                              decoration: const InputDecoration(
-                                hintText: 'https://... ürün linki yapıştır',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton.tonalIcon(
-                            onPressed: _isAiAnalyzing ? null : _runScrapeWishlist,
-                            icon: const Icon(LucideIcons.link, size: 16),
-                            label: const Text('Çek'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(height: 16),
 
             // İsim
@@ -678,6 +694,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       setState(() {
         _imagePath = path;
         _originalImagePath = path;
+        _imageFromUrl = false;
       });
       await _promptPostUploadAiActions();
     }
@@ -870,7 +887,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     }
   }
 
-  Future<void> _runScrapeWishlist() async {
+  Future<void> _runFetchFromLink() async {
     final url = _scrapeUrlController.text.trim();
     if (url.isEmpty && _imagePath == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -878,16 +895,29 @@ class _AddItemScreenState extends State<AddItemScreen> {
       );
       return;
     }
-    setState(() => _isAiAnalyzing = true);
+    final existingImage =
+        (_imagePath != null && (!_imageFromUrl || url.isEmpty))
+        ? _imagePath
+        : null;
+    setState(() => _isFetchingUrl = true);
     try {
       final data = await ApiService.scrapeWishlist(
         url: url,
-        imagePath: _imagePath,
+        imagePath: existingImage,
       );
       if (!mounted) return;
-      _applyAiFields(data);
+      _applyAiFields(
+        data,
+        fromUrlFetch: url.isNotEmpty && existingImage == null,
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ürün bilgileri çekildi ✓')),
+        SnackBar(
+          content: Text(
+            url.isNotEmpty && _imagePath == null
+                ? 'Bilgiler çekildi — fotoğrafı manuel ekleyebilirsin'
+                : 'Ürün bilgileri çekildi ✓',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -895,18 +925,31 @@ class _AddItemScreenState extends State<AddItemScreen> {
         SnackBar(content: Text('Ürün çekme hatası: $e')),
       );
     } finally {
-      if (mounted) setState(() => _isAiAnalyzing = false);
+      if (mounted) setState(() => _isFetchingUrl = false);
     }
   }
 
   void _applyAiFields(
     Map<String, dynamic> data, {
     bool includeBrandAndPrice = true,
+    bool fromUrlFetch = false,
   }) {
     setState(() {
       final img = data['imagePath'] as String?;
       if (img != null && img.isNotEmpty) {
-        _imagePath = img;
+        if (_imagePath != img) {
+          _imagePath = img;
+          _originalImagePath = img;
+        } else {
+          _originalImagePath ??= img;
+        }
+        if (fromUrlFetch) {
+          _imageFromUrl = true;
+        }
+      } else if (fromUrlFetch && _imageFromUrl) {
+        _imagePath = null;
+        _originalImagePath = null;
+        _imageFromUrl = false;
       }
       final name = data['name'] as String?;
       if (name != null && name.trim().isNotEmpty) {
@@ -927,15 +970,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
         _notesController.text = notes.trim();
       }
 
+      final isMen = context.read<ProfileProvider>().isMen;
       final allCats = context.read<CustomTagsProvider>().allCategories;
       final cat = data['category'] as String?;
       if (cat != null && allCats.contains(cat)) {
         _selectedCategory = cat;
-        final subs = Categories.subCategories[cat];
+        final subs = Categories.subCategoriesFor(cat, isMen: isMen);
         final sub = data['subCategory'] as String?;
-        _selectedSubCategory = (subs != null && sub != null && subs.contains(sub))
-            ? sub
-            : null;
+        _selectedSubCategory =
+            (subs != null && sub != null && subs.contains(sub)) ? sub : null;
       }
 
       final fit = data['fit'] as String?;
