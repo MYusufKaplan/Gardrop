@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"gardrop-server/internal/ai"
 	"gardrop-server/internal/database"
@@ -58,9 +59,19 @@ func main() {
 	r.Post("/api/login", handlers.LoginAPI)
 	r.Get("/api/logout", handlers.LogoutAPI)
 
-	// Image serving (public, unguessable UUIDs)
+	// Image serving (public, unguessable UUIDs; supports ?thumb=1)
 	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
-		data, err := os.ReadFile(uploadsDir + "/" + chi.URLParam(r, "*"))
+		cleanName := filepath.Base(chi.URLParam(r, "*"))
+		if r.URL.Query().Get("thumb") == "1" {
+			if thumb, ok := handlers.EnsureThumbnail(uploadsDir, cleanName); ok {
+				w.Header().Set("Content-Type", "image/jpeg")
+				w.Header().Set("Cache-Control", "public, max-age=604800")
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+				w.Write(thumb)
+				return
+			}
+		}
+		data, err := os.ReadFile(filepath.Join(uploadsDir, cleanName))
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -116,8 +127,13 @@ func main() {
 		r.Post("/audit-wardrobe", h.AIAuditWardrobe)
 		r.Post("/organize-folders", h.AIOrganizeFolders)
 		r.Post("/touch-up", h.AITouchUpImage)
+		r.Post("/check-studio", h.AICheckStudioPhoto)
 		r.Post("/mannequin", h.AIGenerateMannequin)
 		r.Post("/extract-colors", h.AIExtractColors)
+		r.Post("/recreate-outfit", h.AIRecreateOutfit)
+		r.Post("/evaluate-addition", h.AIEvaluateAddition)
+		r.Post("/evaluate-addition/touch-up", h.AIEvaluateAdditionTouchUp)
+		r.Post("/evaluate-addition/mannequin", h.AIEvaluateAdditionMannequin)
 	})
 
 	// Flutter web app (SPA fallback)

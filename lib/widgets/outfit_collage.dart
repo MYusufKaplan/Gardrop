@@ -97,7 +97,7 @@ class OutfitCollage extends StatelessWidget {
 
     // 2. Gövde katmanı: Elbise varsa dış giyim/çanta ile; yoksa Üst + Dış Giyim
     if (dresses.isNotEmpty) {
-      final upperMid = <ClothingItem>[...dresses, ...outerwear, ...bags, ...extras];
+      final upperMid = <ClothingItem>[...dresses, ...outerwear, ...bags];
       rows.add((
         flex: 48,
         child: _buildRowItems(upperMid, showLabel: showLabels, bgColor: canvasBg),
@@ -111,8 +111,8 @@ class OutfitCollage extends StatelessWidget {
         ));
       }
 
-      // 3. Alt katman: Alt Giyim + Çanta / Aksesuar
-      final lower = <ClothingItem>[...bottoms, ...bags, ...extras];
+      // 3. Alt katman: Alt Giyim + Çanta
+      final lower = <ClothingItem>[...bottoms, ...bags];
       if (lower.isNotEmpty) {
         rows.add((
           flex: 34,
@@ -121,7 +121,15 @@ class OutfitCollage extends StatelessWidget {
       }
     }
 
-    // 4. Ayakkabı katmanı
+    // 4. Aksesuar / ek parça şeridi
+    if (extras.isNotEmpty) {
+      rows.add((
+        flex: 13,
+        child: _buildRowItems(extras, showLabel: showLabels, bgColor: canvasBg),
+      ));
+    }
+
+    // 5. Ayakkabı katmanı
     if (shoes.isNotEmpty) {
       rows.add((
         flex: 16,
@@ -305,6 +313,7 @@ class OutfitCollage extends StatelessWidget {
               : EdgeInsets.zero,
           child: ServerImage(
             imagePath: item.imagePath,
+            memoryBytes: item.localImageBytes,
             fit: contain ? BoxFit.contain : BoxFit.cover,
           ),
         ),

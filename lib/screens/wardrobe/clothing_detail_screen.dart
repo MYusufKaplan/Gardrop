@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/outfit_suggestion_service.dart';
 import '../../services/wishlist_score_service.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
@@ -390,39 +391,34 @@ class ClothingDetailScreen extends StatelessWidget {
 
     switch (action) {
       case 'archive':
+        HapticFeedback.lightImpact();
         provider.toggleArchive(item);
+        final archivedNow = item.isArchived;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              item.isArchived ? 'Arşive taşındı' : 'Arşivden çıkarıldı',
+              archivedNow ? 'Arşive taşındı' : 'Arşivden çıkarıldı',
+            ),
+            action: SnackBarAction(
+              label: 'Geri Al',
+              onPressed: () => provider.toggleArchive(item),
             ),
           ),
         );
         break;
       case 'delete':
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Kıyafeti Sil'),
-            content: const Text(
-              'Bu kıyafeti silmek istediğinden emin misin? Bu işlem geri alınamaz.',
+        HapticFeedback.mediumImpact();
+        final messenger = ScaffoldMessenger.of(context);
+        provider.deleteItemWithUndo(item);
+        Navigator.pop(context);
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            content: Text('"${item.name}" silindi'),
+            action: SnackBarAction(
+              label: 'Geri Al',
+              onPressed: () => provider.restorePendingItem(item.uid),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('İptal'),
-              ),
-              TextButton(
-                onPressed: () {
-                  HapticFeedback.heavyImpact();
-                  provider.deleteItem(item);
-                  Navigator.pop(ctx);
-                  Navigator.pop(context);
-                },
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text('Sil'),
-              ),
-            ],
           ),
         );
         break;
@@ -482,6 +478,17 @@ class _WishlistSection extends StatelessWidget {
         .wishlistOutfitsFor(item.uid)
         .where((o) => o.rating > 0)
         .toList();
+
+    // #31 Etki Önizlemesi: bu parça dolabınla kaç yeni yüksek puanlı kombin açar?
+    final impactCandidates = OutfitSuggestionService.suggestOutfits(
+      allItems: provider.ownedItems,
+      pinnedItem: item,
+      ratedOutfits: outfitProvider.allOutfits,
+      count: 20,
+    );
+    final highScoreUnlocked = impactCandidates
+        .where((s) => s.displayScore >= 75)
+        .length;
 
     final scoreColor = scorecard.ratedCount == 0
         ? Theme.of(context).colorScheme.outline
@@ -608,7 +615,36 @@ class _WishlistSection extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        if (highScoreUnlocked > 0)
+          Card(
+            color: Theme.of(
+              context,
+            ).colorScheme.primaryContainer.withValues(alpha: 0.5),
+            child: ListTile(
+              leading: Icon(
+                LucideIcons.sparkles,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                '$highScoreUnlocked+ yeni yüksek puanlı kombin açıyor (≥75)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              subtitle: const Text('Mevcut dolabınla uyumlu eşleşmeler hazır'),
+              trailing: const Icon(LucideIcons.chevronRight),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => SmartSuggestScreen(
+                      pinnedItem: item,
+                      wishlistMode: true,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: () {
             Navigator.of(context).push(
@@ -640,20 +676,9 @@ class _WishlistSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: () async {
-            await provider.markAsPurchased(item);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Gardırobuna eklendi! Puanladığın kombinler artık Kombinlerim sekmesinde ✓',
-                  ),
-                ),
-              );
-            }
-          },
+          onPressed: () => _showPurchaseDialog(context, item, provider),
           icon: const Icon(LucideIcons.checkCircle),
-          label: const Text('Satın Aldım → Gardıroba Ekle'),
+          label: const Text('Satın Aldım → Gardıroba Taşı'),
         ),
         if (ratedOutfits.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -705,6 +730,88 @@ class _WishlistSection extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  Future<void> _showPurchaseDialog(
+    BuildContext context,
+    ClothingItem item,
+    WardrobeProvider provider,
+  ) async {
+    final priceCtrl = TextEditingController(
+      text: item.price != null ? item.price!.toStringAsFixed(0) : '',
+    );
+    DateTime pickedDate = DateTime.now();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Gardıroba Taşı'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: priceCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Satın Alma Fiyatı (₺)',
+                  prefixText: '₺ ',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(LucideIcons.calendar),
+                title: const Text('Satın Alma Tarihi'),
+                subtitle: Text(
+                  '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
+                ),
+                onTap: () async {
+                  final d = await showDatePicker(
+                    context: ctx,
+                    initialDate: pickedDate,
+                    firstDate: DateTime(2015),
+                    lastDate: DateTime.now(),
+                  );
+                  if (d != null) setDialogState(() => pickedDate = d);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('İptal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Taşı'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final finalPrice = double.tryParse(priceCtrl.text.replaceAll(',', '.'));
+    WidgetsBinding.instance.addPostFrameCallback((_) => priceCtrl.dispose());
+
+    if (confirmed == true) {
+      HapticFeedback.mediumImpact();
+      await provider.markAsPurchased(
+        item,
+        finalPrice: finalPrice,
+        purchaseDate: pickedDate,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gardırobuna eklendi! Puanladığın kombinler artık Kombinlerim sekmesinde ✓',
+            ),
+          ),
+        );
+      }
+    }
   }
 }
 

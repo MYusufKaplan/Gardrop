@@ -11,9 +11,11 @@ import '../../services/api_service.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
+import '../../widgets/skeleton_grid.dart';
 import 'calendar_tab.dart';
 import 'create_outfit_screen.dart';
 import 'outfit_detail_screen.dart';
+import 'recreate_outfit_screen.dart';
 import 'smart_suggest_screen.dart';
 import 'voice_stylist_screen.dart';
 
@@ -30,6 +32,17 @@ class OutfitsScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Kombinlerim'),
           actions: [
+            IconButton(
+              icon: const Icon(LucideIcons.imagePlus),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const RecreateOutfitScreen(),
+                  ),
+                );
+              },
+              tooltip: 'Fotoğraftan Kombin Kur',
+            ),
             IconButton(
               icon: const Icon(LucideIcons.mic),
               onPressed: () {
@@ -351,7 +364,11 @@ class _OutfitList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wardrobeProvider = context.watch<WardrobeProvider>();
-    final outfits = context.watch<OutfitProvider>().regularOutfits(
+    final outfitProvider = context.watch<OutfitProvider>();
+    if (outfitProvider.isLoading) {
+      return const SkeletonGrid(itemCount: 6, childAspectRatio: 0.50);
+    }
+    final outfits = outfitProvider.regularOutfits(
       wardrobeProvider.wishlistUids,
     );
 

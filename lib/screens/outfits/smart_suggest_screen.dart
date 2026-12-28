@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -36,6 +38,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
   bool _hijabiMode = false;
   bool _includeOuterwear = false;
   bool _includeBag = false;
+  bool _includeAccessories = true;
   bool _rainSafe = false;
   bool _swipeView = false;
   int _swipeIndex = 0;
@@ -56,6 +59,9 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
     }
     if (widget.pinnedItem?.category == 'Çanta') {
       _includeBag = true;
+    }
+    if (widget.pinnedItem?.category == 'Aksesuar') {
+      _includeAccessories = true;
     }
     if (widget.weather != null) {
       _targetSeason = widget.weather!.recommendedSeason;
@@ -248,7 +254,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
             ),
           ),
 
-          // Seçenekler (Tesettür, Dış Giyim, Çanta)
+          // Seçenekler (Tesettür, Dış Giyim, Çanta, Aksesuar)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
@@ -282,6 +288,16 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   onSelected: (v) {
                     setState(() {
                       _includeBag = v;
+                      _reset();
+                    });
+                  },
+                ),
+                FilterChip(
+                  label: const Text('Aksesuar'),
+                  selected: _includeAccessories,
+                  onSelected: (v) {
+                    setState(() {
+                      _includeAccessories = v;
                       _reset();
                     });
                   },
@@ -530,6 +546,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               key: ValueKey('swipe_${key}_$_swipeIndex'),
               direction: DismissDirection.horizontal,
               confirmDismiss: (direction) async {
+                HapticFeedback.lightImpact();
                 if (direction == DismissDirection.startToEnd) {
                   if (widget.wishlistMode) {
                     await _rateWishlistSuggestion(suggestion, key, 4);
@@ -753,6 +770,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
         hijabiMode: isMen ? false : _hijabiMode,
         includeOuterwear: _includeOuterwear,
         includeBag: _includeBag,
+        includeAccessories: _includeAccessories,
         rainSafe: _rainSafe,
         pinnedItem: widget.pinnedItem,
         ratedOutfits: outfitProvider.allOutfits,
@@ -1050,7 +1068,45 @@ class _SuggestionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: OutfitCollage(items: suggestion.pieces, height: null),
+              child: Builder(
+                builder: (context) {
+                  final cal = context.watch<CalendarProvider>();
+                  final outfits = context.read<OutfitProvider>().allOutfits;
+                  final repeated = cal.recentlyWornMainPieces(
+                    suggestion.pieces,
+                    outfits,
+                  );
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      OutfitCollage(items: suggestion.pieces, height: null),
+                      if (repeated.isNotEmpty)
+                        Positioned(
+                          top: 6,
+                          left: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withValues(alpha: 0.90),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'Yakında giyildi',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),

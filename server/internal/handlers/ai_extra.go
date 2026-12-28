@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -209,6 +210,7 @@ Görevin sohbet balonu yazmak değil, kullanıcının söylediği her cümleye g
 5. ZORUNLU KOMBİN KURALLARI (asla ihlal etme):
    - Her kombin tam ve giyilebilir olmalı: YA 1 adet Elbise YA DA (1 adet Üst Giyim/Spor Giyim + 1 adet Alt Giyim) içermeli. Elbise ile Alt Giyim/Üst Giyim'i aynı kombinde birleştirme.
    - Her kategoriden EN FAZLA 1 parça koy: en fazla 1 Eşarp, 1 Ayakkabı, 1 Alt Giyim, 1 Üst Giyim/Spor Giyim, 1 Elbise, 1 Dış Giyim, 1 Çanta. Asla 2 eşarp, 2 ayakkabı, 2 pantolon veya 2 dış giyim koyma.
+   - Gardıropta uyumlu Aksesuar (category=Aksesuar) varsa 1-2 adet ekle (zorunlu değil ama önerilir; en fazla 2 adet ve aynı alt kategoriden en fazla 1 adet, ör. 2 kolye veya 2 saat koyma).
    - Gardıropta Ayakkabı varsa HER kombinde mutlaka 1 adet Ayakkabı (category=Ayakkabı) yer almalı.
    - ` + weatherRule + `
    - ` + hijabiRule + `
@@ -296,6 +298,13 @@ func voiceOutfitSlot(category string) string {
 	}
 }
 
+func normalizeAccessorySub(sub *string) string {
+	if sub == nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(*sub))
+}
+
 func enforceVoiceOutfitConstraints(
 	pieceUids []string,
 	owned []ClothingItem,
@@ -307,11 +316,29 @@ func enforceVoiceOutfitConstraints(
 ) ([]string, bool) {
 	seenUID := make(map[string]bool, len(pieceUids))
 	seenSlot := make(map[string]bool)
+	seenAccSub := make(map[string]bool)
+	accCount := 0
 	var kept []ClothingItem
 
 	for _, u := range pieceUids {
 		it, ok := ownedMap[u]
 		if !ok || seenUID[u] {
+			continue
+		}
+		if it.Category == "Aksesuar" {
+			if accCount >= 2 {
+				continue
+			}
+			sub := normalizeAccessorySub(it.SubCategory)
+			if sub != "" && seenAccSub[sub] {
+				continue
+			}
+			seenUID[u] = true
+			accCount++
+			if sub != "" {
+				seenAccSub[sub] = true
+			}
+			kept = append(kept, it)
 			continue
 		}
 		slot := voiceOutfitSlot(it.Category)
@@ -709,19 +736,90 @@ Her kombin uid'si için mutlaka bir klasör ata. Sadece JSON döndür:
 
 // ─── AI Studio Showcase Photo Touch-Up ───
 
-const studioTouchUpPrompt = `Create a clean, high-end e-commerce flat-lay studio product photograph of ONLY the garment shown in the input photo (Zara / Massimo Dutti / COS catalog aesthetic).
+func buildStudioTouchUpPrompt(category, subCategory, name string) string {
+	cat := strings.TrimSpace(category)
+	sub := strings.TrimSpace(subCategory)
+	itemName := strings.TrimSpace(name)
 
+	var targetLine string
+	if itemName != "" || cat != "" || sub != "" {
+		parts := []string{}
+		if cat != "" {
+			parts = append(parts, "Category: "+cat)
+		}
+		if sub != "" {
+			parts = append(parts, "Subcategory: "+sub)
+		}
+		meta := strings.Join(parts, ", ")
+		if itemName != "" && meta != "" {
+			targetLine = fmt.Sprintf("\nTarget item: %q (%s).\n", itemName, meta)
+		} else if itemName != "" {
+			targetLine = fmt.Sprintf("\nTarget item: %q.\n", itemName)
+		} else {
+			targetLine = fmt.Sprintf("\nTarget item (%s).\n", meta)
+		}
+	}
+
+	switch cat {
+	case "Ayakkabı":
+		return fmt.Sprintf(`Create a clean, high-end Zara-style e-commerce studio product photograph of ONLY the pair of shoes shown in the input photo.%s
 Strict requirements:
-- NO human model, NO mannequin, NO hanger, NO hands, NO body parts.
-- Isolate ONLY the single main garment. Completely remove all background clutter including beds, sheets, blankets, pillows, floors, loose care tags, cords, and harsh sunlight/window shadows.
-- Neatly arrange and smooth out wrinkles so the garment lies flat and symmetrical (hood or collar neatly centered and shaped, sleeves neatly aligned down both sides, pants legs straight, shoes or bags cleanly centered) while keeping natural, realistic fabric drape and volume.
-- Preserve 100% of authentic garment details faithfully: exact fabric colors and tones, inner hood/lining colors, EVERY printed or embroidered word, letter, number, logo, and graphic with exact spelling and placement, kangaroo pockets, zippers, buttons, eyelets, ribbed cuffs, hem, and real fabric texture. Do NOT invent, alter, remove, or simplify any graphic or text.
+- Pose & Angle: Zara-style diagonal three-quarter front-angle studio pair photograph. Show BOTH the left and right shoes arranged neatly side-by-side (slightly staggered for depth), angled diagonally toward the front-left or front-right from a gentle elevated 3/4 camera angle. Do NOT use a pure sideways profile view and do NOT use a top-down flat-lay view.
+- Strict exclusions: NO feet, NO legs, NO ankles, NO socks, NO human model, NO hands, NO shoebox, NO floor/carpet/tile/bed/room/outdoor clutter.
+- Preserve 100%% of authentic shoe details faithfully: exact colors and tones, material finish (leather, suede, mesh, canvas, satin, patent), embroidery/prints/patterns, straps, buckles, laces, eyelets, toe shape, sole thickness and color, heel height/shape, stitching, and logos. Do NOT invent, alter, remove, or simplify any detail.
+- Background: seamless, uniform light neutral gray / warm off-white studio backdrop (#EDEBE8).
+- Lighting: soft, even, diffused studio lighting with subtle natural contact shadows directly beneath the soles.
+- Composition: centered with generous balanced margins on all four sides, crisp sharp focus.`, targetLine)
+
+	case "Çanta":
+		return fmt.Sprintf(`Create a clean, high-end Zara / Massimo Dutti / COS e-commerce studio product photograph of ONLY the bag shown in the input photo.%s
+Strict requirements:
+- Pose & Angle: upright front-three-quarter studio product photograph with the bag standing naturally on its base, straps and handles neatly shaped and positioned.
+- Strict exclusions: NO human model, NO hands, NO arms, NO clothing, NO mannequin, NO hanger, NO bed/chair/table/floor/room/outdoor clutter, and NO other unrelated accessories.
+- Preserve 100%% of authentic bag details faithfully: exact color and tone, leather/fabric/woven/straw texture, hardware (clasps, zippers, rings, chains), logo, stitching, handles, and proportions. Do NOT invent, alter, remove, or simplify any detail.
+- Background: seamless, uniform light neutral gray / warm off-white studio backdrop (#EDEBE8).
+- Lighting: soft, even, diffused studio lighting with a subtle natural contact shadow beneath the base.
+- Composition: centered upright in frame with generous balanced margins on all four sides, crisp sharp focus.`, targetLine)
+
+	case "Eşarp":
+		return fmt.Sprintf(`Create a clean, high-end Zara / Massimo Dutti / COS e-commerce studio flat-lay photograph of ONLY the scarf or shawl shown in the input photo.%s
+Strict requirements:
+- Arrangement: clean overhead flat-lay studio product photograph showing ONLY the scarf/shawl neatly folded into a crisp symmetrical rectangle or square with gentle natural fabric edges.
+- Strict exclusions: NO head, NO face, NO human model, NO mannequin, NO hands, NO pins, NO other clothing or accessories, NO background clutter.
+- Preserve 100%% of authentic scarf details faithfully: exact colors, sheen, weave, texture, print/pattern/border, logos, and edge stitching/fringe. Do NOT invent, alter, remove, or simplify any pattern.
+- Background: seamless, uniform light neutral gray / warm off-white studio backdrop (#EDEBE8).
+- Lighting: soft, even, diffused overhead studio lighting with a very subtle natural contact shadow directly beneath the scarf.
+- Composition: centered in frame with generous balanced margins on all four sides, crisp sharp focus.`, targetLine)
+
+	case "Aksesuar":
+		return fmt.Sprintf(`Create a clean, high-end luxury e-commerce studio product photograph of ONLY the single accessory shown in the input photo (Zara / Massimo Dutti / COS catalog aesthetic).%s
+Strict requirements:
+- Arrangement: crisp, centered studio product shot suited to the item (jewelry/brooch/anklet/hair accessory laid neatly and symmetrically flat-lay; neck scarf/fular/boyunluk neatly folded or softly draped flat-lay showing fringe/pattern; pair of gloves laid side-by-side cleanly; belt coiled or arranged cleanly; tie neatly laid vertical or loosely coiled, bow tie centered straight-on; sunglasses angled gently in 3/4 view; watch standing upright or neatly angled; hat/beanie centered upright).
+- Strict exclusions: NO neck, NO ears, NO hands, NO wrists, NO ankles, NO face, NO head, NO hair, NO human model, NO mannequin, NO jewelry box/display stand clutter, and NO other unrelated clothing or accessories.
+- Preserve 100%% of authentic accessory details faithfully: exact metal tone (gold, silver, rose gold, gunmetal), gemstones/pearls/beads, fabric knit/weave/fringe/print, leather grain and stitching, watch dial/hands/indices, eyewear frame shape and lens tint, buckles, clasps, engravings, logos, and proportions. Do NOT invent, alter, remove, or simplify any detail.
+- Background: seamless, uniform warm off-white / soft light studio gray backdrop (#EDEBE8).
+- Lighting: soft, even, diffused studio lighting with subtle natural reflections and a delicate contact shadow directly beneath the accessory.
+- Composition: centered with generous balanced margins on all four sides, razor-sharp focus.`, targetLine)
+
+	default:
+		return fmt.Sprintf(`Create a clean, high-end e-commerce flat-lay / ghost-studio product photograph of ONLY the single target garment shown in the input photo (Zara / Massimo Dutti / COS catalog aesthetic).%s
+Strict requirements:
+- NO human model, NO mannequin, NO hanger, NO hands, NO head, NO body parts.
+- If the input photo shows a person wearing the garment OR holding/wearing other items (such as bags, purses, shoes, coats, scarves, belts, or jewelry), COMPLETELY REMOVE the person, all body parts, and ALL other unrelated items and accessories. Keep ONLY the single target garment.
+- Completely remove all background clutter including rooms, chairs, tables, mirrors, beds, sheets, blankets, pillows, floors, walls, doors, loose care tags, cords, and harsh sunlight/window shadows.
+- Neatly arrange and smooth out wrinkles so the garment lies flat and symmetrical (collar, hood, neckline, sleeves, tiers, ruffles, pleats, waistband, and pants legs neatly aligned and naturally shaped) while keeping natural, realistic fabric drape and volume.
+- Preserve 100%% of authentic garment details faithfully: exact fabric colors and tones, inner hood/lining colors, ruffles, tiers, lace, pleats, EVERY printed or embroidered word, letter, number, logo, and graphic with exact spelling and placement, pockets, zippers, buttons, eyelets, ribbed cuffs, hem, and real fabric texture. Do NOT invent, alter, remove, or simplify any graphic, tier, or detail.
 - Background: seamless, uniform warm off-white / soft light studio gray backdrop (#EDEBE8).
 - Lighting: soft, even, diffused overhead studio lighting with a very subtle natural contact shadow directly beneath the garment.
-- Composition: centered upright in frame with generous balanced margins on all four sides, crisp sharp focus.`
+- Composition: centered upright in frame with generous balanced margins on all four sides, crisp sharp focus.`, targetLine)
+	}
+}
 
 type touchUpRequest struct {
-	ImagePath string `json:"imagePath"`
+	ImagePath   string `json:"imagePath"`
+	Category    string `json:"category"`
+	SubCategory string `json:"subCategory"`
+	Name        string `json:"name"`
 }
 
 func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
@@ -741,7 +839,8 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outBytes, outMime, err := h.gemini.GenerateImageEdit(r.Context(), studioTouchUpPrompt, imgBytes, mimeType)
+	prompt := buildStudioTouchUpPrompt(req.Category, req.SubCategory, req.Name)
+	outBytes, outMime, err := h.gemini.GenerateImageEdit(r.Context(), prompt, imgBytes, mimeType)
 	if err != nil {
 		http.Error(w, "Stüdyo fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
@@ -766,6 +865,61 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{
 		"imagePath": filename,
 	})
+}
+
+// ─── AI Studio Photo Classifier ───
+
+type checkStudioRequest struct {
+	ImagePath string `json:"imagePath"`
+	Category  string `json:"category"`
+	Name      string `json:"name"`
+}
+
+type checkStudioResponse struct {
+	IsStudioPhoto bool   `json:"isStudioPhoto"`
+	Reason        string `json:"reason"`
+}
+
+func (h *Handler) AICheckStudioPhoto(w http.ResponseWriter, r *http.Request) {
+	if !h.requireGemini(w) {
+		return
+	}
+
+	var req checkStudioRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ImagePath) == "" {
+		http.Error(w, "imagePath gerekli", http.StatusBadRequest)
+		return
+	}
+
+	imgBytes, mimeType, err := h.readUploadedImage(req.ImagePath)
+	if err != nil {
+		http.Error(w, "Görsel okunamadı", http.StatusNotFound)
+		return
+	}
+
+	systemPrompt := `You are a strict e-commerce photo quality classifier. Respond ONLY with valid JSON: {"isStudioPhoto": boolean, "reason": "short explanation"}.
+
+Rubric:
+- isStudioPhoto = true ONLY when the image is already a clean, product-only e-commerce studio photo showing ONLY the item on a plain uniform white, off-white, light gray, or neutral studio background, with NO human model, NO hands, NO legs/feet, NO body parts, NO room/bed/chair/floor/carpet/wall/door/hanger clutter, and NO unrelated accessories.
+- Special rule for shoes (Category: Ayakkabı): clean studio product photos of shoes on a plain uniform studio backdrop MUST be marked isStudioPhoto = true whether photographed from a pure sideways profile OR a diagonal 3/4 view. Mark shoes false ONLY if worn on feet/legs, placed on a floor/carpet/bed/shoebox/outdoor surface, held in hand, or with a cluttered background.
+- isStudioPhoto = false if ANY human/model/body part is visible (INCLUDING cropped headless e-commerce model photos wearing the dress, pants, skirt, coat, or top!), OR if photographed in a room, on a bed, on a floor, on a hanger against a wall/door, outdoors, or with unrelated items/bags/props in frame.`
+
+	userPrompt := fmt.Sprintf("Classify this image. Item name: %q, Category: %q. Return JSON only.", strings.TrimSpace(req.Name), strings.TrimSpace(req.Category))
+
+	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), systemPrompt, userPrompt, imgBytes, mimeType, 0.1)
+	if err != nil {
+		http.Error(w, "Görsel sınıflandırılamadı: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	var parsed checkStudioResponse
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		http.Error(w, "Geçersiz AI yanıtı: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(parsed)
 }
 
 // ─── AI Mannequin Lookbook Generation ───
@@ -797,22 +951,32 @@ func mannequinSlotOrder(category string) int {
 	}
 }
 
-func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
-	if !h.requireGemini(w) {
-		return
-	}
-	owner := authmw.UserFromContext(r)
+type ephemeralMannequinPiece struct {
+	Name     string
+	Category string
+	Colors   string
+	Fabric   string
+	Bytes    []byte
+	MimeType string
+}
 
-	var req mannequinRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.PieceUids) == 0 {
-		http.Error(w, "pieceUids gerekli", http.StatusBadRequest)
-		return
-	}
+type mannequinRefEntry struct {
+	category string
+	label    string
+	bytes    []byte
+	mimeType string
+}
 
+func (h *Handler) generateMannequinBytes(
+	ctx context.Context,
+	owner string,
+	pieceUids []string,
+	extra *ephemeralMannequinPiece,
+	featureLabel string,
+) ([]byte, string, error) {
 	owned, err := h.loadOwnedWardrobe(owner)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		return nil, "", err
 	}
 	ownedMap := make(map[string]ClothingItem, len(owned))
 	for _, it := range owned {
@@ -833,20 +997,58 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	seen := map[string]bool{}
-	var pieces []ClothingItem
-	for _, u := range req.PieceUids {
+	var entries []mannequinRefEntry
+	for _, u := range pieceUids {
 		if it, ok := ownedMap[u]; ok && !seen[u] {
 			seen[u] = true
-			pieces = append(pieces, it)
+			imgBytes, mimeType, readErr := h.readUploadedImage(it.ImagePath)
+			if readErr != nil {
+				continue
+			}
+			label := fmt.Sprintf("%s (%s", it.Category, it.Name)
+			if it.Colors != "" {
+				label += ", " + it.Colors
+			}
+			if it.Fabric != nil && *it.Fabric != "" {
+				label += ", " + *it.Fabric
+			}
+			label += ")"
+			entries = append(entries, mannequinRefEntry{
+				category: it.Category,
+				label:    label,
+				bytes:    imgBytes,
+				mimeType: mimeType,
+			})
 		}
 	}
-	if len(pieces) == 0 {
-		http.Error(w, "Geçerli parça bulunamadı", http.StatusBadRequest)
-		return
+
+	if extra != nil && len(extra.Bytes) > 0 {
+		label := fmt.Sprintf("%s (%s", extra.Category, extra.Name)
+		if strings.TrimSpace(extra.Colors) != "" {
+			label += ", " + strings.TrimSpace(extra.Colors)
+		}
+		if strings.TrimSpace(extra.Fabric) != "" {
+			label += ", " + strings.TrimSpace(extra.Fabric)
+		}
+		label += ")"
+		mimeType := strings.TrimSpace(extra.MimeType)
+		if mimeType == "" {
+			mimeType = "image/jpeg"
+		}
+		entries = append(entries, mannequinRefEntry{
+			category: extra.Category,
+			label:    label,
+			bytes:    extra.Bytes,
+			mimeType: mimeType,
+		})
 	}
 
-	sort.SliceStable(pieces, func(i, j int) bool {
-		return mannequinSlotOrder(pieces[i].Category) < mannequinSlotOrder(pieces[j].Category)
+	if len(entries) == 0 {
+		return nil, "", fmt.Errorf("no valid piece images available")
+	}
+
+	sort.SliceStable(entries, func(i, j int) bool {
+		return mannequinSlotOrder(entries[i].category) < mannequinSlotOrder(entries[j].category)
 	})
 
 	var images []ai.ImageInput
@@ -855,30 +1057,18 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 	hasTop := false
 	hasBag := false
 	hasShoes := false
+	hasAccessory := false
 	var itemDesc []string
 
-	for _, it := range pieces {
-		imgBytes, mimeType, readErr := h.readUploadedImage(it.ImagePath)
-		if readErr != nil {
-			continue
-		}
-		label := fmt.Sprintf("%s (%s", it.Category, it.Name)
-		if it.Colors != "" {
-			label += ", " + it.Colors
-		}
-		if it.Fabric != nil && *it.Fabric != "" {
-			label += ", " + *it.Fabric
-		}
-		label += ")"
-
+	for _, e := range entries {
 		images = append(images, ai.ImageInput{
-			Bytes:    imgBytes,
-			MimeType: mimeType,
-			Label:    label,
+			Bytes:    e.bytes,
+			MimeType: e.mimeType,
+			Label:    e.label,
 		})
-		itemDesc = append(itemDesc, "- "+label)
+		itemDesc = append(itemDesc, "- "+e.label)
 
-		switch it.Category {
+		switch e.category {
 		case "Eşarp":
 			hasScarf = true
 		case "Dış Giyim":
@@ -889,12 +1079,9 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 			hasBag = true
 		case "Ayakkabı":
 			hasShoes = true
+		case "Aksesuar":
+			hasAccessory = true
 		}
-	}
-
-	if len(images) == 0 {
-		http.Error(w, "Parça görselleri okunamadı", http.StatusNotFound)
-		return
 	}
 
 	gender := h.getUserGender(owner)
@@ -912,6 +1099,9 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 	}
 	if hasShoes {
 		extraRules.WriteString("- SHOES: Put the exact provided shoes/boots cleanly on the mannequin's feet, standing flat on the studio floor.\n")
+	}
+	if hasAccessory {
+		extraRules.WriteString("- ACCESSORIES / AKSESUAR: Style every provided accessory naturally on the mannequin in its proper position — neck scarves (Atkı/Fular/Boyunluk) draped or wrapped naturally around the NECK AND SHOULDERS (NEVER on the head, even if a separate Eşarp headscarf is also worn); beanie/hat (Bere/Şapka) neatly on top of the head; gloves (Eldiven) worn on the mannequin's hands; tie/bow tie (Kravat/Papyon) neatly tied at the shirt collar; brooch (Broş) pinned on the lapel/chest; necklace draped cleanly around the neck/collar; belt threaded neatly at the waist; watch/bracelet on the wrist; ring on a finger; anklet at the ankle; hair accessory styled subtly without adding hair; sunglasses/earrings styled naturally without adding human features — preserving exact metallic finish, knit/weave texture, color, and proportions.\n")
 	}
 
 	mannequinDesc := "a SINGLE minimalist featureless matte off-white/soft plaster female boutique mannequin"
@@ -933,8 +1123,27 @@ Strict rules:
 - BACKGROUND & LIGHTING: Seamless uniform warm off-white studio backdrop (#EDEBE8) and matching smooth studio floor, soft diffused fashion-studio lighting, subtle natural floor shadow beneath the mannequin's feet.
 - FRAMING: Centered full-body head-to-toe shot with generous balanced margin above the head and below the shoes. Nothing cropped. Sharp crisp focus.`, mannequinDesc, strings.Join(itemDesc, "\n"), mannequinRule, strings.TrimSpace(extraRules.String()))
 
-	outBytes, outMime, err := h.gemini.GenerateMannequinImage(r.Context(), prompt, images)
+	return h.gemini.GenerateMannequinImageWithLabel(ctx, prompt, images, featureLabel)
+}
+
+func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
+	if !h.requireGemini(w) {
+		return
+	}
+	owner := authmw.UserFromContext(r)
+
+	var req mannequinRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.PieceUids) == 0 {
+		http.Error(w, "pieceUids gerekli", http.StatusBadRequest)
+		return
+	}
+
+	outBytes, outMime, err := h.generateMannequinBytes(r.Context(), owner, req.PieceUids, nil, "mannequin")
 	if err != nil {
+		if strings.Contains(err.Error(), "no valid piece images") {
+			http.Error(w, "Parça görselleri okunamadı", http.StatusNotFound)
+			return
+		}
 		http.Error(w, "Manken fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
 	}
@@ -1028,5 +1237,129 @@ Kurallar:
 	json.NewEncoder(w).Encode(map[string]any{
 		"colors":     norm,
 		"serialized": serializeAIColors(norm),
+	})
+}
+
+// ─── #42: AI Outfit Recreation from Any Given Image ───
+
+type recreateOutfitRequest struct {
+	ImagePath  string `json:"imagePath"`
+	HijabiMode bool   `json:"hijabiMode"`
+}
+
+type recreatedOutfit struct {
+	Title        string   `json:"title"`
+	Reason       string   `json:"reason"`
+	MatchPercent int      `json:"matchPercent"`
+	PieceUids    []string `json:"pieceUids"`
+	Occasion     string   `json:"occasion"`
+	Season       string   `json:"season"`
+}
+
+type recreateOutfitAIResponse struct {
+	Summary string            `json:"summary"`
+	Outfits []recreatedOutfit `json:"outfits"`
+}
+
+func (h *Handler) AIRecreateOutfit(w http.ResponseWriter, r *http.Request) {
+	if !h.requireGemini(w) {
+		return
+	}
+	owner := authmw.UserFromContext(r)
+
+	var req recreateOutfitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ImagePath) == "" {
+		http.Error(w, "imagePath gerekli", http.StatusBadRequest)
+		return
+	}
+
+	imgBytes, mimeType, err := h.readUploadedImage(req.ImagePath)
+	if err != nil {
+		http.Error(w, "Görsel okunamadı", http.StatusNotFound)
+		return
+	}
+
+	owned, err := h.loadOwnedWardrobe(owner)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if len(owned) < 2 {
+		http.Error(w, "Kombin kurmak için gardıropta yeterli parça yok", http.StatusBadRequest)
+		return
+	}
+
+	ownedMap := make(map[string]ClothingItem, len(owned))
+	wardrobeLines := make([]string, 0, len(owned))
+	for _, it := range owned {
+		ownedMap[it.UID] = it
+		wardrobeLines = append(wardrobeLines, formatItemSummary(it))
+	}
+
+	gender := h.getUserGender(owner)
+	isMen := gender == "men"
+	if isMen {
+		req.HijabiMode = false
+	}
+
+	styleRule := "Tesettür Modu KAPALI."
+	if isMen {
+		styleRule = "ERKEK GARDIROBU: Elbise/Eşarp/Kadın parçaları önerme; sadece erkek giyimine uygun parçalar seç."
+	} else if req.HijabiMode {
+		styleRule = "Tesettür Modu AÇIK: Her öneride mutlaka tam 1 adet Eşarp (category=Eşarp) bulunmalı."
+	}
+
+	sysPrompt := `Sen bir moda stilisti eşleştirme motorusun. Verilen herhangi bir ilham/kombin fotoğrafını analiz et (silüet, renk paleti, katmanlama, kumaş, stil ve ortam) ve SADECE kullanıcının kendi gardırobundaki gerçek parçalarla bu görünüme EN YAKIN en fazla 3 alternatif kombin oluştur.
+Kurallar:
+- Yalnızca gardıropta gerçekten var olan uid'leri kullan. Asla uydurma uid yazma.
+- Her kombin tam ve giyilebilir olmalı: YA 1 Elbise YA DA (1 Üst Giyim/Spor Giyim + 1 Alt Giyim) + mümkünse 1 Ayakkabı (+ gerekirse Dış Giyim/Çanta/Eşarp) + uyumluysa 1-2 Aksesuar (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet).
+- Her kategoriden EN FAZLA 1 parça seç (Aksesuar hariç: farklı alt kategorilerden en fazla 2 adet).
+- ` + styleRule + `
+- matchPercent: fotoğraf ile kurulan kombinin renk/silüet/stil benzerlik tahmini (0-100 arası tamsayı).
+- summary: fotoğraftaki kombini özetleyen 1 kısa Türkçe cümle.
+- Sadece geçerli JSON döndür:
+{"summary":"...","outfits":[{"title":"2-4 kelimelik ad","reason":"kısa Türkçe açıklama","matchPercent":85,"pieceUids":["uid1","uid2"],"occasion":"Günlük","season":"Sonbahar"}]}`
+
+	userPrompt := "Bu görseldeki kombini gardırobumdaki parçalarla yeniden oluştur.\n\nGardırop:\n" + strings.Join(wardrobeLines, "\n")
+	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, userPrompt, imgBytes, mimeType, 0.25)
+	if err != nil {
+		http.Error(w, "Kombin eşleştirme başarısız: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	var parsed recreateOutfitAIResponse
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		http.Error(w, "AI yanıtı ayrıştırılamadı", http.StatusBadGateway)
+		return
+	}
+
+	valid := make([]recreatedOutfit, 0, len(parsed.Outfits))
+	for _, o := range parsed.Outfits {
+		fixedUids, ok := enforceVoiceOutfitConstraints(
+			o.PieceUids,
+			owned,
+			ownedMap,
+			map[string]bool{},
+			req.HijabiMode,
+			false,
+			o.Season,
+		)
+		if !ok {
+			continue
+		}
+		o.PieceUids = fixedUids
+		if o.MatchPercent < 0 {
+			o.MatchPercent = 0
+		}
+		if o.MatchPercent > 100 {
+			o.MatchPercent = 100
+		}
+		valid = append(valid, o)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(recreateOutfitAIResponse{
+		Summary: strings.TrimSpace(parsed.Summary),
+		Outfits: valid,
 	})
 }

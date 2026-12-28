@@ -116,3 +116,47 @@ func TestEnforceVoiceOutfitConstraints_HijabiRequiresScarf(t *testing.T) {
 		t.Fatalf("expected exactly 1 scarf when hijabiMode=true, got %d (%v)", scarfCount, uids)
 	}
 }
+
+func TestEnforceVoiceOutfitConstraints_AccessoryCapAndDistinctSubcategory(t *testing.T) {
+	owned, ownedMap := testWardrobe()
+	sub := func(s string) *string { return &s }
+	accs := []ClothingItem{
+		{UID: "acc-neck-1", Name: "Altın Kolye", Category: "Aksesuar", SubCategory: sub("Kolye"), Colors: "Altın", Season: "Tüm Mevsimler"},
+		{UID: "acc-neck-2", Name: "İnci Kolye", Category: "Aksesuar", SubCategory: sub("Kolye"), Colors: "Beyaz", Season: "Tüm Mevsimler"},
+		{UID: "acc-watch", Name: "Metal Saat", Category: "Aksesuar", SubCategory: sub("Saat"), Colors: "Gümüş", Season: "Tüm Mevsimler"},
+		{UID: "acc-belt", Name: "Siyah Kemer", Category: "Aksesuar", SubCategory: sub("Kemer"), Colors: "Siyah", Season: "Tüm Mevsimler"},
+	}
+	for _, a := range accs {
+		owned = append(owned, a)
+		ownedMap[a.UID] = a
+	}
+
+	// 0 accessories remains valid (optional).
+	noAcc, ok := enforceVoiceOutfitConstraints(
+		[]string{"top-1", "bottom-1", "shoe-1"},
+		owned, ownedMap, map[string]bool{}, false, false, "Kış",
+	)
+	if !ok {
+		t.Fatal("expected valid outfit with 0 accessories")
+	}
+	for _, u := range noAcc {
+		if ownedMap[u].Category == "Aksesuar" {
+			t.Fatalf("did not expect accessory to be auto-added, got %v", noAcc)
+		}
+	}
+
+	// Drops duplicate subcategory (acc-neck-2) and caps total accessories at 2 (drops acc-belt).
+	capped, ok := enforceVoiceOutfitConstraints(
+		[]string{"top-1", "bottom-1", "shoe-1", "acc-neck-1", "acc-neck-2", "acc-watch", "acc-belt"},
+		owned, ownedMap, map[string]bool{}, false, false, "Kış",
+	)
+	if !ok {
+		t.Fatal("expected valid outfit with capped accessories")
+	}
+	if !slices.Contains(capped, "acc-neck-1") || !slices.Contains(capped, "acc-watch") {
+		t.Fatalf("expected acc-neck-1 and acc-watch to remain, got %v", capped)
+	}
+	if slices.Contains(capped, "acc-neck-2") || slices.Contains(capped, "acc-belt") {
+		t.Fatalf("expected duplicate/extra accessories to be dropped, got %v", capped)
+	}
+}

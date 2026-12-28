@@ -20,6 +20,7 @@ class OutfitSuggestionService {
     bool hijabiMode = false,
     bool includeOuterwear = false,
     bool includeBag = false,
+    bool includeAccessories = true,
     bool rainSafe = false,
     ClothingItem? pinnedItem,
     List<Outfit> ratedOutfits = const [],
@@ -74,6 +75,9 @@ class OutfitSuggestionService {
     }
     final headscarves = forCategory('Eşarp');
     final bags = forCategory('Çanta');
+    final accessories = eligible
+        .where((i) => i.category == 'Aksesuar' && i.uid != pinnedItem?.uid)
+        .toList();
 
     if (hijabiMode && headscarves.isEmpty) return [];
 
@@ -100,6 +104,8 @@ class OutfitSuggestionService {
     final useOuterwear =
         includeOuterwear || pinnedItem?.category == 'Dış Giyim';
     final useBag = includeBag || pinnedItem?.category == 'Çanta';
+    final useAccessories =
+        includeAccessories || pinnedItem?.category == 'Aksesuar';
 
     switch (mode) {
       case SuggestionMode.bruteForce:
@@ -111,6 +117,7 @@ class OutfitSuggestionService {
           shoes: shoes,
           headscarves: headscarves,
           bags: useBag ? bags : const [],
+          accessories: useAccessories ? accessories : const [],
           hijabiMode: hijabiMode || pinnedItem?.category == 'Eşarp',
           pinnedItem: pinnedItem,
           excluded: excluded,
@@ -128,6 +135,7 @@ class OutfitSuggestionService {
           shoes: shoes,
           headscarves: headscarves,
           bags: useBag ? bags : const [],
+          accessories: useAccessories ? accessories : const [],
           hijabiMode: hijabiMode || pinnedItem?.category == 'Eşarp',
           pinnedItem: pinnedItem,
           excluded: excluded,
@@ -145,6 +153,7 @@ class OutfitSuggestionService {
           shoes: shoes,
           headscarves: headscarves,
           bags: useBag ? bags : const [],
+          accessories: useAccessories ? accessories : const [],
           hijabiMode: hijabiMode || pinnedItem?.category == 'Eşarp',
           pinnedItem: pinnedItem,
           excluded: excluded,
@@ -168,6 +177,7 @@ class OutfitSuggestionService {
     required List<ClothingItem> shoes,
     required List<ClothingItem> headscarves,
     required List<ClothingItem> bags,
+    required List<ClothingItem> accessories,
     required bool hijabiMode,
     required ClothingItem? pinnedItem,
     required Set<String> excluded,
@@ -241,6 +251,18 @@ class OutfitSuggestionService {
       );
     }
 
+    // Aşama 6: Aksesuar (isteğe bağlı, önerilen — en fazla 2 adet, farklı alt kategori)
+    if (accessories.isNotEmpty || pinnedItem?.category == 'Aksesuar') {
+      beam = _expandAccessories(
+        beam,
+        accessories,
+        pinnedItem,
+        season,
+        occasion,
+        tasteProfile,
+      );
+    }
+
     // Hariç tutulanları ve düşük kaliteli kombinleri ele
     final candidates = beam.where((s) {
       if (pinnedItem != null && !s.pieces.any((p) => p.uid == pinnedItem.uid)) {
@@ -252,6 +274,181 @@ class OutfitSuggestionService {
     }).toList();
 
     return _selectDiverseMMR(candidates, count, pinnedUid: pinnedItem?.uid);
+  }
+
+  static bool _hasDistinctAccessorySubs(ClothingItem a, ClothingItem b) {
+    final subA = a.subCategory?.trim();
+    final subB = b.subCategory?.trim();
+    return subA != null &&
+        subA.isNotEmpty &&
+        subB != null &&
+        subB.isNotEmpty &&
+        subA.toLowerCase() != subB.toLowerCase();
+  }
+
+  static List<ScoredOutfit> _expandAccessories(
+    List<ScoredOutfit> currentBeam,
+    List<ClothingItem> accessories,
+    ClothingItem? pinnedItem,
+    String? season,
+    String? occasion,
+    UserTasteProfile tasteProfile,
+  ) {
+    final next = <ScoredOutfit>[];
+
+    if (pinnedItem?.category == 'Aksesuar') {
+      for (final base in currentBeam) {
+        final withPinned = [...base.pieces, pinnedItem!];
+        if (OutfitScoringService.hasHardConflict(withPinned)) continue;
+        final s1 = _scoreOutfit(withPinned, season, occasion, tasteProfile);
+        next.add(s1);
+
+        final secondVariants = <ScoredOutfit>[];
+        for (final a2 in accessories) {
+          if (!_hasDistinctAccessorySubs(pinnedItem, a2)) continue;
+          final pieces2 = [...withPinned, a2];
+          if (OutfitScoringService.hasHardConflict(pieces2)) continue;
+          final s2 = _scoreOutfit(pieces2, season, occasion, tasteProfile);
+          if (s2.breakdown.composite >= s1.breakdown.composite - 0.015 &&
+              s2.breakdown.colorHarmony >= 0.60) {
+            secondVariants.add(s2);
+          }
+        }
+        secondVariants.sort(
+          (a, b) => b.breakdown.composite.compareTo(a.breakdown.composite),
+        );
+        next.addAll(secondVariants.take(2));
+      }
+      return _pruneBeam(next, _beamWidth);
+    }
+
+    for (final base in currentBeam) {
+      final variants = <ScoredOutfit>[];
+      final qualifyingSingles = <(int index, ClothingItem item, ScoredOutfit scored)>[];
+
+      for (int i = 0; i < accessories.length; i++) {
+        final a1 = accessories[i];
+        final pieces1 = [...base.pieces, a1];
+        if (OutfitScoringService.hasHardConflict(pieces1)) continue;
+        final s1 = _scoreOutfit(pieces1, season, occasion, tasteProfile);
+        if (s1.breakdown.composite >= base.breakdown.composite - 0.035 &&
+            s1.breakdown.colorHarmony >= 0.55) {
+          qualifyingSingles.add((i, a1, s1));
+          variants.add(s1);
+        }
+      }
+
+      for (final single in qualifyingSingles) {
+        for (int j = single.$1 + 1; j < accessories.length; j++) {
+          final a2 = accessories[j];
+          if (!_hasDistinctAccessorySubs(single.$2, a2)) continue;
+          final pieces2 = [...base.pieces, single.$2, a2];
+          if (OutfitScoringService.hasHardConflict(pieces2)) continue;
+          final s2 = _scoreOutfit(pieces2, season, occasion, tasteProfile);
+          if (s2.breakdown.composite >= single.$3.breakdown.composite - 0.015 &&
+              s2.breakdown.colorHarmony >= 0.60) {
+            variants.add(s2);
+          }
+        }
+      }
+
+      if (variants.isNotEmpty) {
+        variants.sort(
+          (a, b) => b.breakdown.composite.compareTo(a.breakdown.composite),
+        );
+        next.addAll(variants.take(3));
+      } else {
+        // Uyumlu aksesuar yoksa taban kombini olduğu gibi koru
+        next.add(base);
+      }
+    }
+
+    return _pruneBeam(next, _beamWidth);
+  }
+
+  static List<ClothingItem> _pickRecommendedAccessories(
+    List<ClothingItem> currentPieces,
+    List<ClothingItem> accessories,
+    String? season,
+    String? occasion,
+    UserTasteProfile tasteProfile, {
+    required bool randomizeTopN,
+  }) {
+    if (accessories.isEmpty) return const [];
+    final existing = currentPieces
+        .where((p) => p.category == 'Aksesuar')
+        .toList();
+    if (existing.length >= 2) return const [];
+
+    final base = _scoreOutfit(currentPieces, season, occasion, tasteProfile);
+
+    if (existing.length == 1) {
+      final first = existing.first;
+      final candidates = <(ClothingItem item, ScoredOutfit scored)>[];
+      for (final a2 in accessories) {
+        if (a2.uid == first.uid || !_hasDistinctAccessorySubs(first, a2)) {
+          continue;
+        }
+        final pieces2 = [...currentPieces, a2];
+        if (OutfitScoringService.hasHardConflict(pieces2)) continue;
+        final s2 = _scoreOutfit(pieces2, season, occasion, tasteProfile);
+        if (s2.breakdown.composite >= base.breakdown.composite - 0.015 &&
+            s2.breakdown.colorHarmony >= 0.60) {
+          candidates.add((a2, s2));
+        }
+      }
+      if (candidates.isEmpty) return const [];
+      candidates.sort(
+        (a, b) => b.$2.breakdown.composite.compareTo(a.$2.breakdown.composite),
+      );
+      final pickPool = randomizeTopN
+          ? candidates.take(3).toList()
+          : [candidates.first];
+      return [pickPool[_random.nextInt(pickPool.length)].$1];
+    }
+
+    final firstCandidates = <(ClothingItem item, ScoredOutfit scored)>[];
+    for (final a1 in accessories) {
+      final pieces1 = [...currentPieces, a1];
+      if (OutfitScoringService.hasHardConflict(pieces1)) continue;
+      final s1 = _scoreOutfit(pieces1, season, occasion, tasteProfile);
+      if (s1.breakdown.composite >= base.breakdown.composite - 0.035 &&
+          s1.breakdown.colorHarmony >= 0.55) {
+        firstCandidates.add((a1, s1));
+      }
+    }
+    if (firstCandidates.isEmpty) return const [];
+    firstCandidates.sort(
+      (a, b) => b.$2.breakdown.composite.compareTo(a.$2.breakdown.composite),
+    );
+    final firstPool = randomizeTopN
+        ? firstCandidates.take(3).toList()
+        : [firstCandidates.first];
+    final chosenFirst = firstPool[_random.nextInt(firstPool.length)];
+
+    final secondCandidates = <(ClothingItem item, ScoredOutfit scored)>[];
+    for (final a2 in accessories) {
+      if (a2.uid == chosenFirst.$1.uid ||
+          !_hasDistinctAccessorySubs(chosenFirst.$1, a2)) {
+        continue;
+      }
+      final pieces2 = [...currentPieces, chosenFirst.$1, a2];
+      if (OutfitScoringService.hasHardConflict(pieces2)) continue;
+      final s2 = _scoreOutfit(pieces2, season, occasion, tasteProfile);
+      if (s2.breakdown.composite >= chosenFirst.$2.breakdown.composite - 0.015 &&
+          s2.breakdown.colorHarmony >= 0.60) {
+        secondCandidates.add((a2, s2));
+      }
+    }
+    if (secondCandidates.isEmpty) return [chosenFirst.$1];
+    secondCandidates.sort(
+      (a, b) => b.$2.breakdown.composite.compareTo(a.$2.breakdown.composite),
+    );
+    final secondPool = randomizeTopN
+        ? secondCandidates.take(3).toList()
+        : [secondCandidates.first];
+    final chosenSecond = secondPool[_random.nextInt(secondPool.length)];
+    return [chosenFirst.$1, chosenSecond.$1];
   }
 
   static List<ScoredOutfit> _expandSlot(
@@ -365,6 +562,7 @@ class OutfitSuggestionService {
     required List<ClothingItem> shoes,
     required List<ClothingItem> headscarves,
     required List<ClothingItem> bags,
+    required List<ClothingItem> accessories,
     required bool hijabiMode,
     required ClothingItem? pinnedItem,
     required Set<String> excluded,
@@ -409,6 +607,18 @@ class OutfitSuggestionService {
       if (anchor.category != 'Çanta' && bags.isNotEmpty) {
         pieces.add(_bestMatch(anchor, bags));
       }
+      if (accessories.isNotEmpty) {
+        pieces.addAll(
+          _pickRecommendedAccessories(
+            pieces,
+            accessories,
+            season,
+            occasion,
+            tasteProfile,
+            randomizeTopN: false,
+          ),
+        );
+      }
 
       if (OutfitScoringService.hasHardConflict(pieces)) continue;
       final key = (pieces.map((p) => p.uid).toList()..sort()).join(',');
@@ -449,6 +659,7 @@ class OutfitSuggestionService {
     required List<ClothingItem> shoes,
     required List<ClothingItem> headscarves,
     required List<ClothingItem> bags,
+    required List<ClothingItem> accessories,
     required bool hijabiMode,
     required ClothingItem? pinnedItem,
     required Set<String> excluded,
@@ -492,6 +703,18 @@ class OutfitSuggestionService {
       }
       if (anchor.category != 'Çanta' && bags.isNotEmpty) {
         pieces.add(_topNMatch(anchor, bags, 3));
+      }
+      if (accessories.isNotEmpty) {
+        pieces.addAll(
+          _pickRecommendedAccessories(
+            pieces,
+            accessories,
+            season,
+            occasion,
+            tasteProfile,
+            randomizeTopN: true,
+          ),
+        );
       }
 
       if (OutfitScoringService.hasHardConflict(pieces)) continue;

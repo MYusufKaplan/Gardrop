@@ -12,6 +12,65 @@ import 'camera_picker.dart';
 class ImageService {
   static const _uuid = Uuid();
 
+  /// Pick image bytes with Camera or Gallery WITHOUT uploading to the server.
+  /// Starts `<input type="file">` synchronously inside `onTap` for mobile browsers.
+  static Future<PickedCameraFile?> pickImageBytesWithSource(
+    BuildContext context,
+  ) async {
+    if (!CameraPicker.isSupported) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return null;
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null) return null;
+      return PickedCameraFile(bytes: bytes, filename: file.name);
+    }
+
+    final pickFuture = await showModalBottomSheet<Future<PickedCameraFile?>>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(LucideIcons.camera, size: 20),
+                ),
+                title: const Text('Kamera ile Çek'),
+                subtitle: const Text('Yeni bir kıyafet fotoğrafı çek'),
+                onTap: () {
+                  final future = CameraPicker.pick(fromCamera: true);
+                  Navigator.pop(ctx, future);
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(LucideIcons.image, size: 20),
+                ),
+                title: const Text('Galeriden Seç'),
+                subtitle: const Text('Mevcut bir fotoğrafı yükle'),
+                onTap: () {
+                  final future = CameraPicker.pick(fromCamera: false);
+                  Navigator.pop(ctx, future);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (pickFuture == null) return null;
+    return pickFuture;
+  }
+
   /// Show a bottom sheet letting the user choose Camera or Gallery.
   /// Starts the `<input type="file">` click synchronously inside `onTap` so
   /// mobile Safari/Chrome accept it as a direct user gesture.

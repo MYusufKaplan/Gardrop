@@ -18,4 +18,9 @@ class CameraPicker {
   static Future<PickedCameraFile?> pick({required bool fromCamera}) {
     return impl.pickImageBytesWeb(fromCamera: fromCamera);
   }
+
+  /// Galeriden birden fazla fotoğraf seç (toplu yükleme için).
+  static Future<List<PickedCameraFile>> pickMultiple() {
+    return impl.pickMultipleImagesWeb();
+  }
 }

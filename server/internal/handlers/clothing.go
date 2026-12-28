@@ -100,6 +100,9 @@ func (h *Handler) CreateClothing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Best-effort inline enrichment: only calls Gemini if any field is blank.
+	h.enrichMissingFields(r.Context(), owner, &item)
+
 	result, err := h.db.Exec(`INSERT INTO clothing_items 
 		(uid, owner, name, imagePath, category, subCategory, fit, fabric, colors, pattern, brand, season, occasion, price, purchaseDate, notes, isFavorite, isArchived, isWishlist, timesWorn, createdAt, updatedAt) 
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -128,6 +131,12 @@ func (h *Handler) UpdateClothing(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+
+	var existingImagePath string
+	_ = h.db.QueryRow(`SELECT imagePath FROM clothing_items WHERE uid = ? AND owner = ?`, uid, owner).Scan(&existingImagePath)
+	if existingImagePath != item.ImagePath && itemNeedsBackfill(item) {
+		h.enrichMissingFields(r.Context(), owner, &item)
 	}
 
 	_, err := h.db.Exec(`UPDATE clothing_items SET 

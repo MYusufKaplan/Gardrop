@@ -25,9 +25,17 @@ class DatabaseService {
   }
 
   Future<int> saveClothingItem(ClothingItem item) async {
-    final id = await ApiService.saveClothingItem(item.toMap());
-    item.id = id;
-    return id;
+    final savedMap = await ApiService.saveClothingItemWithSync(item.toMap());
+    final saved = ClothingItem.fromMap(_normalizeMap(savedMap));
+    item.id = saved.id ?? item.id;
+    item.subCategory = saved.subCategory;
+    item.fit = saved.fit;
+    item.fabric = saved.fabric;
+    item.colors = saved.colors;
+    item.patterns = saved.patterns;
+    item.seasons = saved.seasons;
+    item.occasions = saved.occasions;
+    return item.id!;
   }
 
   Future<void> deleteClothingItem(int id, {String? uid}) async {

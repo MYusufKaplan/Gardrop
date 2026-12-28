@@ -15,6 +15,7 @@ import '../../widgets/server_image.dart';
 
 class AddItemScreen extends StatefulWidget {
   final bool initialIsWishlist;
+  final String? initialImagePath;
   final String? initialName;
   final String? initialCategory;
   final String? initialSubCategory;
@@ -22,10 +23,17 @@ class AddItemScreen extends StatefulWidget {
   final String? initialFabric;
   final String? initialColorName;
   final String? initialColorHex;
+  final List<ClothingColor>? initialColors;
+  final List<String>? initialPatterns;
+  final List<String>? initialSeasons;
+  final List<String>? initialOccasions;
+  final double? initialPrice;
+  final String? initialNotes;
 
   const AddItemScreen({
     super.key,
     this.initialIsWishlist = false,
+    this.initialImagePath,
     this.initialName,
     this.initialCategory,
     this.initialSubCategory,
@@ -33,6 +41,12 @@ class AddItemScreen extends StatefulWidget {
     this.initialFabric,
     this.initialColorName,
     this.initialColorHex,
+    this.initialColors,
+    this.initialPatterns,
+    this.initialSeasons,
+    this.initialOccasions,
+    this.initialPrice,
+    this.initialNotes,
   });
 
   @override
@@ -67,8 +81,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
   void initState() {
     super.initState();
     _isWishlist = widget.initialIsWishlist;
+    if (widget.initialImagePath != null &&
+        widget.initialImagePath!.isNotEmpty) {
+      _imagePath = widget.initialImagePath;
+      _originalImagePath = widget.initialImagePath;
+    }
     if (widget.initialName != null && widget.initialName!.isNotEmpty) {
       _nameController.text = widget.initialName!;
+    }
+    if (widget.initialPrice != null && widget.initialPrice! > 0) {
+      _priceController.text = widget.initialPrice!.toStringAsFixed(0);
+    }
+    if (widget.initialNotes != null && widget.initialNotes!.isNotEmpty) {
+      _notesController.text = widget.initialNotes!;
     }
     if (widget.initialCategory != null &&
         Categories.all.contains(widget.initialCategory)) {
@@ -87,7 +112,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
         Fabrics.all.contains(widget.initialFabric)) {
       _selectedFabric = widget.initialFabric;
     }
-    if (widget.initialColorName != null &&
+    if (widget.initialColors != null && widget.initialColors!.isNotEmpty) {
+      _selectedColors.addAll(widget.initialColors!);
+    } else if (widget.initialColorName != null &&
         widget.initialColorName!.isNotEmpty &&
         widget.initialColorHex != null &&
         widget.initialColorHex!.isNotEmpty) {
@@ -96,6 +123,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
           name: widget.initialColorName!,
           hex: widget.initialColorHex!.replaceAll('#', ''),
         ),
+      );
+    }
+    if (widget.initialPatterns != null && widget.initialPatterns!.isNotEmpty) {
+      _selectedPatterns.addAll(
+        widget.initialPatterns!.where((p) => p.trim().isNotEmpty),
+      );
+    }
+    if (widget.initialSeasons != null && widget.initialSeasons!.isNotEmpty) {
+      _selectedSeasons.addAll(
+        widget.initialSeasons!.where(Seasons.all.contains),
+      );
+    }
+    if (widget.initialOccasions != null &&
+        widget.initialOccasions!.isNotEmpty) {
+      _selectedOccasions.addAll(
+        widget.initialOccasions!.where(Occasions.all.contains),
       );
     }
   }

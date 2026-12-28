@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -13,10 +14,15 @@ class OutfitProvider extends ChangeNotifier {
   static const _uuid = Uuid();
 
   List<Outfit> _outfits = [];
+  final Map<String, Timer> _pendingDeleteTimers = {};
+  final Map<String, Outfit> _pendingDeletedOutfits = {};
+  bool _isLoading = false;
   bool _showFavoritesOnly = false;
   String? _filterOccasion;
   String? _filterSeason;
   String? _filterFolder;
+
+  bool get isLoading => _isLoading;
 
   List<Outfit> get outfits {
     var result = _outfits.where((o) {
@@ -85,9 +91,15 @@ class OutfitProvider extends ChangeNotifier {
       _filterFolder != null;
 
   Future<void> loadOutfits() async {
-    _outfits = await _db.getAllOutfits();
-    _outfits.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _isLoading = true;
     notifyListeners();
+    try {
+      _outfits = await _db.getAllOutfits();
+      _outfits.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<Outfit> createOutfit({
@@ -216,6 +228,31 @@ class OutfitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Immediately hides the outfit from UI and commits server DELETE after 5s
+  /// unless [restorePendingOutfit] is called (e.g. Undo SnackBar).
+  void deleteOutfitWithUndo(Outfit outfit) {
+    _pendingDeleteTimers[outfit.uid]?.cancel();
+    _pendingDeletedOutfits[outfit.uid] = outfit;
+    _outfits.removeWhere((o) => o.uid == outfit.uid);
+    notifyListeners();
+    _pendingDeleteTimers[outfit.uid] = Timer(const Duration(seconds: 5), () async {
+      final removed = _pendingDeletedOutfits.remove(outfit.uid);
+      _pendingDeleteTimers.remove(outfit.uid);
+      if (removed != null && removed.id != null) {
+        await _db.deleteOutfit(removed.id!, uid: removed.uid);
+      }
+    });
+  }
+
+  void restorePendingOutfit(String uid) {
+    _pendingDeleteTimers.remove(uid)?.cancel();
+    final outfit = _pendingDeletedOutfits.remove(uid);
+    if (outfit != null) {
+      _outfits.insert(0, outfit);
+      notifyListeners();
+    }
+  }
+
   Future<void> toggleFavorite(Outfit outfit) async {
     outfit.isFavorite = !outfit.isFavorite;
     await updateOutfit(outfit);
@@ -271,6 +308,11 @@ class OutfitProvider extends ChangeNotifier {
     final shoes = allItems
         .where((i) => i.category == 'Ayakkabı' && !i.isArchived)
         .toList();
+    final accessories = allItems
+        .where(
+          (i) => i.category == 'Aksesuar' && !i.isArchived && !i.isWishlist,
+        )
+        .toList();
 
     if (tops.isEmpty || bottoms.isEmpty) return null;
 
@@ -281,6 +323,28 @@ class OutfitProvider extends ChangeNotifier {
 
     if (shoes.isNotEmpty) {
       selectedUids.add(shoes[random.nextInt(shoes.length)].uid);
+    }
+
+    if (accessories.isNotEmpty && random.nextDouble() < 0.8) {
+      final firstAcc = accessories[random.nextInt(accessories.length)];
+      selectedUids.add(firstAcc.uid);
+      final firstSub = firstAcc.subCategory?.trim();
+      if (firstSub != null &&
+          firstSub.isNotEmpty &&
+          random.nextDouble() < 0.35) {
+        final otherSubs = accessories
+            .where((a) {
+              final s = a.subCategory?.trim();
+              return a.uid != firstAcc.uid &&
+                  s != null &&
+                  s.isNotEmpty &&
+                  s.toLowerCase() != firstSub.toLowerCase();
+            })
+            .toList();
+        if (otherSubs.isNotEmpty) {
+          selectedUids.add(otherSubs[random.nextInt(otherSubs.length)].uid);
+        }
+      }
     }
 
     final now = DateTime.now();

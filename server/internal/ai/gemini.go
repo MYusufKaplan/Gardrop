@@ -74,9 +74,7 @@ func NewGeminiClient() *GeminiClient {
 		mannequinModel: mannequinModel,
 		vertexProject:  vertexProject,
 		vertexLocation: vertexLocation,
-		httpClient: &http.Client{
-			Timeout: geminiCallTimeout,
-		},
+		httpClient:     &http.Client{},
 	}
 }
 
@@ -211,10 +209,23 @@ func (c *GeminiClient) billingLabels(feature string) map[string]string {
 	}
 }
 
+type geminiThinkingConfig struct {
+	ThinkingLevel string `json:"thinkingLevel,omitempty"`
+}
+
 type geminiGenerationConfig struct {
-	Temperature        float64  `json:"temperature"`
-	ResponseMIMEType   string   `json:"responseMimeType,omitempty"`
-	ResponseModalities []string `json:"responseModalities,omitempty"`
+	Temperature        float64               `json:"temperature"`
+	ResponseMIMEType   string                `json:"responseMimeType,omitempty"`
+	ResponseModalities []string              `json:"responseModalities,omitempty"`
+	ThinkingConfig     *geminiThinkingConfig `json:"thinkingConfig,omitempty"`
+}
+
+// CallOptions configures optional Gemini request parameters.
+type CallOptions struct {
+	Temperature   float64
+	ThinkingLevel string        // "", "MINIMAL", "LOW", "MEDIUM", "HIGH"
+	FeatureLabel  string        // defaults to "text_json"
+	Timeout       time.Duration // defaults to geminiCallTimeout
 }
 
 type geminiResponse struct {
@@ -245,6 +256,19 @@ func (c *GeminiClient) GenerateJSONWithImage(
 	mimeType string,
 	temperature float64,
 ) (string, error) {
+	return c.GenerateJSONWithImageWithOptions(ctx, systemPrompt, userPrompt, imageBytes, mimeType, CallOptions{
+		Temperature:  temperature,
+		FeatureLabel: "text_json",
+	})
+}
+
+func (c *GeminiClient) GenerateJSONWithImageWithOptions(
+	ctx context.Context,
+	systemPrompt, userPrompt string,
+	imageBytes []byte,
+	mimeType string,
+	opts CallOptions,
+) (string, error) {
 	if mimeType == "" {
 		mimeType = "image/jpeg"
 	}
@@ -257,23 +281,44 @@ func (c *GeminiClient) GenerateJSONWithImage(
 		},
 		{Text: userPrompt},
 	}
-	return c.call(ctx, systemPrompt, parts, temperature)
+	return c.callWithOptions(ctx, systemPrompt, parts, opts)
 }
 
 func (c *GeminiClient) call(ctx context.Context, systemPrompt string, parts []geminiPart, temperature float64) (string, error) {
+	return c.callWithOptions(ctx, systemPrompt, parts, CallOptions{
+		Temperature:  temperature,
+		FeatureLabel: "text_json",
+	})
+}
+
+func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string, parts []geminiPart, opts CallOptions) (string, error) {
 	if !c.Available() {
 		return "", fmt.Errorf("gemini API key not configured")
+	}
+
+	featureLabel := strings.TrimSpace(opts.FeatureLabel)
+	if featureLabel == "" {
+		featureLabel = "text_json"
+	}
+	callTimeout := opts.Timeout
+	if callTimeout <= 0 {
+		callTimeout = geminiCallTimeout
+	}
+
+	genCfg := geminiGenerationConfig{
+		Temperature:      opts.Temperature,
+		ResponseMIMEType: "application/json",
+	}
+	if level := strings.TrimSpace(opts.ThinkingLevel); level != "" {
+		genCfg.ThinkingConfig = &geminiThinkingConfig{ThinkingLevel: level}
 	}
 
 	reqBody := geminiRequest{
 		Contents: []geminiContent{
 			{Role: "user", Parts: parts},
 		},
-		GenerationConfig: geminiGenerationConfig{
-			Temperature:      temperature,
-			ResponseMIMEType: "application/json",
-		},
-		Labels: c.billingLabels("text_json"),
+		GenerationConfig: genCfg,
+		Labels:           c.billingLabels(featureLabel),
 	}
 	if strings.TrimSpace(systemPrompt) != "" {
 		reqBody.SystemInstruction = &geminiContent{
@@ -295,7 +340,7 @@ func (c *GeminiClient) call(ctx context.Context, systemPrompt string, parts []ge
 	var lastErr error
 
 	for attempt := 1; attempt <= geminiMaxAttempts; attempt++ {
-		callCtx, cancel := context.WithTimeout(ctx, geminiCallTimeout)
+		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		start := time.Now()
 
 		req, err := http.NewRequestWithContext(callCtx, http.MethodPost, url, bytes.NewReader(payload))
@@ -382,6 +427,16 @@ func (c *GeminiClient) GenerateImageEdit(
 	imageBytes []byte,
 	mimeType string,
 ) ([]byte, string, error) {
+	return c.GenerateImageEditWithLabel(ctx, prompt, imageBytes, mimeType, "touch_up")
+}
+
+func (c *GeminiClient) GenerateImageEditWithLabel(
+	ctx context.Context,
+	prompt string,
+	imageBytes []byte,
+	mimeType string,
+	featureLabel string,
+) ([]byte, string, error) {
 	if !c.Available() {
 		return nil, "", fmt.Errorf("gemini API key not configured")
 	}
@@ -391,6 +446,10 @@ func (c *GeminiClient) GenerateImageEdit(
 	model := c.imageModel
 	if model == "" {
 		model = defaultGeminiImageModel
+	}
+	label := strings.TrimSpace(featureLabel)
+	if label == "" {
+		label = "touch_up"
 	}
 
 	reqBody := geminiRequest{
@@ -412,7 +471,7 @@ func (c *GeminiClient) GenerateImageEdit(
 			Temperature:        0.2,
 			ResponseModalities: []string{"IMAGE"},
 		},
-		Labels: c.billingLabels("touch_up"),
+		Labels: c.billingLabels(label),
 	}
 
 	payload, err := json.Marshal(reqBody)
@@ -494,6 +553,15 @@ func (c *GeminiClient) GenerateMannequinImage(
 	prompt string,
 	images []ImageInput,
 ) ([]byte, string, error) {
+	return c.GenerateMannequinImageWithLabel(ctx, prompt, images, "mannequin")
+}
+
+func (c *GeminiClient) GenerateMannequinImageWithLabel(
+	ctx context.Context,
+	prompt string,
+	images []ImageInput,
+	featureLabel string,
+) ([]byte, string, error) {
 	if !c.Available() {
 		return nil, "", fmt.Errorf("gemini API key not configured")
 	}
@@ -503,6 +571,10 @@ func (c *GeminiClient) GenerateMannequinImage(
 	model := c.mannequinModel
 	if model == "" {
 		model = defaultGeminiMannequinModel
+	}
+	label := strings.TrimSpace(featureLabel)
+	if label == "" {
+		label = "mannequin"
 	}
 
 	parts := make([]geminiPart, 0, len(images)*2+1)
@@ -534,7 +606,7 @@ func (c *GeminiClient) GenerateMannequinImage(
 			Temperature:        0.25,
 			ResponseModalities: []string{"IMAGE"},
 		},
-		Labels: c.billingLabels("mannequin"),
+		Labels: c.billingLabels(label),
 	}
 
 	payload, err := json.Marshal(reqBody)

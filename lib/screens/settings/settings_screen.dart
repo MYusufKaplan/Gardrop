@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:web/web.dart' as web;
 
 import '../../models/clothing_item.dart';
+import '../../models/outfit.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api_service.dart';
@@ -64,6 +66,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             onTap: _runTagAudit,
           ),
+          Builder(
+            builder: (context) {
+              final outfits = context.watch<OutfitProvider>().allOutfits;
+              final wishlist = context.watch<WardrobeProvider>().wishlistUids;
+              final missingMannequins = outfits
+                  .where(
+                    (o) =>
+                        !o.clothingItemUids.any(wishlist.contains) &&
+                        (o.mannequinImagePath == null ||
+                            o.mannequinImagePath!.trim().isEmpty),
+                  )
+                  .toList();
+              return ListTile(
+                leading: const Icon(LucideIcons.shirt),
+                title: const Text('Mankensiz Kombinlere Manken Üret'),
+                subtitle: Text(
+                  missingMannequins.isEmpty
+                      ? 'Tüm kayıtlı kombinlerin manken fotoğrafı hazır ✓'
+                      : '${missingMannequins.length} kombinde manken fotoğrafı eksik',
+                ),
+                onTap: missingMannequins.isEmpty
+                    ? null
+                    : () => _runBatchMannequins(missingMannequins),
+              );
+            },
+          ),
           const Divider(),
 
           const _SectionHeader(title: 'Veri Yönetimi'),
@@ -119,6 +147,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Hava Durumu Şehri'),
             subtitle: Text(WeatherService.getSavedCity()),
             onTap: _editWeatherCity,
+          ),
+          Builder(
+            builder: (context) {
+              final cal = context.watch<CalendarProvider>();
+              return ListTile(
+                leading: const Icon(LucideIcons.repeat),
+                title: const Text('Tekrar Giyim Uyarısı'),
+                subtitle: Text(
+                  cal.noRepeatDays == 0
+                      ? 'Kapalı'
+                      : 'Son ${cal.noRepeatDays} günde giyilen ana parçalarda uyar',
+                ),
+                trailing: DropdownButton<int>(
+                  value: [0, 3, 5, 7, 14].contains(cal.noRepeatDays)
+                      ? cal.noRepeatDays
+                      : 7,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('Kapalı')),
+                    DropdownMenuItem(value: 3, child: Text('3 gün')),
+                    DropdownMenuItem(value: 5, child: Text('5 gün')),
+                    DropdownMenuItem(value: 7, child: Text('7 gün')),
+                    DropdownMenuItem(value: 14, child: Text('14 gün')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) cal.setNoRepeatDays(v);
+                  },
+                ),
+              );
+            },
           ),
           const Divider(),
 
@@ -372,6 +430,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// #9 Her düzeltme için onay isteyen etiket tutarlılık denetimi.
+  Future<void> _runBatchMannequins(List<Outfit> targets) async {
+    final outfitProvider = context.read<OutfitProvider>();
+    final total = targets.length;
+    int done = 0;
+    int failed = 0;
+    bool cancelled = false;
+    bool started = false;
+    StateSetter? dialogSetState;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          dialogSetState = setDialogState;
+          if (!started) {
+            started = true;
+            Future(() async {
+              for (final o in targets) {
+                if (cancelled || !mounted) break;
+                try {
+                  final path = await ApiService.generateMannequin(
+                    pieceUids: o.clothingItemUids,
+                    occasion: o.occasion,
+                    season: o.season,
+                  );
+                  await outfitProvider.setMannequinImage(o, path);
+                } catch (_) {
+                  failed++;
+                }
+                done++;
+                if (ctx.mounted) {
+                  dialogSetState?.call(() {});
+                }
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      cancelled
+                          ? 'Durduruldu ($done/$total işlendi, $failed hata)'
+                          : 'Tamamlandı: ${done - failed}/$total manken fotoğrafı oluşturuldu ✓',
+                    ),
+                  ),
+                );
+              }
+            });
+          }
+
+          return AlertDialog(
+            title: const Text('Manken Fotoğrafları Oluşturuluyor'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(value: total > 0 ? done / total : null),
+                const SizedBox(height: 12),
+                Text('$done / $total kombin işlendi${failed > 0 ? ' ($failed hata)' : ''}'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cancelled = true;
+                },
+                child: const Text('Durdur'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _runTagAudit() async {
     showDialog<void>(
       context: context,

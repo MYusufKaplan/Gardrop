@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gardrop/constants/categories.dart';
 import 'package:gardrop/models/clothing_item.dart';
 import 'package:gardrop/models/outfit.dart';
 import 'package:gardrop/services/color_harmony_service.dart';
@@ -414,6 +417,258 @@ void main() {
       );
       final score = OutfitScoringService.proportionScore([hoodie, blackPants]);
       expect(score, 1.0);
+    });
+  });
+
+  group('Ephemeral Candidate Item', () {
+    test('isEphemeral flag and scoring/suggestion work with local bytes', () {
+      final now = DateTime(2026, 1, 1);
+      final candidate = ClothingItem(
+        uid: '__ephemeral__candidate',
+        name: 'Aday Bej Trençkot',
+        imagePath: '',
+        category: 'Dış Giyim',
+        colors: const [
+          ClothingColor(name: 'Bej', hex: 'D4C4A8', percentage: 100, role: 'primary'),
+        ],
+        isWishlist: true,
+        createdAt: now,
+        updatedAt: now,
+        localImageBytes: Uint8List.fromList([1, 2, 3]),
+      );
+
+      expect(candidate.isEphemeral, isTrue);
+
+      final ownedTop = _makeItem(
+        uid: 't1',
+        name: 'Beyaz Gömlek',
+        category: 'Üst Giyim',
+        hexes: ['FFFFFF'],
+      );
+      final ownedBottom = _makeItem(
+        uid: 'b1',
+        name: 'Siyah Pantolon',
+        category: 'Alt Giyim',
+        hexes: ['111111'],
+      );
+      expect(ownedTop.isEphemeral, isFalse);
+
+      final breakdown = OutfitScoringService.evaluate(
+        pieces: [candidate, ownedTop, ownedBottom],
+      );
+      expect(breakdown.displayScore, inInclusiveRange(0, 100));
+
+      final suggestions = OutfitSuggestionService.suggestOutfits(
+        allItems: [ownedTop, ownedBottom],
+        pinnedItem: candidate,
+        count: 5,
+      );
+      expect(suggestions, isNotEmpty);
+      expect(
+        suggestions.every((s) => s.pieces.any((p) => p.isEphemeral)),
+        isTrue,
+      );
+    });
+  });
+
+  group('Accessories in Kombin Builders', () {
+    test('itemFormality classifies accessory subcategories accurately', () {
+      final hat = _makeItem(
+        uid: 'a-hat',
+        name: 'Hasır Şapka',
+        category: 'Aksesuar',
+        subCategory: 'Şapka',
+      );
+      final glasses = _makeItem(
+        uid: 'a-gls',
+        name: 'Güneş Gözlüğü',
+        category: 'Aksesuar',
+        subCategory: 'Gözlük',
+      );
+      final watch = _makeItem(
+        uid: 'a-wtc',
+        name: 'Klasik Saat',
+        category: 'Aksesuar',
+        subCategory: 'Saat',
+      );
+      final necklace = _makeItem(
+        uid: 'a-nck',
+        name: 'Minimal Kolye',
+        category: 'Aksesuar',
+        subCategory: 'Kolye',
+      );
+      expect(OutfitScoringService.itemFormality(hat), 2);
+      expect(OutfitScoringService.itemFormality(glasses), 2);
+      expect(OutfitScoringService.itemFormality(watch), 3);
+      expect(OutfitScoringService.itemFormality(necklace), 3);
+    });
+
+    test('recommends distinct accessories by default, respects toggle and pin', () {
+      final top = _makeItem(
+        uid: 't1',
+        name: 'Beyaz Gömlek',
+        category: 'Üst Giyim',
+        hexes: ['FFFFFF'],
+      );
+      final bottom = _makeItem(
+        uid: 'b1',
+        name: 'Siyah Pantolon',
+        category: 'Alt Giyim',
+        hexes: ['111111'],
+      );
+      final shoe = _makeItem(
+        uid: 's1',
+        name: 'Siyah Loafer',
+        category: 'Ayakkabı',
+        subCategory: 'Loafer',
+        hexes: ['111111'],
+      );
+      final neck1 = _makeItem(
+        uid: 'a1',
+        name: 'Altın Kolye',
+        category: 'Aksesuar',
+        subCategory: 'Kolye',
+        hexes: ['C8B08A'],
+      );
+      final neck2 = _makeItem(
+        uid: 'a2',
+        name: 'Gümüş Kolye',
+        category: 'Aksesuar',
+        subCategory: 'Kolye',
+        hexes: ['CCCCCC'],
+      );
+      final watch = _makeItem(
+        uid: 'a3',
+        name: 'Siyah Saat',
+        category: 'Aksesuar',
+        subCategory: 'Saat',
+        hexes: ['222222'],
+      );
+      final belt = _makeItem(
+        uid: 'a4',
+        name: 'Siyah Kemer',
+        category: 'Aksesuar',
+        subCategory: 'Kemer',
+        hexes: ['1A1A1A'],
+      );
+      final wardrobe = [top, bottom, shoe, neck1, neck2, watch, belt];
+
+      // Recommended by default across all modes, capped at 2 distinct subcategories.
+      for (final mode in SuggestionMode.values) {
+        final results = OutfitSuggestionService.suggestOutfits(
+          allItems: wardrobe,
+          mode: mode,
+          count: 5,
+        );
+        expect(results, isNotEmpty, reason: 'mode=$mode');
+        expect(
+          results.any((r) => r.pieces.any((p) => p.category == 'Aksesuar')),
+          isTrue,
+          reason: 'expected recommended accessory in mode=$mode',
+        );
+        for (final r in results) {
+          final accs = r.pieces.where((p) => p.category == 'Aksesuar').toList();
+          expect(accs.length, lessThanOrEqualTo(2), reason: 'mode=$mode');
+          final subs = accs
+              .map((a) => a.subCategory?.toLowerCase())
+              .whereType<String>()
+              .toList();
+          expect(subs.toSet().length, subs.length, reason: 'duplicate sub in mode=$mode');
+        }
+      }
+
+      // Toggle off excludes accessories.
+      final noAcc = OutfitSuggestionService.suggestOutfits(
+        allItems: wardrobe,
+        includeAccessories: false,
+        count: 5,
+      );
+      expect(noAcc, isNotEmpty);
+      expect(
+        noAcc.every((r) => r.pieces.every((p) => p.category != 'Aksesuar')),
+        isTrue,
+      );
+
+      // Pinned accessory works in beamSearch and never duplicates subcategory.
+      final pinned = OutfitSuggestionService.suggestOutfits(
+        allItems: wardrobe,
+        pinnedItem: neck1,
+        mode: SuggestionMode.bruteForce,
+        count: 5,
+      );
+      expect(pinned, isNotEmpty);
+      for (final r in pinned) {
+        expect(r.pieces.any((p) => p.uid == 'a1'), isTrue);
+        expect(r.pieces.any((p) => p.uid == 'a2'), isFalse);
+        expect(
+          r.pieces.where((p) => p.category == 'Aksesuar').length,
+          lessThanOrEqualTo(2),
+        );
+      }
+
+      // Base outfits still returned cleanly when no accessories exist.
+      final bare = OutfitSuggestionService.suggestOutfits(
+        allItems: [top, bottom, shoe],
+        count: 5,
+      );
+      expect(bare, isNotEmpty);
+    });
+
+    test('expanded accessory taxonomy, formality, and neck scarf + headscarf pairing', () {
+      final menSubs = Categories.subCategoriesFor('Aksesuar', isMen: true)!;
+      for (final s in ['Atkı', 'Fular', 'Boyunluk', 'Bere', 'Eldiven', 'Kravat', 'Papyon', 'Broş']) {
+        expect(menSubs, contains(s));
+      }
+      for (final s in ['Küpe', 'Halhal', 'Saç Aksesuarı']) {
+        expect(menSubs, isNot(contains(s)));
+      }
+
+      for (final s in ['Bere', 'Boyunluk', 'Halhal']) {
+        expect(
+          OutfitScoringService.itemFormality(
+            _makeItem(uid: s, name: s, category: 'Aksesuar', subCategory: s),
+          ),
+          2,
+        );
+      }
+      for (final s in ['Atkı', 'Fular', 'Eldiven']) {
+        expect(
+          OutfitScoringService.itemFormality(
+            _makeItem(uid: s, name: s, category: 'Aksesuar', subCategory: s),
+          ),
+          3,
+        );
+      }
+      for (final s in ['Kravat', 'Papyon', 'Broş']) {
+        expect(
+          OutfitScoringService.itemFormality(
+            _makeItem(uid: s, name: s, category: 'Aksesuar', subCategory: s),
+          ),
+          4,
+        );
+      }
+
+      // Neck scarf (Aksesuar/Atkı) pairs cleanly alongside headscarf (Eşarp) in hijabiMode.
+      final top = _makeItem(uid: 't1', name: 'Krem Kazak', category: 'Üst Giyim', hexes: ['F5F0E6']);
+      final bottom = _makeItem(uid: 'b1', name: 'Siyah Pantolon', category: 'Alt Giyim', hexes: ['111111']);
+      final shoe = _makeItem(uid: 's1', name: 'Siyah Bot', category: 'Ayakkabı', subCategory: 'Bot', hexes: ['111111']);
+      final headscarf = _makeItem(uid: 'h1', name: 'Bej Şal', category: 'Eşarp', subCategory: 'Şal', hexes: ['D4C4A8']);
+      final neckScarf = _makeItem(uid: 'a-atki', name: 'Ekru Atkı', category: 'Aksesuar', subCategory: 'Atkı', hexes: ['ECE6DC']);
+
+      final results = OutfitSuggestionService.suggestOutfits(
+        allItems: [top, bottom, shoe, headscarf, neckScarf],
+        hijabiMode: true,
+        count: 5,
+      );
+      expect(results, isNotEmpty);
+      expect(
+        results.any(
+          (r) =>
+              r.pieces.any((p) => p.uid == 'h1') &&
+              r.pieces.any((p) => p.uid == 'a-atki'),
+        ),
+        isTrue,
+      );
     });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +25,8 @@ class SuggestionDetailScreen extends StatefulWidget {
   final bool wishlistMode;
   final String? occasion;
   final String? season;
+  final Uint8List? initialMannequinBytes;
+  final ValueChanged<Uint8List>? onMannequinGenerated;
 
   const SuggestionDetailScreen({
     super.key,
@@ -32,6 +36,8 @@ class SuggestionDetailScreen extends StatefulWidget {
     this.wishlistMode = false,
     this.occasion,
     this.season,
+    this.initialMannequinBytes,
+    this.onMannequinGenerated,
   });
 
   @override
@@ -44,11 +50,36 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
   late int _displayScore;
   OutfitCollageLayout _collageLayout = OutfitCollageLayout.headToToe;
   String? _mannequinImagePath;
+  Uint8List? _ephemeralMannequinBytes;
   bool _preferLayout = false;
   Map<String, dynamic>? _critique;
   bool _isCritiquing = false;
 
+  ClothingItem? get _ephemeralCandidate => _pieces
+      .cast<ClothingItem?>()
+      .firstWhere((p) => p?.isEphemeral == true, orElse: () => null);
+
   Future<void> _openMannequinDialog() async {
+    final candidate = _ephemeralCandidate;
+    if (candidate != null) {
+      final ownedPieces = _pieces.where((p) => !p.isEphemeral).toList();
+      final bytes = await showEphemeralMannequinPreviewDialog(
+        context,
+        candidateItem: candidate,
+        ownedPieces: ownedPieces,
+        occasion: widget.occasion,
+        season: widget.season,
+      );
+      if (bytes != null && mounted) {
+        setState(() {
+          _ephemeralMannequinBytes = bytes;
+          _preferLayout = false;
+        });
+        widget.onMannequinGenerated?.call(bytes);
+      }
+      return;
+    }
+
     final approved = await showMannequinPreviewDialog(
       context,
       pieces: _pieces,
@@ -85,6 +116,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
     _pieces = List.from(widget.pieces);
     _breakdown = widget.breakdown;
     _displayScore = widget.displayScore;
+    _ephemeralMannequinBytes = widget.initialMannequinBytes;
   }
 
   void _recalculateScore() {
@@ -122,8 +154,9 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
             Builder(
               builder: (context) {
                 final hasMannequin =
-                    _mannequinImagePath != null &&
-                    _mannequinImagePath!.isNotEmpty;
+                    (_mannequinImagePath != null &&
+                        _mannequinImagePath!.isNotEmpty) ||
+                    _ephemeralMannequinBytes != null;
                 final showingMannequin = hasMannequin && !_preferLayout;
 
                 return Column(
@@ -180,10 +213,15 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      ServerImage(
-                                        imagePath: _mannequinImagePath!,
-                                        fit: BoxFit.cover,
-                                      ),
+                                      _ephemeralMannequinBytes != null
+                                          ? Image.memory(
+                                              _ephemeralMannequinBytes!,
+                                              fit: BoxFit.cover,
+                                            )
+                                          : ServerImage(
+                                              imagePath: _mannequinImagePath!,
+                                              fit: BoxFit.cover,
+                                            ),
                                       Positioned(
                                         top: 8,
                                         left: 8,
@@ -287,7 +325,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
             ..._pieces.map(
               (item) => _ItemTile(
                 item: item,
-                onSwap: item.isWishlist
+                onSwap: (item.isWishlist || item.isEphemeral)
                     ? null
                     : () => _swapPiece(item),
               ),
@@ -334,28 +372,29 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
 
             const SizedBox(height: 20),
 
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _isCritiquing ? null : _runCritique,
-                icon: _isCritiquing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.sparkles),
-                label: Text(
-                  _isCritiquing
-                      ? 'Stilist inceliyor...'
-                      : 'AI Stilist Yorumu',
+            if (_ephemeralCandidate == null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _isCritiquing ? null : _runCritique,
+                  icon: _isCritiquing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.sparkles),
+                  label: Text(
+                    _isCritiquing
+                        ? 'Stilist inceliyor...'
+                        : 'AI Stilist Yorumu',
+                  ),
                 ),
               ),
-            ),
-
-            if (_critique != null) ...[
-              const SizedBox(height: 12),
-              _buildCritiqueCard(wardrobeProvider),
+              if (_critique != null) ...[
+                const SizedBox(height: 12),
+                _buildCritiqueCard(wardrobeProvider),
+              ],
             ],
 
             const SizedBox(height: 14),
@@ -532,6 +571,7 @@ class _ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
@@ -539,19 +579,46 @@ class _ItemTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: ServerImage(
             imagePath: item.imagePath,
+            memoryBytes: item.localImageBytes,
             width: 56,
             height: 56,
             fit: BoxFit.cover,
           ),
         ),
-        title: Text(item.name),
-        subtitle: Text(item.category),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ClothingDetailScreen(item: item),
-          ),
+        title: Row(
+          children: [
+            Flexible(child: Text(item.name)),
+            if (item.isEphemeral) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Aday',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
-        trailing: onSwap != null
+        subtitle: Text(item.category),
+        onTap: item.isEphemeral
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ClothingDetailScreen(item: item),
+                ),
+              ),
+        trailing: item.isEphemeral
+            ? null
+            : onSwap != null
             ? IconButton(
                 icon: const Icon(LucideIcons.repeat, size: 18),
                 tooltip: 'Alternatif seç',

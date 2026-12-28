@@ -1,8 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -30,6 +34,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
   final _nameController = TextEditingController();
   final _notesController = TextEditingController();
   final Set<String> _selectedItemUids = {};
+  final Set<String> _lockedItemUids = {};
   String? _selectedOccasion;
   String? _selectedSeason;
   String? _filterCategory = 'Üst Giyim';
@@ -227,34 +232,71 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: ListView(
-                            children: selectedItems.map((item) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Chip(
-                                  avatar: ClipOval(
-                                    child: ServerImage(
-                                      imagePath: item.imagePath,
-                                      width: 22,
-                                      height: 22,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  label: Text(
-                                    item.name,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  deleteIcon: const Icon(
-                                    LucideIcons.x,
-                                    size: 14,
-                                  ),
-                                  onDeleted: () => setState(
-                                    () => _selectedItemUids.remove(item.uid),
-                                  ),
-                                  visualDensity: VisualDensity.compact,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: ListView(
+                                  children: selectedItems.map((item) {
+                                    final locked = _lockedItemUids.contains(
+                                      item.uid,
+                                    );
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Chip(
+                                        avatar: InkWell(
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() {
+                                              if (locked) {
+                                                _lockedItemUids.remove(item.uid);
+                                              } else {
+                                                _lockedItemUids.add(item.uid);
+                                              }
+                                            });
+                                          },
+                                          child: Icon(
+                                            locked
+                                                ? LucideIcons.lock
+                                                : LucideIcons.unlock,
+                                            size: 14,
+                                            color: locked
+                                                ? Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary
+                                                : null,
+                                          ),
+                                        ),
+                                        label: Text(
+                                          item.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        deleteIcon: const Icon(
+                                          LucideIcons.x,
+                                          size: 14,
+                                        ),
+                                        onDeleted: () => setState(() {
+                                          _selectedItemUids.remove(item.uid);
+                                          _lockedItemUids.remove(item.uid);
+                                        }),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed: () =>
+                                      _shuffleUnlocked(selectedItems),
+                                  icon: const Icon(LucideIcons.dices, size: 15),
+                                  label: const Text('Kilitsizleri Karıştır'),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -445,6 +487,48 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
         ],
       ),
     );
+  }
+
+  void _shuffleUnlocked(List<ClothingItem> current) {
+    final wardrobe = context.read<WardrobeProvider>();
+    final unlocked = current
+        .where((i) => !_lockedItemUids.contains(i.uid) && !i.isWishlist)
+        .toList();
+    if (unlocked.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Karıştırmak için en az 1 kilitsiz parça olmalı'),
+        ),
+      );
+      return;
+    }
+
+    HapticFeedback.lightImpact();
+    final rng = Random();
+    final working = List<ClothingItem>.from(current);
+    final owned = wardrobe.ownedItems;
+
+    for (final target in unlocked) {
+      final swaps = OutfitScoringService.findBestSwaps(
+        currentPieces: working,
+        pieceToReplace: target,
+        ownedItems: owned,
+        season: _selectedSeason,
+        occasion: _selectedOccasion,
+        limit: 4,
+      );
+      if (swaps.isNotEmpty) {
+        final pick = swaps[rng.nextInt(swaps.length)].item;
+        final idx = working.indexWhere((p) => p.uid == target.uid);
+        if (idx >= 0) working[idx] = pick;
+      }
+    }
+
+    setState(() {
+      _selectedItemUids
+        ..clear()
+        ..addAll(working.map((p) => p.uid));
+    });
   }
 
   Future<void> _save() async {

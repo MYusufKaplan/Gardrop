@@ -7,11 +7,15 @@ import '../../models/clothing_item.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/weather_service.dart';
+import '../../widgets/quick_wear_log_sheet.dart';
 import '../../widgets/server_image.dart';
+import '../../widgets/skeleton_grid.dart';
 import '../add_item/add_item_screen.dart';
+import '../add_item/bulk_upload_screen.dart';
 import '../outfits/smart_suggest_screen.dart';
 import '../outfits/voice_stylist_screen.dart';
 import 'clothing_detail_screen.dart';
+import 'evaluate_addition_screen.dart';
 
 class WardrobeScreen extends StatefulWidget {
   const WardrobeScreen({super.key});
@@ -46,6 +50,26 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         appBar: AppBar(
           title: const Text('Gardırobum'),
           actions: [
+            IconButton(
+              icon: const Icon(LucideIcons.searchCheck),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const EvaluateAdditionScreen(),
+                  ),
+                );
+              },
+              tooltip: 'Dolabıma Yakışır mı?',
+            ),
+            IconButton(
+              icon: const Icon(LucideIcons.layers),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BulkUploadScreen()),
+                );
+              },
+              tooltip: 'Toplu Ekle',
+            ),
             IconButton(
               icon: const Icon(LucideIcons.search),
               onPressed: () => _showSearch(context),
@@ -208,6 +232,11 @@ class _WeatherBanner extends StatelessWidget {
                 icon: const Icon(LucideIcons.sparkles, size: 16),
                 label: const Text('Bugün Ne Giysem?'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => showQuickWearLogSheet(context),
+                icon: const Icon(LucideIcons.calendarCheck, size: 16),
+                label: const Text('Bugün Giydim'),
+              ),
             ],
           );
 
@@ -285,7 +314,11 @@ class _ClothingGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.watch<WardrobeProvider>().items;
+    final provider = context.watch<WardrobeProvider>();
+    if (provider.isLoading) {
+      return const SkeletonGrid(itemCount: 8, childAspectRatio: 0.68);
+    }
+    final items = provider.items;
 
     if (items.isEmpty) {
       return Center(
@@ -376,6 +409,18 @@ class _WishlistView extends StatelessWidget {
                 icon: const Icon(LucideIcons.plus),
                 label: const Text('Wishlist\'e Ekle'),
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const EvaluateAdditionScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(LucideIcons.searchCheck, size: 18),
+                label: const Text('Alınır mı? Hızlı Kontrol'),
+              ),
             ],
           ),
         ),
@@ -388,16 +433,34 @@ class _WishlistView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const AddItemScreen(initialIsWishlist: true),
-                  ),
-                );
-              },
-              icon: const Icon(LucideIcons.plus, size: 18),
-              label: const Text('Wishlist\'e Parça Ekle'),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const AddItemScreen(initialIsWishlist: true),
+                      ),
+                    );
+                  },
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                  label: const Text('Wishlist\'e Parça Ekle'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const EvaluateAdditionScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(LucideIcons.searchCheck, size: 18),
+                  label: const Text('Alınır mı? Hızlı Kontrol'),
+                ),
+              ],
             ),
           ),
         ),
@@ -446,7 +509,10 @@ class _ClothingCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ServerImage(imagePath: item.imagePath, fit: BoxFit.cover),
+                  ServerImage(
+                    imagePath: item.imagePath,
+                    fit: BoxFit.cover,
+                  ),
                   if (showPriceBadge && item.price != null)
                     Positioned(
                       bottom: 6,

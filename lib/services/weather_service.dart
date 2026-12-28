@@ -4,6 +4,24 @@ import 'package:http/http.dart' as http;
 import 'storage_helper_stub.dart'
     if (dart.library.js_interop) 'storage_helper_web.dart' as storage;
 
+class DailyForecast {
+  final DateTime date;
+  final double maxTempC;
+  final double minTempC;
+  final int weatherCode;
+  final String conditionText;
+  final bool isRainy;
+
+  const DailyForecast({
+    required this.date,
+    required this.maxTempC,
+    required this.minTempC,
+    required this.weatherCode,
+    required this.conditionText,
+    required this.isRainy,
+  });
+}
+
 class WeatherSnapshot {
   final String city;
   final double tempC;
@@ -134,6 +152,69 @@ class WeatherService {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  static Future<List<DailyForecast>> fetchWeeklyForecast({String? city}) async {
+    final targetCity = (city ?? getSavedCity()).trim();
+    if (targetCity.isEmpty) return const [];
+
+    try {
+      final geoUri = Uri.parse(
+        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=tr&format=json',
+      );
+      final geoResp = await http
+          .get(geoUri)
+          .timeout(const Duration(seconds: 6));
+      if (geoResp.statusCode != 200) return const [];
+
+      final geoData = json.decode(geoResp.body) as Map<String, dynamic>;
+      final results = geoData['results'] as List<dynamic>?;
+      if (results == null || results.isEmpty) return const [];
+
+      final first = results.first as Map<String, dynamic>;
+      final lat = (first['latitude'] as num).toDouble();
+      final lon = (first['longitude'] as num).toDouble();
+
+      final wxUri = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7',
+      );
+      final wxResp = await http
+          .get(wxUri)
+          .timeout(const Duration(seconds: 6));
+      if (wxResp.statusCode != 200) return const [];
+
+      final wxData = json.decode(wxResp.body) as Map<String, dynamic>;
+      final daily = wxData['daily'] as Map<String, dynamic>;
+      final times = (daily['time'] as List).cast<String>();
+      final codes = (daily['weather_code'] as List);
+      final maxs = (daily['temperature_2m_max'] as List);
+      final mins = (daily['temperature_2m_min'] as List);
+      final precips = (daily['precipitation_probability_max'] as List?);
+
+      final out = <DailyForecast>[];
+      for (int i = 0; i < times.length; i++) {
+        final date = DateTime.tryParse(times[i]);
+        if (date == null) continue;
+        final code = (codes[i] as num).toInt();
+        final desc = describeWmoCode(code);
+        final prob = (precips != null && i < precips.length && precips[i] != null)
+            ? (precips[i] as num).toInt()
+            : 0;
+        out.add(
+          DailyForecast(
+            date: date,
+            maxTempC: (maxs[i] as num).toDouble(),
+            minTempC: (mins[i] as num).toDouble(),
+            weatherCode: code,
+            conditionText: desc.text,
+            isRainy: desc.isRainy || prob >= 55,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
     }
   }
 }

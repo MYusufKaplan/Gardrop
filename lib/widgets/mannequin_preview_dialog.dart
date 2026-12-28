@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -18,6 +20,26 @@ Future<String?> showMannequinPreviewDialog(
     barrierDismissible: false,
     builder: (_) => _MannequinPreviewDialog(
       pieces: pieces,
+      occasion: occasion,
+      season: season,
+    ),
+  );
+}
+
+/// Geçici aday parça için manken önizlemesi döndürür (SQLite/GCS'ye kaydedilmez).
+Future<Uint8List?> showEphemeralMannequinPreviewDialog(
+  BuildContext context, {
+  required ClothingItem candidateItem,
+  required List<ClothingItem> ownedPieces,
+  String? occasion,
+  String? season,
+}) {
+  return showDialog<Uint8List>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _EphemeralMannequinPreviewDialog(
+      candidateItem: candidateItem,
+      ownedPieces: ownedPieces,
       occasion: occasion,
       season: season,
     ),
@@ -184,6 +206,193 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
               onPressed: (_loading || _imagePath == null)
                   ? null
                   : () => Navigator.pop(context, _imagePath),
+              icon: const Icon(LucideIcons.check, size: 16),
+              label: const Text('Kullan'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _EphemeralMannequinPreviewDialog extends StatefulWidget {
+  final ClothingItem candidateItem;
+  final List<ClothingItem> ownedPieces;
+  final String? occasion;
+  final String? season;
+
+  const _EphemeralMannequinPreviewDialog({
+    required this.candidateItem,
+    required this.ownedPieces,
+    this.occasion,
+    this.season,
+  });
+
+  @override
+  State<_EphemeralMannequinPreviewDialog> createState() =>
+      _EphemeralMannequinPreviewDialogState();
+}
+
+class _EphemeralMannequinPreviewDialogState
+    extends State<_EphemeralMannequinPreviewDialog> {
+  Uint8List? _imageBytes;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _generate();
+  }
+
+  Future<void> _generate() async {
+    final bytes = widget.candidateItem.localImageBytes;
+    if (bytes == null || bytes.isEmpty) {
+      setState(() {
+        _error = 'Aday fotoğraf verisi bulunamadı';
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await ApiService.generateEphemeralMannequin(
+        candidateBytes: bytes,
+        candidateFilename: 'candidate.jpg',
+        candidateName: widget.candidateItem.name,
+        candidateCategory: widget.candidateItem.category,
+        candidateColors: widget.candidateItem.colors
+            .map((c) => c.name)
+            .where((n) => n.isNotEmpty)
+            .join(', '),
+        candidateFabric: widget.candidateItem.fabric,
+        pieceUids: widget.ownedPieces.map((p) => p.uid).toList(),
+        occasion: widget.occasion,
+        season: widget.season,
+      );
+      if (!mounted) return;
+      setState(() {
+        _imageBytes = result;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return AlertDialog(
+      title: Row(
+        children: [
+          Icon(LucideIcons.shirt, size: 20, color: cs.primary),
+          const SizedBox(width: 8),
+          const Text('Manken Görünümü'),
+        ],
+      ),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: 2 / 3,
+                child: Container(
+                  color: cs.surfaceContainerHighest,
+                  child: _loading
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Manken giydiriliyor...',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Bu işlem birkaç saniye sürebilir',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        )
+                      : _error != null
+                      ? Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.alertCircle,
+                                color: cs.error,
+                                size: 36,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Oluşturulamadı',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                maxLines: 5,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _imageBytes != null
+                      ? Image.memory(_imageBytes!, fit: BoxFit.contain)
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Bu önizleme geçicidir, gardıroba kaydedilmez.',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+      actionsAlignment: MainAxisAlignment.spaceBetween,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: const Text('İptal'),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _loading ? null : _generate,
+              icon: const Icon(LucideIcons.refreshCw, size: 16),
+              label: const Text('Tekrar'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: (_loading || _imageBytes == null)
+                  ? null
+                  : () => Navigator.pop(context, _imageBytes),
               icon: const Icon(LucideIcons.check, size: 16),
               label: const Text('Kullan'),
             ),

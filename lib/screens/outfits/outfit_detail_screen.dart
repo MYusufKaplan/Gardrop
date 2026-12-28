@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -9,12 +12,14 @@ import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/export_service.dart';
+import '../../services/outfit_scoring_service.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/piece_swap_sheet.dart';
 import '../../widgets/server_image.dart';
 import '../wardrobe/clothing_detail_screen.dart';
 import 'edit_outfit_screen.dart';
+import 'suggestion_detail_screen.dart';
 
 class OutfitDetailScreen extends StatefulWidget {
   final Outfit outfit;
@@ -29,6 +34,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
   final _collageKey = GlobalKey();
   OutfitCollageLayout _collageLayout = OutfitCollageLayout.headToToe;
   bool _preferLayout = false;
+  final Set<String> _lockedUids = {};
   Map<String, dynamic>? _critique;
   bool _isCritiquing = false;
 
@@ -111,7 +117,10 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
               currentOutfit.isFavorite ? LucideIcons.heart : LucideIcons.heart,
               color: currentOutfit.isFavorite ? Colors.red : null,
             ),
-            onPressed: () => outfitProvider.toggleFavorite(currentOutfit),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              outfitProvider.toggleFavorite(currentOutfit);
+            },
             tooltip: 'Favori',
           ),
           IconButton(
@@ -350,7 +359,76 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   .toList(),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            // #11 Kilitle & Karıştır
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...items.map((it) {
+                  final locked = _lockedUids.contains(it.uid);
+                  return FilterChip(
+                    avatar: Icon(
+                      locked ? LucideIcons.lock : LucideIcons.unlock,
+                      size: 13,
+                    ),
+                    label: Text(
+                      it.name,
+                      style: const TextStyle(fontSize: 11),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    selected: locked,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        if (v) {
+                          _lockedUids.add(it.uid);
+                        } else {
+                          _lockedUids.remove(it.uid);
+                        }
+                      });
+                    },
+                  );
+                }),
+                ActionChip(
+                  avatar: const Icon(LucideIcons.dices, size: 14),
+                  label: const Text('Kilitsizleri Karıştır'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _shuffleVariation(currentOutfit, items),
+                ),
+              ],
+            ),
+
+            // #24 Tekrar Giyim Uyarısı
+            Builder(
+              builder: (context) {
+                final cal = context.watch<CalendarProvider>();
+                final repeated = cal.recentlyWornMainPieces(
+                  items,
+                  outfitProvider.allOutfits,
+                );
+                if (repeated.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Chip(
+                    avatar: const Icon(
+                      LucideIcons.alertTriangle,
+                      size: 16,
+                      color: Colors.orange,
+                    ),
+                    label: Text(
+                      'Son ${cal.noRepeatDays} günde giyildi: ${repeated.map((e) => e.name).take(2).join(', ')}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    backgroundColor: Colors.orange.withValues(alpha: 0.14),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 16),
 
             // Detaylar & Klasör (#13)
             Wrap(
@@ -766,29 +844,73 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
     }
   }
 
-  void _confirmDelete(Outfit outfit) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Kombini Sil'),
-        content: const Text(
-          'Bu kombini silmek istediğinden emin misin? Kıyafetler silinmez.',
+  void _shuffleVariation(Outfit outfit, List<ClothingItem> current) {
+    final wardrobe = context.read<WardrobeProvider>();
+    final unlocked = current
+        .where((i) => !_lockedUids.contains(i.uid) && !i.isWishlist)
+        .toList();
+    if (unlocked.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Karıştırmak için en az 1 kilitsiz parça bırak'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
-          ),
-          TextButton(
-            onPressed: () {
-              context.read<OutfitProvider>().deleteOutfit(outfit);
-              Navigator.pop(ctx);
-              Navigator.pop(context);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Sil'),
-          ),
-        ],
+      );
+      return;
+    }
+
+    HapticFeedback.lightImpact();
+    final rng = Random();
+    final working = List<ClothingItem>.from(current);
+    final owned = wardrobe.ownedItems;
+
+    for (final target in unlocked) {
+      final swaps = OutfitScoringService.findBestSwaps(
+        currentPieces: working,
+        pieceToReplace: target,
+        ownedItems: owned,
+        season: outfit.season,
+        occasion: outfit.occasion,
+        limit: 4,
+      );
+      if (swaps.isNotEmpty) {
+        final pick = swaps[rng.nextInt(swaps.length)].item;
+        final idx = working.indexWhere((p) => p.uid == target.uid);
+        if (idx >= 0) working[idx] = pick;
+      }
+    }
+
+    final breakdown = OutfitScoringService.evaluate(
+      pieces: working,
+      season: outfit.season,
+      occasion: outfit.occasion,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SuggestionDetailScreen(
+          pieces: working,
+          displayScore: breakdown.displayScore,
+          breakdown: breakdown,
+          occasion: outfit.occasion,
+          season: outfit.season,
+        ),
+      ),
+    );
+  }
+
+  void _confirmDelete(Outfit outfit) {
+    HapticFeedback.mediumImpact();
+    final outfitProvider = context.read<OutfitProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    outfitProvider.deleteOutfitWithUndo(outfit);
+    Navigator.pop(context);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text('"${outfit.name}" silindi'),
+        action: SnackBarAction(
+          label: 'Geri Al',
+          onPressed: () => outfitProvider.restorePendingOutfit(outfit.uid),
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// Bir kıyafetteki renk: kullanıcının gördüğü ad + hex + opsiyonel yüzde/rol
 class ClothingColor {
   final String name;
@@ -91,6 +93,9 @@ class ClothingItem {
   int timesWorn;
   late DateTime createdAt;
   late DateTime updatedAt;
+  final Uint8List? localImageBytes;
+
+  bool get isEphemeral => uid.startsWith('__ephemeral__');
 
   ClothingItem({
     this.id,
@@ -115,6 +120,7 @@ class ClothingItem {
     this.timesWorn = 0,
     required this.createdAt,
     required this.updatedAt,
+    this.localImageBytes,
   });
 
   /// Renklerin hex listesi (harmony engine için)

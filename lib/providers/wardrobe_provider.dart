@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,10 +12,15 @@ class WardrobeProvider extends ChangeNotifier {
   static const _uuid = Uuid();
 
   List<ClothingItem> _items = [];
+  final Map<String, Timer> _pendingDeleteTimers = {};
+  final Map<String, ClothingItem> _pendingDeletedItems = {};
+  bool _isLoading = false;
   String? _selectedCategory;
   String _searchQuery = '';
   bool _showArchived = false;
   bool _showFavoritesOnly = false;
+
+  bool get isLoading => _isLoading;
 
   List<ClothingItem> get items => _filteredItems;
   List<ClothingItem> get allItems => _items;
@@ -59,8 +66,14 @@ class WardrobeProvider extends ChangeNotifier {
   }
 
   Future<void> loadItems() async {
-    _items = await _db.getAllClothingItems();
+    _isLoading = true;
     notifyListeners();
+    try {
+      _items = await _db.getAllClothingItems();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<ClothingItem> addItem({
@@ -127,6 +140,32 @@ class WardrobeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Immediately hides the item from UI and commits server DELETE after 5s
+  /// unless [restorePendingItem] is called (e.g. Undo SnackBar).
+  void deleteItemWithUndo(ClothingItem item) {
+    _pendingDeleteTimers[item.uid]?.cancel();
+    _pendingDeletedItems[item.uid] = item;
+    _items.removeWhere((i) => i.uid == item.uid);
+    notifyListeners();
+    _pendingDeleteTimers[item.uid] = Timer(const Duration(seconds: 5), () async {
+      final removed = _pendingDeletedItems.remove(item.uid);
+      _pendingDeleteTimers.remove(item.uid);
+      if (removed != null && removed.id != null) {
+        await ImageService.deleteImage(removed.imagePath);
+        await _db.deleteClothingItem(removed.id!, uid: removed.uid);
+      }
+    });
+  }
+
+  void restorePendingItem(String uid) {
+    _pendingDeleteTimers.remove(uid)?.cancel();
+    final item = _pendingDeletedItems.remove(uid);
+    if (item != null) {
+      _items.insert(0, item);
+      notifyListeners();
+    }
+  }
+
   Future<void> toggleFavorite(ClothingItem item) async {
     item.isFavorite = !item.isFavorite;
     await updateItem(item);
@@ -137,9 +176,16 @@ class WardrobeProvider extends ChangeNotifier {
     await updateItem(item);
   }
 
-  Future<void> markAsPurchased(ClothingItem item) async {
+  Future<void> markAsPurchased(
+    ClothingItem item, {
+    double? finalPrice,
+    DateTime? purchaseDate,
+  }) async {
     item.isWishlist = false;
-    item.purchaseDate ??= DateTime.now();
+    if (finalPrice != null) {
+      item.price = finalPrice;
+    }
+    item.purchaseDate = purchaseDate ?? item.purchaseDate ?? DateTime.now();
     await updateItem(item);
   }
 

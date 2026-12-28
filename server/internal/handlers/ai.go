@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -30,7 +31,9 @@ const gardropTaxonomyPrompt = `Gardrop uygulaması sabit Türkçe taksonomisi:
   Dış Giyim: ["Mont", "Kaban", "Ceket", "Trençkot", "Yelek", "Yağmurluk"]
   Ayakkabı: ["Topuklu", "Düz Ayakkabı", "Spor Ayakkabı", "Bot", "Sandalet", "Terlik"]
   Çanta: ["El Çantası", "Sırt Çantası", "Clutch", "Omuz Çantası"]
+  Aksesuar: ["Kolye", "Küpe", "Bileklik", "Yüzük", "Broş", "Halhal", "Kemer", "Saat", "Gözlük", "Atkı", "Fular", "Boyunluk", "Şapka", "Bere", "Eldiven", "Saç Aksesuarı", "Kravat", "Papyon"]
   Eşarp: ["Şal", "İpek Eşarp", "Pamuk Eşarp", "Şifon", "Bone"]
+  Not: "Eşarp" yalnızca başörtüsü/tesettür (başa bağlanan eşarp/şal/bone) içindir; boyuna sarılan kışlık atkı, fular veya boyunluk mutlaka category="Aksesuar" (subCategory: "Atkı", "Fular" veya "Boyunluk") olarak etiketlenmelidir.
 - patterns: ["Düz", "Çizgili", "Kareli", "Çiçekli", "Puantiyeli", "Hayvan Deseni", "Geometrik", "Soyut", "Diğer"]
 - fit: ["Dar", "Normal", "Bol / Oversize"]
 - fabric: ["Pamuk", "Keten", "Yün / Triko", "Saten / İpek", "Denim", "Deri", "Şifon", "Kadife", "Sentetik"]
@@ -244,7 +247,7 @@ func (h *Handler) AIAutoTag(w http.ResponseWriter, r *http.Request) {
 
 	genderNote := ""
 	if h.getUserGender(authmw.UserFromContext(r)) == "men" {
-		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
+		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
 	}
 
 	sysPrompt := `Sen bir moda ve gardırop katalog uzmanısın. Verilen kıyafet fotoğrafını analiz edip sadece JSON döndür.
@@ -521,7 +524,7 @@ func (h *Handler) AIOutfitChat(w http.ResponseWriter, r *http.Request) {
 	sysPrompt := `Sen kullanıcının kişisel gardırobunu ezbere bilen üst düzey bir Türkçe moda stilistisin.
 Kurallar:
 1. Yalnızca aşağıda verilen gardırop listesinde gerçek ` + "`uid`" + ` değeri olan parçaları kullan. Asla uydurma ` + "`uid`" + ` yazma.
-2. Her kombinde mantıklı tam bir set kur: (Üst Giyim + Alt Giyim) veya (Elbise), mümkünse uygun Ayakkabı, serin/soğuk/yağışlı havada Dış Giyim, istenirse Çanta.
+2. Her kombinde mantıklı tam bir set kur: (Üst Giyim + Alt Giyim) veya (Elbise), mümkünse uygun Ayakkabı, serin/soğuk/yağışlı havada Dış Giyim, istenirse Çanta. Gardıropta uyumlu Aksesuar varsa 1-2 adet ekle (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet, ör. 2 kolye veya 2 saat koyma).
 3. ` + hijabiRule + `
 4. Sandviç kuralını (üst/eşarp ile ayakkabıyı aynı renk yapma) UYGULAMA; boyu uzun gösteren dikey renk uyumu, 60-30-10 oran, kumaş uyumu ve kesim dengesi gözet.
 5. [SON_7_GÜNDE_GİYİLDİ] işaretli parçaları mümkünse tekrar etme.
@@ -844,13 +847,92 @@ func isBlankPtr(p *string) bool {
 }
 
 func itemNeedsBackfill(it ClothingItem) bool {
+	needsSub := it.Category != "Diğer" && isBlankPtr(it.SubCategory)
 	return isBlankPtr(it.Fit) ||
 		isBlankPtr(it.Fabric) ||
-		isBlankPtr(it.SubCategory) ||
+		needsSub ||
 		strings.TrimSpace(it.Colors) == "" ||
 		strings.TrimSpace(it.Pattern) == "" ||
 		strings.TrimSpace(it.Season) == "" ||
 		strings.TrimSpace(it.Occasion) == ""
+}
+
+// enrichMissingFields fills ONLY blank clothing metadata fields using a single
+// best-effort Gemini call (12s timeout). It never overwrites user-supplied values
+// and returns false immediately when the item is already complete.
+func (h *Handler) enrichMissingFields(ctx context.Context, owner string, item *ClothingItem) bool {
+	if h.gemini == nil || !h.gemini.Available() {
+		return false
+	}
+	if strings.TrimSpace(item.ImagePath) == "" || !itemNeedsBackfill(*item) {
+		return false
+	}
+
+	imgBytes, mimeType, err := h.readUploadedImage(item.ImagePath)
+	if err != nil {
+		return false
+	}
+
+	genderNote := ""
+	if h.getUserGender(owner) == "men" {
+		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori/alt kategorileri ASLA seçme."
+	}
+
+	sysPrompt := `Sen bir moda ve gardırop katalog uzmanısın. Verilen kıyafet fotoğrafını ve mevcut ad/kategori bilgisini inceleyip sadece JSON döndür.
+` + gardropTaxonomyPrompt + genderNote + `
+Renk analizi: Sadece kıyafetin kendisine ait 1-3 rengi (primary, secondary, accent) gerçek gözlenen 6 haneli hex (# olmadan büyük harf), Türkçe ad ve toplamı 100 olan yüzde oranlarıyla döndür. Arka plan, manken ve ten rengini YOK SAY.
+JSON şeması:
+{"subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":85,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":15,"role":"secondary"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."]}`
+
+	prompt := fmt.Sprintf("Mevcut ad: %q, kategori: %q. Bu kıyafetin eksik özelliklerini tahmin et.", item.Name, item.Category)
+	subCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+
+	raw, err := h.gemini.GenerateJSONWithImage(subCtx, sysPrompt, prompt, imgBytes, mimeType, 0.2)
+	if err != nil {
+		return false
+	}
+
+	var tag autoTagResponse
+	if err := json.Unmarshal([]byte(raw), &tag); err != nil {
+		return false
+	}
+
+	changed := false
+	if item.Category != "Diğer" && isBlankPtr(item.SubCategory) && strings.TrimSpace(tag.SubCategory) != "" {
+		v := strings.TrimSpace(tag.SubCategory)
+		item.SubCategory = &v
+		changed = true
+	}
+	if isBlankPtr(item.Fit) && strings.TrimSpace(tag.Fit) != "" {
+		v := strings.TrimSpace(tag.Fit)
+		item.Fit = &v
+		changed = true
+	}
+	if isBlankPtr(item.Fabric) && strings.TrimSpace(tag.Fabric) != "" {
+		v := strings.TrimSpace(tag.Fabric)
+		item.Fabric = &v
+		changed = true
+	}
+	if strings.TrimSpace(item.Colors) == "" && len(tag.Colors) > 0 {
+		if norm := normalizeAIColors(tag.Colors); len(norm) > 0 {
+			item.Colors = serializeAIColors(norm)
+			changed = true
+		}
+	}
+	if strings.TrimSpace(item.Pattern) == "" && len(tag.Patterns) > 0 {
+		item.Pattern = strings.Join(tag.Patterns, ",")
+		changed = true
+	}
+	if strings.TrimSpace(item.Season) == "" && len(tag.Seasons) > 0 {
+		item.Season = strings.Join(tag.Seasons, ",")
+		changed = true
+	}
+	if strings.TrimSpace(item.Occasion) == "" && len(tag.Occasions) > 0 {
+		item.Occasion = strings.Join(tag.Occasions, ",")
+		changed = true
+	}
+	return changed
 }
 
 func (h *Handler) AIBackfillMissing(w http.ResponseWriter, r *http.Request) {

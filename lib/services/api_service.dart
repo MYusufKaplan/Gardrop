@@ -28,7 +28,9 @@ class ApiService {
     throw Exception('Failed to get clothing item: ${response.statusCode}');
   }
 
-  static Future<int> saveClothingItem(Map<String, dynamic> item) async {
+  static Future<Map<String, dynamic>> saveClothingItemWithSync(
+    Map<String, dynamic> item,
+  ) async {
     final uid = item['uid'] as String;
     final id = item['id'] as int?;
 
@@ -40,7 +42,7 @@ class ApiService {
         body: json.encode(item),
       );
       if (response.statusCode == 200) {
-        return id;
+        return json.decode(response.body) as Map<String, dynamic>;
       }
       throw Exception('Failed to update clothing item: ${response.statusCode}');
     } else {
@@ -51,11 +53,15 @@ class ApiService {
         body: json.encode(item),
       );
       if (response.statusCode == 201) {
-        final data = json.decode(response.body) as Map<String, dynamic>;
-        return data['id'] as int;
+        return json.decode(response.body) as Map<String, dynamic>;
       }
       throw Exception('Failed to create clothing item: ${response.statusCode}');
     }
+  }
+
+  static Future<int> saveClothingItem(Map<String, dynamic> item) async {
+    final data = await saveClothingItemWithSync(item);
+    return (data['id'] as num?)?.toInt() ?? (item['id'] as int);
   }
 
   static Future<void> deleteClothingItem(String uid) async {
@@ -219,8 +225,9 @@ class ApiService {
   }
 
   /// Get the full URL for an image path stored in the DB.
-  static String getImageUrl(String imagePath) {
+  static String getImageUrl(String imagePath, {bool thumbnail = false}) {
     if (imagePath.startsWith('http')) return imagePath;
+    if (thumbnail) return '$baseUrl/uploads/$imagePath?thumb=1';
     return '$baseUrl/uploads/$imagePath';
   }
 
@@ -247,6 +254,30 @@ class ApiService {
   }
 
   // ─── AI Servisleri ───
+
+  static Future<Map<String, dynamic>> recreateOutfitFromImage({
+    required String imagePath,
+    required bool hijabiMode,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/ai/recreate-outfit'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({
+            'imagePath': imagePath,
+            'hijabiMode': hijabiMode,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'Kombin eşleştirme başarısız (${response.statusCode})',
+    );
+  }
 
   static Future<Map<String, dynamic>> autoTagImage(String imagePath) async {
     final response = await http.post(
@@ -535,6 +566,128 @@ class ApiService {
       response.body.isNotEmpty
           ? response.body
           : 'Klasörleme hatası (${response.statusCode})',
+    );
+  }
+
+  static Future<Map<String, dynamic>> evaluateWardrobeAddition({
+    required Uint8List imageBytes,
+    required String filename,
+    required bool hijabiMode,
+    double? price,
+    String? note,
+    String? season,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition');
+    final request = http.MultipartRequest('POST', uri)
+      ..fields['hijabiMode'] = hijabiMode.toString()
+      ..files.add(
+        http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
+      );
+    if (price != null && price > 0) {
+      request.fields['price'] = price.toStringAsFixed(2);
+    }
+    if (note != null && note.trim().isNotEmpty) {
+      request.fields['note'] = note.trim();
+    }
+    if (season != null && season.trim().isNotEmpty) {
+      request.fields['season'] = season.trim();
+    }
+
+    final streamed = await request.send().timeout(const Duration(seconds: 60));
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'Değerlendirme başarısız (${response.statusCode})',
+    );
+  }
+
+  static Future<Uint8List> touchUpEphemeralImage({
+    required Uint8List imageBytes,
+    required String filename,
+    String? category,
+    String? subCategory,
+    String? name,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/touch-up');
+    final request = http.MultipartRequest('POST', uri)
+      ..files.add(
+        http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
+      );
+    if (category != null && category.trim().isNotEmpty) {
+      request.fields['category'] = category.trim();
+    }
+    if (subCategory != null && subCategory.trim().isNotEmpty) {
+      request.fields['subCategory'] = subCategory.trim();
+    }
+    if (name != null && name.trim().isNotEmpty) {
+      request.fields['name'] = name.trim();
+    }
+
+    final streamed = await request.send().timeout(const Duration(seconds: 60));
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final b64 = data['imageBase64'] as String? ?? '';
+      return base64Decode(b64);
+    }
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
+    );
+  }
+
+  static Future<Uint8List> generateEphemeralMannequin({
+    required Uint8List candidateBytes,
+    required String candidateFilename,
+    required String candidateName,
+    required String candidateCategory,
+    String? candidateColors,
+    String? candidateFabric,
+    required List<String> pieceUids,
+    String? occasion,
+    String? season,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/mannequin');
+    final request = http.MultipartRequest('POST', uri)
+      ..fields['candidateName'] = candidateName
+      ..fields['candidateCategory'] = candidateCategory
+      ..fields['pieceUids'] = json.encode(pieceUids)
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'image',
+          candidateBytes,
+          filename: candidateFilename,
+        ),
+      );
+    if (candidateColors != null && candidateColors.trim().isNotEmpty) {
+      request.fields['candidateColors'] = candidateColors.trim();
+    }
+    if (candidateFabric != null && candidateFabric.trim().isNotEmpty) {
+      request.fields['candidateFabric'] = candidateFabric.trim();
+    }
+    if (occasion != null && occasion.trim().isNotEmpty) {
+      request.fields['occasion'] = occasion.trim();
+    }
+    if (season != null && season.trim().isNotEmpty) {
+      request.fields['season'] = season.trim();
+    }
+
+    final streamed = await request.send().timeout(const Duration(seconds: 75));
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final b64 = data['imageBase64'] as String? ?? '';
+      return base64Decode(b64);
+    }
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'Manken fotoğrafı oluşturulamadı (${response.statusCode})',
     );
   }
 }
