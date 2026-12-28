@@ -79,6 +79,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
   bool _isSaving = false;
   bool _isAiAnalyzing = false;
   bool _isTouchingUp = false;
+  bool _isFetchingUrl = false;
+  bool _imageFromUrl = false;
 
   @override
   void initState() {
@@ -174,7 +176,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final aiBusy = _isAiAnalyzing || _isTouchingUp;
+    final aiBusy = _isAiAnalyzing || _isTouchingUp || _isFetchingUrl;
     final extraCount = _filledExtraDetailsCount;
 
     return Scaffold(
@@ -202,31 +204,38 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ],
             ),
 
-            if (_isWishlist) ...[
-              GardropSectionCard(
-                margin: const EdgeInsets.only(bottom: 12),
-                title: 'Linkten Otomatik Çek',
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _scrapeUrlController,
-                        decoration: const InputDecoration(
-                          hintText: 'https://... ürün linki yapıştır',
-                          isDense: true,
-                        ),
+            GardropSectionCard(
+              margin: const EdgeInsets.only(bottom: 12),
+              title: 'Linkten Otomatik Çek',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _scrapeUrlController,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.go,
+                      onSubmitted: aiBusy ? null : (_) => _runFetchFromLink(),
+                      decoration: const InputDecoration(
+                        hintText: 'https://... ürün linki yapıştır',
+                        isDense: true,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.tonalIcon(
-                      onPressed: aiBusy ? null : _runScrapeWishlist,
-                      icon: const Icon(LucideIcons.link, size: 15),
-                      label: const Text('Çek'),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: aiBusy ? null : _runFetchFromLink,
+                    icon: _isFetchingUrl
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.link, size: 15),
+                    label: Text(_isFetchingUrl ? 'Çekiliyor...' : 'Çek'),
+                  ),
+                ],
               ),
-            ],
+            ),
 
             // Studio Well Photo Stage
             _buildImagePicker(context),
@@ -258,7 +267,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             )
                           : const Icon(LucideIcons.sparkles, size: 17),
                       label: Text(
-                        _isTouchingUp
+                        _isFetchingUrl
+                            ? 'Linkten çekiliyor...'
+                            : _isTouchingUp
                             ? 'Stüdyo fotoğrafı hazırlanıyor...'
                             : _isAiAnalyzing
                             ? 'Alanlar dolduruluyor...'
@@ -769,6 +780,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       setState(() {
         _imagePath = path;
         _originalImagePath = path;
+        _imageFromUrl = false;
       });
     }
   }
@@ -928,7 +940,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     }
   }
 
-  Future<void> _runScrapeWishlist() async {
+  Future<void> _runFetchFromLink() async {
     final url = _scrapeUrlController.text.trim();
     if (url.isEmpty && _imagePath == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -936,16 +948,30 @@ class _AddItemScreenState extends State<AddItemScreen> {
       );
       return;
     }
-    setState(() => _isAiAnalyzing = true);
+    final existingImage =
+        (_imagePath != null && (!_imageFromUrl || url.isEmpty))
+        ? _imagePath
+        : null;
+    setState(() => _isFetchingUrl = true);
     try {
       final data = await ApiService.scrapeWishlist(
         url: url,
-        imagePath: _imagePath,
+        imagePath: existingImage,
       );
       if (!mounted) return;
-      _applyAiFields(data);
+      _applyAiFields(
+        data,
+        fromUrlFetch: url.isNotEmpty && existingImage == null,
+      );
+      HapticFeedback.lightImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ürün bilgileri çekildi')),
+        SnackBar(
+          content: Text(
+            url.isNotEmpty && _imagePath == null
+                ? 'Bilgiler çekildi — fotoğrafı manuel ekleyebilirsin'
+                : 'Ürün bilgileri çekildi',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -953,18 +979,31 @@ class _AddItemScreenState extends State<AddItemScreen> {
         SnackBar(content: Text('Ürün çekme hatası: $e')),
       );
     } finally {
-      if (mounted) setState(() => _isAiAnalyzing = false);
+      if (mounted) setState(() => _isFetchingUrl = false);
     }
   }
 
   void _applyAiFields(
     Map<String, dynamic> data, {
     bool includeBrandAndPrice = true,
+    bool fromUrlFetch = false,
   }) {
     setState(() {
       final img = data['imagePath'] as String?;
       if (img != null && img.isNotEmpty) {
-        _imagePath = img;
+        if (_imagePath != img) {
+          _imagePath = img;
+          _originalImagePath = img;
+        } else {
+          _originalImagePath ??= img;
+        }
+        if (fromUrlFetch) {
+          _imageFromUrl = true;
+        }
+      } else if (fromUrlFetch && _imageFromUrl) {
+        _imagePath = null;
+        _originalImagePath = null;
+        _imageFromUrl = false;
       }
       final name = data['name'] as String?;
       if (name != null && name.trim().isNotEmpty) {
@@ -987,11 +1026,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
         _notesController.text = notes.trim();
       }
 
+      final isMen = context.read<ProfileProvider>().isMen;
       final allCats = context.read<CustomTagsProvider>().allCategories;
       final cat = data['category'] as String?;
       if (cat != null && allCats.contains(cat)) {
         _selectedCategory = cat;
-        final subs = Categories.subCategories[cat];
+        final subs = Categories.subCategoriesFor(cat, isMen: isMen);
         final sub = data['subCategory'] as String?;
         _selectedSubCategory =
             (subs != null && sub != null && subs.contains(sub)) ? sub : null;

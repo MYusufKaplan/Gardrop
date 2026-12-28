@@ -157,7 +157,7 @@ Future<void> showQuickCreateSheet(BuildContext context) {
               actionTile(
                 icon: LucideIcons.camera,
                 title: 'Kıyafet Ekle',
-                subtitle: 'Kamera veya galeriden tek parça yükle',
+                subtitle: 'Fotoğraf yükle veya ürün linkinden çek',
                 onTap: () => context.push('/add'),
               ),
               actionTile(

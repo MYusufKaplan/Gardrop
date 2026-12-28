@@ -18,8 +18,6 @@ import (
 	"time"
 
 	authmw "gardrop-server/internal/middleware"
-
-	"github.com/google/uuid"
 )
 
 const gardropVoicePrompt = `Ruella üslup ve ses tonu ("samimi, şık ve dürüst en yakın arkadaş"):
@@ -616,13 +614,73 @@ type scrapeWishlistResponse struct {
 }
 
 var (
-	reOGTitle = regexp.MustCompile(`(?is)<meta[^>]+(?:property|name)=["'](?:og:title|twitter:title)["'][^>]+content=["']([^"']+)["']`)
-	reOGDesc  = regexp.MustCompile(`(?is)<meta[^>]+(?:property|name)=["'](?:og:description|description)["'][^>]+content=["']([^"']+)["']`)
-	reOGImg   = regexp.MustCompile(`(?is)<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']`)
-	rePrice   = regexp.MustCompile(`(?is)(?:product:price:amount|price)["']?\s*(?:content=|:)\s*["']?([0-9]+(?:[.,][0-9]+)?)`)
-	reTitle   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	reTags    = regexp.MustCompile(`(?is)<script[^>]*>.*?</script>|<style[^>]*>.*?</style>|<[^>]+>`)
+	reMetaTag     = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
+	reMetaKeyAttr = regexp.MustCompile(`(?is)\b(?:property|name)\s*=\s*(?:"([^"]+)"|'([^']+)')`)
+	reMetaContent = regexp.MustCompile(`(?is)\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	reJSONLDImg   = regexp.MustCompile(`(?is)"image"\s*:\s*(?:"(https?://[^"]+)"|\[\s*"(https?://[^"]+)")`)
+	rePrice       = regexp.MustCompile(`(?is)(?:product:price:amount|price)["']?\s*(?:content=|:)\s*["']?([0-9]+(?:[.,][0-9]+)?)`)
+	reTitle       = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	reTags        = regexp.MustCompile(`(?is)<script[^>]*>.*?</script>|<style[^>]*>.*?</style>|<[^>]+>`)
 )
+
+func extractMetaContent(htmlStr string, keys ...string) string {
+	if len(keys) == 0 {
+		return ""
+	}
+	found := make(map[string]string, len(keys))
+	wanted := make(map[string]struct{}, len(keys))
+	for _, k := range keys {
+		wanted[strings.ToLower(strings.TrimSpace(k))] = struct{}{}
+	}
+	for _, tag := range reMetaTag.FindAllString(htmlStr, -1) {
+		km := reMetaKeyAttr.FindStringSubmatch(tag)
+		if len(km) < 3 {
+			continue
+		}
+		key := km[1]
+		if key == "" {
+			key = km[2]
+		}
+		normKey := strings.ToLower(strings.TrimSpace(key))
+		if _, ok := wanted[normKey]; !ok {
+			continue
+		}
+		if _, exists := found[normKey]; exists {
+			continue
+		}
+		cm := reMetaContent.FindStringSubmatch(tag)
+		if len(cm) < 3 {
+			continue
+		}
+		val := cm[1]
+		if val == "" {
+			val = cm[2]
+		}
+		if trimmed := strings.TrimSpace(html.UnescapeString(val)); trimmed != "" {
+			found[normKey] = trimmed
+		}
+	}
+	for _, k := range keys {
+		if val, ok := found[strings.ToLower(strings.TrimSpace(k))]; ok {
+			return val
+		}
+	}
+	return ""
+}
+
+func extractProductImageURL(htmlStr string) string {
+	if u := extractMetaContent(htmlStr, "og:image", "og:image:secure_url", "twitter:image", "twitter:image:src"); u != "" {
+		return u
+	}
+	if m := reJSONLDImg.FindStringSubmatch(htmlStr); len(m) > 2 {
+		raw := m[1]
+		if raw == "" {
+			raw = m[2]
+		}
+		return strings.TrimSpace(html.UnescapeString(raw))
+	}
+	return ""
+}
 
 func (h *Handler) AIScrapeWishlist(w http.ResponseWriter, r *http.Request) {
 	if !h.requireGemini(w) {
@@ -658,21 +716,20 @@ func (h *Handler) AIScrapeWishlist(w http.ResponseWriter, r *http.Request) {
 				resp.Body.Close()
 				htmlStr := string(bodyBytes)
 
-				if m := reOGTitle.FindStringSubmatch(htmlStr); len(m) > 1 {
-					extractedContext.WriteString("OG Title: " + html.UnescapeString(m[1]) + "\n")
+				if title := extractMetaContent(htmlStr, "og:title", "twitter:title"); title != "" {
+					extractedContext.WriteString("OG Title: " + title + "\n")
 				} else if m := reTitle.FindStringSubmatch(htmlStr); len(m) > 1 {
 					extractedContext.WriteString("Title: " + html.UnescapeString(m[1]) + "\n")
 				}
-				if m := reOGDesc.FindStringSubmatch(htmlStr); len(m) > 1 {
-					extractedContext.WriteString("Description: " + html.UnescapeString(m[1]) + "\n")
+				if desc := extractMetaContent(htmlStr, "og:description", "description"); desc != "" {
+					extractedContext.WriteString("Description: " + desc + "\n")
 				}
 				if m := rePrice.FindStringSubmatch(htmlStr); len(m) > 1 {
 					extractedContext.WriteString("Price candidate: " + m[1] + "\n")
 				}
 
 				if savedImagePath == "" {
-					if m := reOGImg.FindStringSubmatch(htmlStr); len(m) > 1 {
-						imgURLStr := html.UnescapeString(strings.TrimSpace(m[1]))
+					if imgURLStr := extractProductImageURL(htmlStr); imgURLStr != "" {
 						if imgParsed, err := url.Parse(imgURLStr); err == nil {
 							resolved := parsedURL.ResolveReference(imgParsed).String()
 							if dlPath := h.downloadImageToUploads(r, httpClient, resolved); dlPath != "" {
@@ -698,10 +755,15 @@ func (h *Handler) AIScrapeWishlist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	genderNote := ""
+	if h.getUserGender(authmw.UserFromContext(r)) == "men" {
+		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
+	}
+
 	sysPrompt := `Sen bir e-ticaret ürün analiz ve moda katalog uzmanısın. Verilen ürün sayfası metnini ve varsa ürün görselini analiz edip sadece JSON döndür.
-` + gardropTaxonomyPrompt + `
+` + gardropTaxonomyPrompt + genderNote + `
 JSON şeması:
-{"name":"kısa Türkçe ürün adı","brand":"marka veya boş string","price":1299.90 veya null,"category":"...","subCategory":"...","colors":[{"name":"...","hex":"FFFFFF"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa ürün notu"}`
+{"name":"kısa Türkçe ürün adı","brand":"marka veya boş string","price":1299.90 veya null,"category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":80,"role":"primary"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa ürün notu"}`
 
 	userPrompt := "Ürün URL: " + pageURL + "\n" + extractedContext.String()
 
@@ -718,7 +780,7 @@ JSON şeması:
 	}
 
 	if err != nil {
-		http.Error(w, "Wishlist ürünü analiz edilemedi: "+err.Error(), http.StatusBadGateway)
+		http.Error(w, "Ürün analiz edilemedi: "+err.Error(), http.StatusBadGateway)
 		return
 	}
 
@@ -727,6 +789,7 @@ JSON şeması:
 		http.Error(w, "AI yanıtı ayrıştırılamadı", http.StatusBadGateway)
 		return
 	}
+	out.Colors = normalizeAIColors(out.Colors)
 	out.ImagePath = savedImagePath
 
 	w.Header().Set("Content-Type", "application/json")
@@ -763,8 +826,8 @@ func (h *Handler) downloadImageToUploads(r *http.Request, client *http.Client, i
 		return ""
 	}
 
-	filename := uuid.New().String() + ext
-	if err := os.WriteFile(filepath.Join(h.uploadsDir, filename), data, 0644); err != nil {
+	filename, err := saveCompressedAndThumb(h.uploadsDir, ext, data)
+	if err != nil {
 		return ""
 	}
 	return filename
