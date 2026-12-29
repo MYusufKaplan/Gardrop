@@ -11,7 +11,7 @@
 
 | Phase | Timing | Owner | Status | Gate / Exit Criteria |
 | --- | --- | --- | --- | --- |
-| **Phase 0** — Store Enrollment (15% Tiers), SKUs, Türkiye Pricing & RevenueCat Setup | Before Phase 5 QA | `[Manual]` + `[CLI/Agent]` | Mostly Done (awaiting RC credential uploads & RTDN paste) | Apple SBP 15% + Play 15% confirmed; ASC 5/5 SKUs + Play 5/5 SKUs **ACTIVE** + signed AAB `1.0.0 (1)` on Play Internal (`draft`) + RevenueCat V2 (apps, 10 products, `ruella_plus`, 5 packages, webhook) live; remaining: RC store credential uploads, RTDN paste, Apple Consumption API ON |
+| **Phase 0** — Store Enrollment (15% Tiers), SKUs, Türkiye Pricing & Direct Store Setup | Before Phase 5 QA | `[Manual]` + `[CLI/Agent]` | Mostly Done (awaiting 2 store URL pastes) | Apple SBP 15% + Play 15% confirmed; ASC 5/5 SKUs + Play 5/5 SKUs **ACTIVE** + signed AAB `1.0.0 (1)` on Play Internal (`draft`); **Direct Store Billing** (zero RevenueCat — Dyt Tabak pattern) wired w/ Pub/Sub RTDN push + Cloud Scheduler daily sync + Apple Server Notifications V2 + Apple Consumption API |
 | **Phase 1** — Backend SQLite Schema & Atomic Credit/Quota Engine | Next engineering sprint | `[CLI/Agent]` | Done | `PRAGMA busy_timeout=5000`; 6 billing tables migrated; pure Go 1.22 stdlib `server/internal/billing/` package; `go test -count=1 ./internal/billing/...` & `CGO_ENABLED=0 go build` pass |
 | **Phase 2** — Backend API Endpoints, All 19 AI Handler Gates, Webhooks & Anti-Farming | Follows Phase 1 | `[CLI/Agent]` | Done | `/api/billing/status`, `/api/webhooks/revenuecat`, `/api/admin/credits/grant`; all 19 `/api/ai/*` endpoints gated; `welcome_grant_claims` written on `DELETE /api/account`; `/api/admin/ai-usage` revenue & liability fields; full Go test suite passes |
 | **Phase 3** — Flutter Billing Service, `BillingProvider` & Web-Safe RevenueCat SDK | Follows Phase 2 | `[CLI/Agent]` | Done | `purchases_flutter` wrapped via conditional imports (`billing_sdk*.dart`); `flutter build web --release` clean; `BillingProvider` + typed `BillingException` (`402`/`403`/`429`/`503`) wired into auth reset/logout |
@@ -171,15 +171,15 @@ Covers **every** AI route currently registered in [server/cmd/server/main.go](fi
   - [x] `ruella_credits_60` (purchase option `default`, **`ACTIVE`**, **`$6.99`** US / **`₺269,99`** TR)
   - [x] `ruella_credits_150` (purchase option `default`, **`ACTIVE`**, **`$14.99`** US / **`₺599,99`** TR)
 - [ ] `[Manual]` In **both** stores, disable automatic FX price tier updates for Türkiye only if you want crisp `.99` psychological pricing (`₺179,99`, `₺1.599,99`, `₺99,99`, `₺269,99`, `₺599,99`), and add a quarterly FX reminder.
-- [x] `[CLI/Agent]` **RevenueCat Project `Ruella` (`proj34088218`)** *(free up to `$2,500` MTR)*:
-  - Apps created: Play Store **`app7c0f60a6dc`** (`goog_FUOJypIgDdTpDsNPFdLnMFvKYeD`) · App Store **`app21ddbd847f`** (`appl_xrxYQVpJBIkgXpxAppodOMRsXKK`).
-  - All 10 products created (Play colon-suffix IDs `ruella_plus_monthly:monthly`, `ruella_plus_annual:annual`, plus 3 Play consumables & 5 App Store SKUs).
-  - Entitlement **`ruella_plus`** (`entl2291dd5cbb`) linked **only** to the 4 store subscriptions (plus 2 pre-existing Test Store subs) — zero credit packs attached.
-  - Default Offering (`ofrngc71977bf99`, `is_current: true`) populated with all 5 packages: `$rc_monthly` (`pkge1112070ad3`), `$rc_annual` (`pkge66f312df52`), `credits_20` (`pkge0307281e47`), `credits_60` (`pkge5f302ca8ef`), `credits_150` (`pkge5a9eec5987`).
-  - Webhook integration **`whintgrb6342cfe0f8242a28796ce40ebb6bf50`** (`active`) → `https://ruella-api-lcja37oraa-ew.a.run.app/api/webhooks/revenuecat` *(update to `https://api.ruella.app/api/webhooks/revenuecat` during domain cutover)*; `REVENUECAT_WEBHOOK_SECRET` deployed to Cloud Run `ruella-api` revision **`ruella-api-00008-jn7`** (built from `Dockerfile.cloudrun`, local copy `chmod 600` at `~/.config/ruella/revenuecat-webhook.secret`).
-- [ ] `[Manual]` RevenueCat Dashboard & Store UI-only clicks:
-  - Upload Play Service Account JSON (`~/.config/ruella/play-publisher-key.json`) in **Ruella Android** settings & paste RTDN topic `projects/ruella-prod/topics/ruella-play-rtdn` in Play Console (`Monetize with Play → Monetization setup` — now unlocked after uploading AAB `1.0.0 (1)`).
-  - Upload Apple In-App Purchase Key (`9GA6HJJS27`, issuer `7b7cefed-56e0-4e63-b069-c89ea49b2407`, `~/.appstoreconnect/SubscriptionKey_9GA6HJJS27.p8`) + ASC API Key (`66Z864RBJ7`, `~/.appstoreconnect/AuthKey_66Z864RBJ7.p8`) in **Ruella iOS** settings, copy RevenueCat's App Store Server Notifications V2 URL into App Store Connect, and toggle **Apple Consumption API → ON** (prevents refund fraud on spent Credits).
+- [x] `[CLI/Agent]` **Direct Store Billing (No RevenueCat — Dyt Tabak Pattern):**
+  - Replaced `purchases_flutter` with official Flutter `in_app_purchase` (Play Billing + StoreKit 2), passing deterministic UUID v5 `billingAccountToken` (`obfuscatedAccountId` / `appAccountToken`).
+  - Added pure-Go stdlib clients ([play_client.go](file:///home/myusuf/Projects/Gardrop/server/internal/billing/play_client.go), [apple_client.go](file:///home/myusuf/Projects/Gardrop/server/internal/billing/apple_client.go), [direct_store.go](file:///home/myusuf/Projects/Gardrop/server/internal/billing/direct_store.go)) with zero new `server/go.mod` deps:
+    - Client verification: `POST /api/billing/verify/play` (acknowledges subscriptions, consumes credit packs, stops superseded renewals) & `POST /api/billing/verify/apple`.
+    - Untrusted-hint webhooks: `POST /api/billing/play/rtdn` (Pub/Sub push subscription `ruella-play-rtdn-push`) & `POST /api/billing/apple/notifications` (includes automatic **Apple Consumption API** `PUT /inApps/v1/transactions/consumption/{txId}` replies for `CONSUMPTION_REQUEST`).
+    - Daily backstop sync: `POST /api/internal/billing-sync` (Cloud Scheduler `ruella-billing-sync`, `0 4 * * *` UTC).
+- [ ] `[Manual]` Final 2 Store Console URL pastes (no RevenueCat dashboard needed!):
+  - **Play Console → Monetize with Play → Monetization setup → Real-time developer notifications:** paste `projects/ruella-prod/topics/ruella-play-rtdn`
+  - **App Store Connect → Ruella → General → App Information → App Store Server Notifications (Production & Sandbox URL):** paste `https://ruella-api-lcja37oraa-ew.a.run.app/api/billing/apple/notifications`
 
 ---
 

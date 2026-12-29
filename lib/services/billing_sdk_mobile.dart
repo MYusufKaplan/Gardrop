@@ -1,26 +1,37 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 
+import 'api_service.dart';
 import 'billing_sdk_types.dart';
 
-const String _rcAndroidKey = String.fromEnvironment('REVENUECAT_ANDROID_KEY');
-const String _rcIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
+const Set<String> _allProductIds = <String>{
+  'ruella_plus_monthly',
+  'ruella_plus_annual',
+  'ruella_credits_20',
+  'ruella_credits_60',
+  'ruella_credits_150',
+};
 
-bool _configured = false;
-String? _configuredUid;
-Map<String, Package> _packagesByProductId = {};
+const Set<String> _consumableProductIds = <String>{
+  'ruella_credits_20',
+  'ruella_credits_60',
+  'ruella_credits_150',
+};
 
-String _platformKey() {
-  if (Platform.isAndroid) return _rcAndroidKey.trim();
-  if (Platform.isIOS) return _rcIosKey.trim();
-  return '';
-}
-
-bool get billingSdkIsConfigured => _platformKey().isNotEmpty;
+bool _available = false;
+String _accountToken = '';
+StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
+Map<String, ProductDetails> _productsById = {};
+Completer<BillingSdkResult>? _pendingAction;
+String? _pendingProductId;
+int _restoredCount = 0;
 
 String _canonicalProductId(String raw) => raw.split(':').first.trim();
+
+bool get billingSdkIsConfigured =>
+    (Platform.isAndroid || Platform.isIOS) && _available;
 
 int _creditsForProduct(String productId) {
   switch (_canonicalProductId(productId)) {
@@ -38,62 +49,169 @@ int _creditsForProduct(String productId) {
   }
 }
 
-Future<void> billingSdkConfigureForUser(String uid) async {
-  final key = _platformKey();
-  final cleanUid = uid.trim();
-  if (key.isEmpty || cleanUid.isEmpty) return;
-
-  if (!_configured) {
-    final config = PurchasesConfiguration(key)..appUserID = cleanUid;
-    await Purchases.configure(config);
-    _configured = true;
-    _configuredUid = cleanUid;
+void _resolvePending(BillingSdkResult res, {String? matchProductId}) {
+  final completer = _pendingAction;
+  if (completer == null || completer.isCompleted) return;
+  if (matchProductId != null &&
+      _pendingProductId != null &&
+      _canonicalProductId(matchProductId) != _pendingProductId) {
     return;
   }
+  completer.complete(res);
+  _pendingAction = null;
+  _pendingProductId = null;
+}
 
-  if (_configuredUid != cleanUid) {
-    await Purchases.logIn(cleanUid);
-    _configuredUid = cleanUid;
+Future<void> _onPurchaseUpdates(List<PurchaseDetails> updates) async {
+  for (final details in updates) {
+    final pid = _canonicalProductId(details.productID);
+    switch (details.status) {
+      case PurchaseStatus.pending:
+        break;
+
+      case PurchaseStatus.canceled:
+        _resolvePending(
+          const BillingSdkResult(ok: false, cancelled: true),
+          matchProductId: pid,
+        );
+        break;
+
+      case PurchaseStatus.error:
+        _resolvePending(
+          BillingSdkResult(
+            ok: false,
+            message: details.error?.message ?? 'Satın alma tamamlanamadı.',
+          ),
+          matchProductId: pid,
+        );
+        break;
+
+      case PurchaseStatus.purchased:
+      case PurchaseStatus.restored:
+        bool verified = false;
+        String? errMsg;
+        try {
+          if (Platform.isAndroid) {
+            final token = details.verificationData.serverVerificationData.trim();
+            if (token.isNotEmpty) {
+              await ApiService.verifyPlayPurchase(
+                productId: pid,
+                purchaseToken: token,
+              );
+              verified = true;
+            } else {
+              errMsg = 'Google Play doğrulama anahtarı alınamadı.';
+            }
+          } else if (Platform.isIOS) {
+            final txId = (details.purchaseID ?? '').trim();
+            if (txId.isNotEmpty) {
+              await ApiService.verifyApplePurchase(
+                productId: pid,
+                transactionId: txId,
+              );
+              verified = true;
+            } else {
+              errMsg = 'App Store işlem numarası alınamadı.';
+            }
+          }
+        } catch (e) {
+          errMsg = e.toString().replaceFirst('Exception: ', '');
+        }
+
+        if (verified) {
+          if (details.pendingCompletePurchase) {
+            try {
+              await InAppPurchase.instance.completePurchase(details);
+            } catch (_) {}
+          }
+          if (details.status == PurchaseStatus.restored) {
+            _restoredCount++;
+          } else {
+            _resolvePending(
+              const BillingSdkResult(ok: true),
+              matchProductId: pid,
+            );
+          }
+        } else if (details.status == PurchaseStatus.purchased) {
+          _resolvePending(
+            BillingSdkResult(
+              ok: false,
+              message: errMsg ?? 'Satın alma doğrulanamadı.',
+            ),
+            matchProductId: pid,
+          );
+        }
+        break;
+    }
   }
+}
+
+Future<void> billingSdkConfigureForUser(
+  String uid, {
+  String billingAccountToken = '',
+}) async {
+  if (!Platform.isAndroid && !Platform.isIOS) return;
+  final cleanToken = billingAccountToken.trim();
+  if (cleanToken.isNotEmpty) {
+    _accountToken = cleanToken;
+  }
+  try {
+    _available = await InAppPurchase.instance.isAvailable();
+  } catch (_) {
+    _available = false;
+  }
+  if (!_available) return;
+  _purchaseSub ??= InAppPurchase.instance.purchaseStream.listen(
+    _onPurchaseUpdates,
+    onError: (Object err) {
+      _resolvePending(BillingSdkResult(ok: false, message: err.toString()));
+    },
+  );
 }
 
 Future<void> billingSdkLogOut() async {
-  if (!_configured) return;
-  try {
-    await Purchases.logOut();
-    _configuredUid = null;
-  } catch (_) {}
+  _accountToken = '';
+  _resolvePending(const BillingSdkResult(ok: false, cancelled: true));
 }
 
 Future<List<BillingPackageInfo>> billingSdkFetchOfferings() async {
-  if (!_configured) return const <BillingPackageInfo>[];
-  try {
-    final offerings = await Purchases.getOfferings();
-    final current = offerings.current;
-    if (current == null) return const <BillingPackageInfo>[];
+  if (!Platform.isAndroid && !Platform.isIOS) {
+    return const <BillingPackageInfo>[];
+  }
+  if (!_available) {
+    try {
+      _available = await InAppPurchase.instance.isAvailable();
+    } catch (_) {
+      return const <BillingPackageInfo>[];
+    }
+  }
+  if (!_available) return const <BillingPackageInfo>[];
 
-    final map = <String, Package>{};
+  try {
+    final resp = await InAppPurchase.instance.queryProductDetails(
+      _allProductIds,
+    );
+    final map = <String, ProductDetails>{};
     final out = <BillingPackageInfo>[];
-    for (final pkg in current.availablePackages) {
-      final prod = pkg.storeProduct;
-      final pid = _canonicalProductId(prod.identifier);
-      map[pid] = pkg;
-      map[prod.identifier] = pkg;
+    for (final prod in resp.productDetails) {
+      final pid = _canonicalProductId(prod.id);
+      map[pid] = prod;
+      map[prod.id] = prod;
       final isSub =
           pid == 'ruella_plus_monthly' || pid == 'ruella_plus_annual';
       out.add(
         BillingPackageInfo(
-          id: pkg.identifier,
+          id: pid,
           productId: pid,
           title: prod.title,
-          priceString: prod.priceString,
+          priceString: prod.price,
           isAnnual: pid == 'ruella_plus_annual',
           isSubscription: isSub,
           credits: _creditsForProduct(pid),
         ),
       );
     }
-    _packagesByProductId = map;
+    _productsById = map;
     return out;
   } catch (_) {
     return const <BillingPackageInfo>[];
@@ -101,58 +219,104 @@ Future<List<BillingPackageInfo>> billingSdkFetchOfferings() async {
 }
 
 Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
-  if (!_configured) {
+  if (!Platform.isAndroid && !Platform.isIOS) {
     return const BillingSdkResult(
       ok: false,
-      message: 'Mağaza abonelikleri mağaza yayınıyla aktif olacak.',
+      message: 'Satın alımlar yalnızca mobil uygulamada kullanılabilir.',
     );
   }
-  var pkg = _packagesByProductId[productId] ??
-      _packagesByProductId[_canonicalProductId(productId)];
-  if (pkg == null) {
+  final canon = _canonicalProductId(productId);
+  var details = _productsById[productId] ?? _productsById[canon];
+  if (details == null) {
     await billingSdkFetchOfferings();
-    pkg = _packagesByProductId[productId] ??
-        _packagesByProductId[_canonicalProductId(productId)];
+    details = _productsById[productId] ?? _productsById[canon];
   }
-  if (pkg == null) {
+  if (details == null) {
     return const BillingSdkResult(
       ok: false,
       message: 'Seçilen paket şu anda mağazada bulunamadı.',
     );
   }
-  try {
-    await Purchases.purchasePackage(pkg);
-    return const BillingSdkResult(ok: true);
-  } on PlatformException catch (e) {
-    final code = PurchasesErrorHelper.getErrorCode(e);
-    if (code == PurchasesErrorCode.purchaseCancelledError) {
-      return const BillingSdkResult(ok: false, cancelled: true);
-    }
-    return BillingSdkResult(
+  if (_pendingAction != null && !_pendingAction!.isCompleted) {
+    return const BillingSdkResult(
       ok: false,
-      message: e.message ?? 'Satın alma tamamlanamadı.',
+      message: 'Devam eden bir satın alma işlemi var.',
+    );
+  }
+
+  final completer = Completer<BillingSdkResult>();
+  _pendingAction = completer;
+  _pendingProductId = canon;
+
+  final param = PurchaseParam(
+    productDetails: details,
+    applicationUserName: _accountToken.isNotEmpty ? _accountToken : null,
+  );
+  try {
+    final launched = _consumableProductIds.contains(canon)
+        ? await InAppPurchase.instance.buyConsumable(
+            purchaseParam: param,
+            autoConsume: false,
+          )
+        : await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
+    if (!launched) {
+      _resolvePending(
+        const BillingSdkResult(
+          ok: false,
+          message: 'Mağaza satın alma ekranı açılamadı.',
+        ),
+      );
+    }
+    return await completer.future.timeout(
+      const Duration(minutes: 3),
+      onTimeout: () {
+        _pendingAction = null;
+        _pendingProductId = null;
+        return const BillingSdkResult(
+          ok: false,
+          message: 'İşlem zaman aşımına uğradı. Satın alımın birkaç dakika içinde hesabına yansıyabilir.',
+        );
+      },
     );
   } catch (e) {
-    return BillingSdkResult(ok: false, message: e.toString());
+    _pendingAction = null;
+    _pendingProductId = null;
+    return BillingSdkResult(
+      ok: false,
+      message: e.toString().replaceFirst('Exception: ', ''),
+    );
   }
 }
 
 Future<BillingSdkResult> billingSdkRestorePurchases() async {
-  if (!_configured) {
+  if (!Platform.isAndroid && !Platform.isIOS) {
     return const BillingSdkResult(
       ok: false,
-      message: 'Mağaza abonelikleri mağaza yayınıyla aktif olacak.',
+      message: 'Satın alımları geri yükleme yalnızca mobil uygulamada kullanılabilir.',
+    );
+  }
+  if (!_available) {
+    return const BillingSdkResult(
+      ok: false,
+      message: 'Mağaza bağlantısı kurulamadı.',
     );
   }
   try {
-    await Purchases.restorePurchases();
-    return const BillingSdkResult(ok: true);
-  } on PlatformException catch (e) {
+    _restoredCount = 0;
+    await InAppPurchase.instance.restorePurchases(
+      applicationUserName: _accountToken.isNotEmpty ? _accountToken : null,
+    );
+    await Future<void>.delayed(const Duration(seconds: 3));
     return BillingSdkResult(
-      ok: false,
-      message: e.message ?? 'Satın alımlar geri yüklenemedi.',
+      ok: true,
+      message: _restoredCount > 0
+          ? 'Satın alımlar başarıyla geri yüklendi.'
+          : 'Geri yüklenecek aktif satın alım bulunamadı.',
     );
   } catch (e) {
-    return BillingSdkResult(ok: false, message: e.toString());
+    return BillingSdkResult(
+      ok: false,
+      message: e.toString().replaceFirst('Exception: ', ''),
+    );
   }
 }

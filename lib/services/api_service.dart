@@ -629,6 +629,52 @@ class ApiService {
     throw Exception('Billing status failed: ${response.statusCode}');
   }
 
+  static Future<Map<String, dynamic>> verifyPlayPurchase({
+    required String productId,
+    required String purchaseToken,
+  }) async {
+    final response = await _post(
+      '/api/billing/verify/play',
+      body: json.encode({
+        'productId': productId,
+        'purchaseToken': purchaseToken,
+      }),
+      timeout: const Duration(seconds: 30),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+    _throwIfBillingError(response);
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'Google Play doğrulaması başarısız (${response.statusCode})',
+    );
+  }
+
+  static Future<Map<String, dynamic>> verifyApplePurchase({
+    required String productId,
+    required String transactionId,
+  }) async {
+    final response = await _post(
+      '/api/billing/verify/apple',
+      body: json.encode({
+        'productId': productId,
+        'transactionId': transactionId,
+      }),
+      timeout: const Duration(seconds: 30),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+    _throwIfBillingError(response);
+    throw Exception(
+      response.body.isNotEmpty
+          ? response.body
+          : 'App Store doğrulaması başarısız (${response.statusCode})',
+    );
+  }
+
   // ─── AI Servisleri ───
 
   static Future<Map<String, dynamic>> recreateOutfitFromImage({

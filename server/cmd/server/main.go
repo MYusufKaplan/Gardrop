@@ -89,7 +89,9 @@ func main() {
 	r.Post("/api/login", handlers.LoginAPI)
 	r.Post("/api/session", h.SessionAPI)
 	r.Get("/api/logout", handlers.LogoutAPI)
-	r.Post("/api/webhooks/revenuecat", h.RevenueCatWebhookAPI)
+	r.Post("/api/billing/play/rtdn", h.PlayRTDNWebhookAPI)
+	r.Post("/api/billing/apple/notifications", h.AppleNotificationsAPI)
+	r.Post("/api/internal/billing-sync", h.BillingSyncAPI)
 
 	// Image serving (supports legacy flat UUIDs and users/<uid>/<file>; supports ?thumb=1)
 	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +123,8 @@ func main() {
 	// Protected API
 	r.Get("/api/me", h.MeAPI)
 	r.Get("/api/billing/status", h.BillingStatusAPI)
+	r.Post("/api/billing/verify/play", h.VerifyPlayPurchaseAPI)
+	r.Post("/api/billing/verify/apple", h.VerifyApplePurchaseAPI)
 	r.Delete("/api/account", h.DeleteAccount)
 	r.With(authmw.RequireAdmin).Get("/admin", h.AdminDashboardPage)
 	r.With(authmw.RequireAdmin).Get("/api/admin/ai-usage", h.AdminAIUsageAPI)

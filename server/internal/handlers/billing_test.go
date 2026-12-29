@@ -66,42 +66,56 @@ func TestBillingStatusAndWebhookHTTP(t *testing.T) {
 		t.Fatalf("unexpected status: %+v", st)
 	}
 
-	// 2. Webhook fails closed 503 when secret unset
-	t.Setenv("REVENUECAT_WEBHOOK_SECRET", "")
+	// 2. Play RTDN fails closed 503 when token unset, 401 on wrong token, 204 on testNotification
+	t.Setenv("PLAY_RTDN_PUSH_TOKEN", "")
 	rr = httptest.NewRecorder()
-	h.RevenueCatWebhookAPI(rr, httptest.NewRequest(http.MethodPost, "/api/webhooks/revenuecat", bytes.NewBufferString(`{}`)))
+	h.PlayRTDNWebhookAPI(rr, httptest.NewRequest(http.MethodPost, "/api/billing/play/rtdn", bytes.NewBufferString(`{}`)))
 	if rr.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 without secret, got %d", rr.Code)
+		t.Fatalf("expected 503 without RTDN token, got %d", rr.Code)
 	}
 
-	// 3. Webhook rejects bad bearer with 401
-	t.Setenv("REVENUECAT_WEBHOOK_SECRET", "top-secret")
-	badReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/revenuecat", bytes.NewBufferString(`{}`))
-	badReq.Header.Set("Authorization", "Bearer wrong")
+	t.Setenv("PLAY_RTDN_PUSH_TOKEN", "rtdn-secret")
 	rr = httptest.NewRecorder()
-	h.RevenueCatWebhookAPI(rr, badReq)
+	h.PlayRTDNWebhookAPI(rr, httptest.NewRequest(http.MethodPost, "/api/billing/play/rtdn?token=wrong", bytes.NewBufferString(`{}`)))
 	if rr.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401 for wrong secret, got %d", rr.Code)
+		t.Fatalf("expected 401 for wrong RTDN token, got %d", rr.Code)
 	}
 
-	// 4. Valid pack webhook applies once and deduplicates on replay
-	body := `{"event":{"id":"wh-1","type":"NON_RENEWING_PURCHASE","app_user_id":"u-http","product_id":"ruella_credits_20","store":"PLAY_STORE"}}`
-	okReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/revenuecat", bytes.NewBufferString(body))
-	okReq.Header.Set("Authorization", "Bearer top-secret")
+	rtdnBody := `{"message":{"messageId":"m1","data":"eyJwYWNrYWdlTmFtZSI6ImFwcC5ydWVsbGEubW9iaWxlIiwidGVzdE5vdGlmaWNhdGlvbiI6eyJ2ZXJzaW9uIjoiMS4wIn19"}}`
 	rr = httptest.NewRecorder()
-	h.RevenueCatWebhookAPI(rr, okReq)
+	h.PlayRTDNWebhookAPI(rr, httptest.NewRequest(http.MethodPost, "/api/billing/play/rtdn?token=rtdn-secret", bytes.NewBufferString(rtdnBody)))
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 for valid RTDN testNotification, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	// 3. Apple Notifications returns 200 on unreadable/empty body
+	rr = httptest.NewRecorder()
+	h.AppleNotificationsAPI(rr, httptest.NewRequest(http.MethodPost, "/api/billing/apple/notifications", bytes.NewBufferString(`{"signedPayload":""}`)))
 	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200 webhook, got %d: %s", rr.Code, rr.Body.String())
+		t.Fatalf("expected 200 on empty apple notification, got %d", rr.Code)
 	}
 
-	replayReq := httptest.NewRequest(http.MethodPost, "/api/webhooks/revenuecat", bytes.NewBufferString(body))
-	replayReq.Header.Set("Authorization", "Bearer top-secret")
+	// 4. Daily BillingSync fails closed 503 / 401 / 200
+	t.Setenv("BILLING_SYNC_SECRET", "")
 	rr = httptest.NewRecorder()
-	h.RevenueCatWebhookAPI(rr, replayReq)
-	var whResp map[string]any
-	_ = json.Unmarshal(rr.Body.Bytes(), &whResp)
-	if whResp["applied"] != false {
-		t.Fatalf("expected duplicate webhook applied=false, got %v", whResp)
+	h.BillingSyncAPI(rr, httptest.NewRequest(http.MethodPost, "/api/internal/billing-sync", nil))
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 without sync secret, got %d", rr.Code)
+	}
+	t.Setenv("BILLING_SYNC_SECRET", "sync-secret")
+	badSync := httptest.NewRequest(http.MethodPost, "/api/internal/billing-sync", nil)
+	badSync.Header.Set("Authorization", "Bearer nope")
+	rr = httptest.NewRecorder()
+	h.BillingSyncAPI(rr, badSync)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong sync secret, got %d", rr.Code)
+	}
+	okSync := httptest.NewRequest(http.MethodPost, "/api/internal/billing-sync", nil)
+	okSync.Header.Set("Authorization", "Bearer sync-secret")
+	rr = httptest.NewRecorder()
+	h.BillingSyncAPI(rr, okSync)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 for valid sync, got %d: %s", rr.Code, rr.Body.String())
 	}
 
 	// 5. Admin grant complimentary Plus + check /api/admin/ai-usage billing block
@@ -120,7 +134,7 @@ func TestBillingStatusAndWebhookHTTP(t *testing.T) {
 	}
 	var usageResp adminAIUsageResponse
 	_ = json.Unmarshal(rr.Body.Bytes(), &usageResp)
-	if usageResp.Billing == nil || usageResp.Billing.ComplimentaryPlusUsers != 1 || usageResp.Billing.TotalCreditLiabilityCount != 27 {
+	if usageResp.Billing == nil || usageResp.Billing.ComplimentaryPlusUsers != 1 || usageResp.Billing.TotalCreditLiabilityCount != 7 {
 		t.Fatalf("unexpected admin billing summary: %+v", usageResp.Billing)
 	}
 }

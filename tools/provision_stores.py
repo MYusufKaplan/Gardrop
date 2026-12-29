@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""Idempotent store & RevenueCat provisioning tool for Ruella (app.ruella.mobile).
+"""Idempotent store provisioning tool for Ruella (app.ruella.mobile).
 
 Reads credentials ONLY from outside the repo:
   - ~/.appstoreconnect/AuthKey_66Z864RBJ7.p8
-  - ~/.appstoreconnect/SubscriptionKey_9GA6HJJS27.p8
   - ~/.config/ruella/play-publisher-key.json
-  - ~/.config/ruella/revenuecat-v2.key
-  - ~/.config/ruella/revenuecat-webhook.secret (auto-generated if missing)
 
 Never prints secret material. Safe to re-run repeatedly.
 
 Usage:
-  python3 tools/provision_stores.py [--only asc|play|rc|all] [--dry-run]
+  python3 tools/provision_stores.py [--only asc|play|all] [--dry-run]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import secrets
 import sys
 import time
 import urllib.error
@@ -38,16 +33,10 @@ ASC_APP_ID = "6853576351"
 ASC_ISSUER_ID = "7b7cefed-56e0-4e63-b069-c89ea49b2407"
 ASC_KEY_ID = "66Z864RBJ7"
 APPLE_TEAM_ID = "5544F3J493"
-RC_PROJECT_ID = "proj34088218"
-RC_ENTITLEMENT_ID = "entl2291dd5cbb"  # ruella_plus
-RC_OFFERING_ID = "ofrngc71977bf99"  # default (is_current: true)
-WEBHOOK_URL = "https://ruella-api-lcja37oraa-ew.a.run.app/api/webhooks/revenuecat"
 
 HOME = Path.home()
 ASC_KEY_PATH = HOME / ".appstoreconnect" / f"AuthKey_{ASC_KEY_ID}.p8"
 PLAY_KEY_PATH = HOME / ".config" / "ruella" / "play-publisher-key.json"
-RC_KEY_PATH = HOME / ".config" / "ruella" / "revenuecat-v2.key"
-RC_WEBHOOK_SECRET_PATH = HOME / ".config" / "ruella" / "revenuecat-webhook.secret"
 
 SUB_GROUP_REF_NAME = "Ruella Plus"
 
@@ -1005,260 +994,9 @@ def provision_play(dry_run: bool) -> dict[str, Any]:
     return summary
 
 
-# ==============================================================================
-# REVENUECAT REST API v2
-# ==============================================================================
-
-
-class RcClient:
-    BASE = f"https://api.revenuecat.com/v2/projects/{RC_PROJECT_ID}"
-
-    def __init__(self, dry_run: bool = False):
-        self.dry_run = dry_run
-        self._key = RC_KEY_PATH.read_text(encoding="utf-8").strip()
-
-    def req(self, method: str, path: str, payload: Any = None) -> tuple[int, Any]:
-        if self.dry_run and method != "GET":
-            print(f"    [DRY-RUN RC {method}] {path}")
-            return 200, {"id": f"dry-{path.split('/')[-1]}"}
-        return http_json(method, self.BASE + path, {"Authorization": f"Bearer {self._key}"}, payload)
-
-    def list_all(self, path: str) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        next_url: str | None = self.BASE + path
-        while next_url:
-            _, body = http_json("GET", next_url, {"Authorization": f"Bearer {self._key}"})
-            items.extend(body.get("items", []))
-            next_url = body.get("next_page")
-        return items
-
-
-def provision_rc(dry_run: bool) -> dict[str, Any]:
-    print("\n=== REVENUECAT V2 ===")
-    rc = RcClient(dry_run=dry_run)
-    summary: dict[str, Any] = {
-        "project_id": RC_PROJECT_ID,
-        "apps": {},
-        "public_sdk_keys": {},
-        "products": {},
-        "entitlement_id": RC_ENTITLEMENT_ID,
-        "entitlement_attached_products": [],
-        "offering_id": RC_OFFERING_ID,
-        "packages": {},
-        "webhook": None,
-        "notes": [],
-    }
-
-    # 1. Apps
-    apps = rc.list_all("/apps")
-    play_app = next(
-        (a for a in apps if a.get("type") == "play_store" and a.get("play_store", {}).get("package_name") == PACKAGE_NAME),
-        None,
-    )
-    if not play_app:
-        print(f"  Creating play_store app ({PACKAGE_NAME})...")
-        _, play_app = rc.req(
-            "POST",
-            "/apps",
-            {"name": "Ruella Android", "type": "play_store", "play_store": {"package_name": PACKAGE_NAME}},
-        )
-    else:
-        print(f"  Found play_store app: {play_app['id']}")
-
-    ios_app = next(
-        (a for a in apps if a.get("type") == "app_store" and a.get("app_store", {}).get("bundle_id") == BUNDLE_ID),
-        None,
-    )
-    if not ios_app:
-        print(f"  Creating app_store app ({BUNDLE_ID})...")
-        _, ios_app = rc.req(
-            "POST",
-            "/apps",
-            {"name": "Ruella iOS", "type": "app_store", "app_store": {"bundle_id": BUNDLE_ID}},
-        )
-    else:
-        print(f"  Found app_store app: {ios_app['id']}")
-
-    summary["apps"] = {
-        "play_store": play_app["id"],
-        "app_store": ios_app["id"],
-    }
-
-    # Note app object keys (non-secret) so we know whether credential fields exist in V2 API
-    summary["notes"].append(f"play_store_keys={sorted(play_app.get('play_store', {}).keys())}")
-    summary["notes"].append(f"app_store_keys={sorted(ios_app.get('app_store', {}).keys())}")
-
-    # Public SDK keys (safe to record & print)
-    for label, app_obj in (("android", play_app), ("ios", ios_app)):
-        if dry_run and str(app_obj["id"]).startswith("dry-"):
-            continue
-        keys = rc.list_all(f"/apps/{app_obj['id']}/public_api_keys")
-        prod_keys = [k["key"] for k in keys if k.get("key")]
-        if prod_keys:
-            summary["public_sdk_keys"][label] = prod_keys[0]
-            print(f"  Public SDK key ({label}): {prod_keys[0]}")
-
-    # 2. Products (5 Play + 5 iOS = 10)
-    existing_prods = rc.list_all("/products")
-    prods_by_key = {(p["app_id"], p["store_identifier"]): p for p in existing_prods}
-
-    def ensure_product(app_id: str, store_id: str, ptype_candidates: list[str], display_name: str) -> dict[str, Any]:
-        found = prods_by_key.get((app_id, store_id))
-        if found:
-            print(f"  Found product {store_id} ({found['id']})")
-            return found
-        last_err: HttpError | None = None
-        for ptype in ptype_candidates:
-            try:
-                print(f"  Creating product {store_id} (app={app_id}, type={ptype})...")
-                _, created = rc.req(
-                    "POST",
-                    "/products",
-                    {
-                        "app_id": app_id,
-                        "store_identifier": store_id,
-                        "type": ptype,
-                        "display_name": display_name,
-                    },
-                )
-                prods_by_key[(app_id, store_id)] = created
-                return created
-            except HttpError as e:
-                last_err = e
-                if e.status in (400, 422) and "type" in e.body.lower():
-                    continue
-                raise
-        assert last_err is not None
-        raise last_err
-
-    sub_prod_ids: list[str] = []
-    pkg_products: dict[str, list[str]] = {}
-
-    for spec in SUBSCRIPTIONS:
-        p_store_id = f"{spec['product_id']}:{spec['base_plan_id']}"
-        i_store_id = spec["product_id"]
-        p_prod = ensure_product(play_app["id"], p_store_id, ["subscription"], spec["rc_display_name"])
-        i_prod = ensure_product(ios_app["id"], i_store_id, ["subscription"], spec["rc_display_name"])
-        sub_prod_ids.extend([p_prod["id"], i_prod["id"]])
-        pkg_products[spec["rc_pkg_key"]] = [p_prod["id"], i_prod["id"]]
-        summary["products"][f"play:{p_store_id}"] = p_prod["id"]
-        summary["products"][f"ios:{i_store_id}"] = i_prod["id"]
-
-    for spec in CONSUMABLES:
-        sid = spec["product_id"]
-        p_prod = ensure_product(play_app["id"], sid, ["consumable", "one_time"], spec["rc_display_name"])
-        i_prod = ensure_product(ios_app["id"], sid, ["consumable", "one_time"], spec["rc_display_name"])
-        pkg_products[spec["rc_pkg_key"]] = [p_prod["id"], i_prod["id"]]
-        summary["products"][f"play:{sid}"] = p_prod["id"]
-        summary["products"][f"ios:{sid}"] = i_prod["id"]
-
-    # 3. Attach ONLY the 4 subscriptions to entitlement `ruella_plus`
-    ent_prods = rc.list_all(f"/entitlements/{RC_ENTITLEMENT_ID}/products")
-    ent_prod_ids = {p["id"] for p in ent_prods}
-    to_attach_ent = [pid for pid in sub_prod_ids if pid not in ent_prod_ids]
-    if to_attach_ent:
-        print(f"  Attaching {len(to_attach_ent)} subscription products to entitlement {RC_ENTITLEMENT_ID}...")
-        rc.req("POST", f"/entitlements/{RC_ENTITLEMENT_ID}/actions/attach_products", {"product_ids": to_attach_ent})
-    else:
-        print(f"  All 4 subscription products already attached to entitlement {RC_ENTITLEMENT_ID}")
-    summary["entitlement_attached_products"] = sub_prod_ids
-
-    # 4. Offering `default` packages (5 total)
-    existing_pkgs = rc.list_all(f"/offerings/{RC_OFFERING_ID}/packages")
-    pkgs_by_key = {p["lookup_key"]: p for p in existing_pkgs}
-
-    all_specs = SUBSCRIPTIONS + CONSUMABLES
-    for spec in all_specs:
-        lkey = spec["rc_pkg_key"]
-        pkg = pkgs_by_key.get(lkey)
-        if not pkg:
-            print(f"  Creating package '{lkey}' in offering {RC_OFFERING_ID}...")
-            _, pkg = rc.req(
-                "POST",
-                f"/offerings/{RC_OFFERING_ID}/packages",
-                {
-                    "lookup_key": lkey,
-                    "display_name": spec["rc_pkg_display"],
-                    "position": spec["rc_position"],
-                },
-            )
-            pkgs_by_key[lkey] = pkg
-        else:
-            print(f"  Found package '{lkey}' ({pkg['id']})")
-
-        pkg_id = pkg["id"]
-        summary["packages"][lkey] = pkg_id
-        desired_pids = pkg_products[lkey]
-        if not (dry_run and str(pkg_id).startswith("dry-")):
-            attached = rc.list_all(f"/packages/{pkg_id}/products")
-            attached_ids = {
-                (p["product"]["id"] if isinstance(p.get("product"), dict) else p["id"])
-                for p in attached
-            }
-            missing = [pid for pid in desired_pids if pid not in attached_ids]
-            if missing:
-                print(f"    Attaching {len(missing)} products to package '{lkey}'...")
-                rc.req(
-                    "POST",
-                    f"/packages/{pkg_id}/actions/attach_products",
-                    {
-                        "products": [
-                            {"product_id": pid, "eligibility_criteria": "all"} for pid in missing
-                        ]
-                    },
-                )
-            else:
-                print(f"    Products already attached to package '{lkey}'")
-
-    # 5. Webhook integration
-    wh_secret = ensure_webhook_secret()
-    existing_wh = rc.list_all("/integrations/webhooks")
-    wh = next((w for w in existing_wh if w.get("url") == WEBHOOK_URL), None)
-    if not wh:
-        print(f"  Creating webhook integration -> {WEBHOOK_URL}...")
-        try:
-            _, wh = rc.req(
-                "POST",
-                "/integrations/webhooks",
-                {
-                    "name": "Ruella Cloud Run API",
-                    "url": WEBHOOK_URL,
-                    "authorization_header": f"Bearer {wh_secret}",
-                },
-            )
-        except HttpError as e:
-            if e.status in (400, 422) and "environment" in e.body.lower():
-                _, wh = rc.req(
-                    "POST",
-                    "/integrations/webhooks",
-                    {
-                        "name": "Ruella Cloud Run API",
-                        "url": WEBHOOK_URL,
-                        "authorization_header": f"Bearer {wh_secret}",
-                        "environment": "both",
-                    },
-                )
-            else:
-                print(f"    [RC WEBHOOK ERROR] HTTP {e.status}: {e.body}")
-                summary["notes"].append(f"webhook_error={e.status}:{e.body}")
-                wh = None
-    else:
-        print(f"  Found existing webhook integration: {wh.get('id')}")
-
-    if wh:
-        summary["webhook"] = {
-            "id": wh.get("id"),
-            "name": wh.get("name"),
-            "url": wh.get("url"),
-            "environment": wh.get("environment"),
-        }
-
-    return summary
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Provision Ruella store SKUs and RevenueCat V2.")
-    parser.add_argument("--only", choices=("asc", "play", "rc", "all"), default="all")
+    parser = argparse.ArgumentParser(description="Provision Ruella App Store and Google Play SKUs.")
+    parser.add_argument("--only", choices=("asc", "play", "all"), default="all")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--summary-out", default="")
     args = parser.parse_args()
@@ -1280,14 +1018,6 @@ def main() -> int:
         except HttpError as e:
             print(f"\n[PLAY FAILED] {e}")
             out["play_error"] = {"status": e.status, "body": e.body}
-            rc_exit = 1
-
-    if args.only in ("rc", "all"):
-        try:
-            out["rc"] = provision_rc(args.dry_run)
-        except HttpError as e:
-            print(f"\n[RC FAILED] {e}")
-            out["rc_error"] = {"status": e.status, "body": e.body}
             rc_exit = 1
 
     print("\n=== SUMMARY JSON (NO SECRETS) ===")

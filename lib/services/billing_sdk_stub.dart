@@ -2,7 +2,10 @@ import 'billing_sdk_types.dart';
 
 bool get billingSdkIsConfigured => false;
 
-Future<void> billingSdkConfigureForUser(String uid) async {}
+Future<void> billingSdkConfigureForUser(
+  String uid, {
+  String billingAccountToken = '',
+}) async {}
 
 Future<void> billingSdkLogOut() async {}
 

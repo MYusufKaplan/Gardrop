@@ -26,7 +26,7 @@ class BillingQuota {
 }
 
 /// Manages Ruella Plus subscription state, Credit balances, welcome drip progress,
-/// monthly fair-use quotas, and localized RevenueCat store packages.
+/// monthly fair-use quotas, and localized App Store / Google Play products.
 class BillingProvider extends ChangeNotifier {
   String _plan = 'free';
   String _enforcementMode = 'off';
@@ -37,6 +37,7 @@ class BillingProvider extends ChangeNotifier {
   int _welcomeStage = 0;
   int _itemsNeededForBonus = 0;
   bool _bulkUploadAllowed = false;
+  String _billingAccountToken = '';
   Map<String, BillingQuota> _quotas = {};
   List<BillingPackageInfo> _packages = const [];
   bool _loading = false;
@@ -100,6 +101,7 @@ class BillingProvider extends ChangeNotifier {
     _welcomeStage = (data['welcomeStage'] as num?)?.toInt() ?? 0;
     _itemsNeededForBonus = (data['itemsNeededForBonus'] as num?)?.toInt() ?? 0;
     _bulkUploadAllowed = (data['bulkUploadAllowed'] as bool?) ?? isPlus;
+    _billingAccountToken = (data['billingAccountToken'] as String?) ?? '';
 
     final rawQuotas = data['quotas'];
     if (rawQuotas is Map<String, dynamic>) {
@@ -130,12 +132,15 @@ class BillingProvider extends ChangeNotifier {
   }
 
   Future<void> syncUser(String uid) async {
+    await load();
     if (uid.trim().isNotEmpty) {
       try {
-        await BillingSdk.configureForUser(uid);
+        await BillingSdk.configureForUser(
+          uid,
+          billingAccountToken: _billingAccountToken,
+        );
       } catch (_) {}
     }
-    await load();
     try {
       final fetched = await BillingSdk.fetchOfferings();
       if (fetched.isNotEmpty) {
@@ -171,6 +176,7 @@ class BillingProvider extends ChangeNotifier {
     _welcomeStage = 0;
     _itemsNeededForBonus = 0;
     _bulkUploadAllowed = false;
+    _billingAccountToken = '';
     _quotas = {};
     _packages = const [];
     _loading = false;
