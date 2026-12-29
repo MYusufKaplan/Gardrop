@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "48930937076",
+    "project_id": "ruella-prod",
+    "storage_bucket": "ruella-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48930937076:android:e2b9bdc2182a0aaf2766a1",
+        "android_client_info": {
+          "package_name": "app.ruella.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "48930937076-276io09keo9iko1ncf79suqiqdtloc9j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.ruella.mobile",
+            "certificate_hash": "ca825bcfc847169faf7448774ef48c3cab40c86c"
+          }
+        },
+        {
+          "client_id": "48930937076-elll1fp3hpq9p4ibbpvshgr1tqokuc06.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9vXGYJOsbfu53604gOPCFqw_3qseWNJk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "48930937076-elll1fp3hpq9p4ibbpvshgr1tqokuc06.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "48930937076-u40gpjrusr3o2u08l2dkkphsknmpqtve.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.ruella.mobile"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

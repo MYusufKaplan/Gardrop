@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -182,11 +181,11 @@ func (h *Handler) loadOwnedWardrobe(owner string) ([]ClothingItem, error) {
 }
 
 func (h *Handler) readUploadedImage(imagePath string) ([]byte, string, error) {
-	clean := filepath.Base(strings.TrimSpace(imagePath))
-	if clean == "" || clean == "." || clean == ".." {
+	fullPath, _, ok := ResolveUploadPath(h.uploadsDir, imagePath)
+	if !ok {
 		return nil, "", fmt.Errorf("invalid image path")
 	}
-	data, err := os.ReadFile(filepath.Join(h.uploadsDir, clean))
+	data, err := os.ReadFile(fullPath)
 	if err != nil {
 		return nil, "", err
 	}
@@ -827,7 +826,7 @@ func (h *Handler) downloadImageToUploads(r *http.Request, client *http.Client, i
 		return ""
 	}
 
-	filename, err := saveCompressedAndThumb(h.uploadsDir, ext, data)
+	filename, err := saveCompressedAndThumbForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, data)
 	if err != nil {
 		return ""
 	}

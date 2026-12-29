@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "site": "ruella-prod",
+    "public": "site",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ]
+  }
+}

@@ -3,6 +3,9 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"os"
+	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -122,6 +125,21 @@ func createTables(db *sql.DB) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_usage_owner_time ON ai_usage_events(owner, created_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_usage_feature_time ON ai_usage_events(feature, created_at)`,
+		`CREATE TABLE IF NOT EXISTS users (
+			uid TEXT PRIMARY KEY,
+			email TEXT NOT NULL DEFAULT '',
+			display_name TEXT NOT NULL DEFAULT '',
+			provider TEXT NOT NULL DEFAULT '',
+			role TEXT NOT NULL DEFAULT 'user',
+			plan TEXT NOT NULL DEFAULT 'free',
+			created_at TEXT NOT NULL,
+			last_seen_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS legacy_owner_migrations (
+			legacy_owner TEXT PRIMARY KEY,
+			new_uid TEXT NOT NULL,
+			migrated_at TEXT NOT NULL
+		)`,
 	}
 
 	for _, stmt := range statements {
@@ -148,13 +166,176 @@ func createTables(db *sql.DB) error {
 		db.Exec(m) // ignore "duplicate column" errors
 	}
 
-	// Assign unowned data to 'yusuf' (seed data migration)
-	db.Exec("UPDATE clothing_items SET owner = 'yusuf' WHERE owner = ''")
-	db.Exec("UPDATE outfits SET owner = 'yusuf' WHERE owner = ''")
-	db.Exec("UPDATE calendar_entries SET owner = 'yusuf' WHERE owner = ''")
-	db.Exec("UPDATE custom_colors SET owner = 'yusuf' WHERE owner = ''")
-	db.Exec("UPDATE custom_patterns SET owner = 'yusuf' WHERE owner = ''")
-	db.Exec("UPDATE custom_categories SET owner = 'yusuf' WHERE owner = ''")
+	// Assign unowned data to 'yusuf' only in legacy (non-Firebase) mode.
+	authMode := strings.ToLower(strings.TrimSpace(os.Getenv("AUTH_MODE")))
+	isFirebase := authMode == "firebase" || (authMode == "" && strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")) != "")
+	if !isFirebase {
+		db.Exec("UPDATE clothing_items SET owner = 'yusuf' WHERE owner = ''")
+		db.Exec("UPDATE outfits SET owner = 'yusuf' WHERE owner = ''")
+		db.Exec("UPDATE calendar_entries SET owner = 'yusuf' WHERE owner = ''")
+		db.Exec("UPDATE custom_colors SET owner = 'yusuf' WHERE owner = ''")
+		db.Exec("UPDATE custom_patterns SET owner = 'yusuf' WHERE owner = ''")
+		db.Exec("UPDATE custom_categories SET owner = 'yusuf' WHERE owner = ''")
+	}
 
 	return nil
+}
+
+// UserRecord represents a Firebase-authenticated user profile stored locally.
+type UserRecord struct {
+	UID         string
+	Email       string
+	DisplayName string
+	Provider    string
+	Role        string
+	Plan        string
+	CreatedAt   string
+	LastSeenAt  string
+}
+
+// UpsertUser inserts a user record or updates mutable identity metadata while
+// preserving existing role, plan, and created_at values.
+func UpsertUser(db *sql.DB, u UserRecord) error {
+	if db == nil {
+		return nil
+	}
+	uid := strings.TrimSpace(u.UID)
+	if uid == "" {
+		return fmt.Errorf("empty user uid")
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	role := strings.TrimSpace(u.Role)
+	if role == "" {
+		role = "user"
+	}
+	plan := strings.TrimSpace(u.Plan)
+	if plan == "" {
+		plan = "free"
+	}
+	createdAt := strings.TrimSpace(u.CreatedAt)
+	if createdAt == "" {
+		createdAt = now
+	}
+	lastSeenAt := strings.TrimSpace(u.LastSeenAt)
+	if lastSeenAt == "" {
+		lastSeenAt = now
+	}
+
+	_, err := db.Exec(`INSERT INTO users (uid, email, display_name, provider, role, plan, created_at, last_seen_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(uid) DO UPDATE SET
+			email = CASE WHEN excluded.email != '' THEN excluded.email ELSE users.email END,
+			display_name = CASE WHEN excluded.display_name != '' THEN excluded.display_name ELSE users.display_name END,
+			provider = CASE WHEN excluded.provider != '' THEN excluded.provider ELSE users.provider END,
+			last_seen_at = excluded.last_seen_at`,
+		uid,
+		strings.TrimSpace(u.Email),
+		strings.TrimSpace(u.DisplayName),
+		strings.TrimSpace(u.Provider),
+		role,
+		plan,
+		createdAt,
+		lastSeenAt,
+	)
+	return err
+}
+
+// GetUser fetches a user record by UID, returning (nil, nil) if not found.
+func GetUser(db *sql.DB, uid string) (*UserRecord, error) {
+	if db == nil {
+		return nil, nil
+	}
+	var u UserRecord
+	err := db.QueryRow(`SELECT uid, email, display_name, provider, role, plan, created_at, last_seen_at
+		FROM users WHERE uid = ?`, strings.TrimSpace(uid)).Scan(
+		&u.UID, &u.Email, &u.DisplayName, &u.Provider, &u.Role, &u.Plan, &u.CreatedAt, &u.LastSeenAt,
+	)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// MigrateLegacyOwner atomically remaps all records belonging to legacyOwner
+// (e.g. "yusra") onto the user's immutable Firebase UID. It is idempotent and
+// records completion in legacy_owner_migrations so it runs at most once.
+func MigrateLegacyOwner(db *sql.DB, legacyOwner, newUID string) (bool, error) {
+	if db == nil {
+		return false, nil
+	}
+	legacyOwner = strings.TrimSpace(legacyOwner)
+	newUID = strings.TrimSpace(newUID)
+	if legacyOwner == "" || newUID == "" || legacyOwner == newUID {
+		return false, nil
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return false, fmt.Errorf("begin legacy migration tx: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	var exists int
+	err = tx.QueryRow(`SELECT 1 FROM legacy_owner_migrations WHERE legacy_owner = ?`, legacyOwner).Scan(&exists)
+	if err == nil {
+		return false, nil
+	}
+	if err != sql.ErrNoRows {
+		return false, fmt.Errorf("check legacy migration: %w", err)
+	}
+
+	simpleTables := []string{
+		"clothing_items",
+		"outfits",
+		"calendar_entries",
+		"ai_usage_events",
+	}
+	for _, tbl := range simpleTables {
+		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s SET owner = ? WHERE owner = ?`, tbl), newUID, legacyOwner); err != nil {
+			return false, fmt.Errorf("migrate %s: %w", tbl, err)
+		}
+	}
+
+	uniqueTagTables := []string{
+		"custom_colors",
+		"custom_patterns",
+		"custom_categories",
+	}
+	for _, tbl := range uniqueTagTables {
+		if _, err := tx.Exec(fmt.Sprintf(`UPDATE OR IGNORE %s SET owner = ? WHERE owner = ?`, tbl), newUID, legacyOwner); err != nil {
+			return false, fmt.Errorf("migrate %s: %w", tbl, err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`DELETE FROM %s WHERE owner = ?`, tbl), legacyOwner); err != nil {
+			return false, fmt.Errorf("cleanup duplicate %s: %w", tbl, err)
+		}
+	}
+
+	var hasSettings int
+	sErr := tx.QueryRow(`SELECT 1 FROM user_settings WHERE owner = ?`, legacyOwner).Scan(&hasSettings)
+	if sErr == nil {
+		if _, err := tx.Exec(`DELETE FROM user_settings WHERE owner = ?`, newUID); err != nil {
+			return false, fmt.Errorf("clear target user_settings: %w", err)
+		}
+		if _, err := tx.Exec(`UPDATE user_settings SET owner = ? WHERE owner = ?`, newUID, legacyOwner); err != nil {
+			return false, fmt.Errorf("migrate user_settings: %w", err)
+		}
+	} else if sErr != sql.ErrNoRows {
+		return false, fmt.Errorf("check legacy user_settings: %w", sErr)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, err := tx.Exec(`INSERT INTO legacy_owner_migrations (legacy_owner, new_uid, migrated_at) VALUES (?, ?, ?)`,
+		legacyOwner, newUID, now); err != nil {
+		return false, fmt.Errorf("record legacy migration: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("commit legacy migration tx: %w", err)
+	}
+	return true, nil
 }

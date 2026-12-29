@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/custom_tags_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/backup_service.dart';
+import '../../services/legal_urls.dart';
 import '../../services/reminder_service.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/server_image.dart';
@@ -41,11 +44,105 @@ class _SettingsScreenState extends State<SettingsScreen> {
         item.occasions.isEmpty;
   }
 
+  String _providerLabel(String? provider) {
+    switch (provider) {
+      case 'google.com':
+        return 'Google ile bağlı';
+      case 'apple.com':
+        return 'Apple ile bağlı';
+      default:
+        return 'Aktif oturum';
+    }
+  }
+
+  void _resetAllDataProviders() {
+    try {
+      context.read<WardrobeProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<OutfitProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<CalendarProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<CustomTagsProvider>().reset();
+    } catch (_) {}
+  }
+
+  Future<void> _openLegalUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  Future<void> _confirmAndDeleteAccount() async {
+    final cs = Theme.of(context).colorScheme;
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hesabını silmek istiyor musun?'),
+        content: const Text(
+          'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: cs.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Devam Et'),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => const _ConfirmDeleteStep2Dialog(),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<AuthProvider>().deleteAccount();
+      if (!mounted) return;
+      _resetAllDataProviders();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Hesap silinemedi: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final wardrobe = context.watch<WardrobeProvider>();
-    final username = context.watch<AuthProvider>().username?.trim() ?? '';
+    final auth = context.watch<AuthProvider>();
+    final displayName = auth.displayName?.trim() ?? '';
+    final email = auth.email?.trim() ?? '';
+    final provider = auth.provider?.trim();
+    final primaryLabel = displayName.isNotEmpty
+        ? displayName
+        : email.isNotEmpty
+            ? email
+            : provider == 'apple.com'
+                ? 'Apple Hesabı'
+                : (auth.username?.trim() ?? '');
+    final subtitleParts = <String>[
+      if (email.isNotEmpty && primaryLabel != email) email,
+      _providerLabel(provider),
+    ];
     final missingCount = wardrobe.allItems.where(_needsBackfill).length;
 
     return Scaffold(
@@ -58,31 +155,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
-                if (username.isNotEmpty) ...[
+                if (primaryLabel.isNotEmpty) ...[
                   ListTile(
                     leading: CircleAvatar(
                       backgroundColor: GardropStudioWell.defaultColor(context),
                       child: Text(
-                        username[0].toUpperCase(),
+                        primaryLabel[0].toUpperCase(),
                         style: TextStyle(
                           color: cs.onSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    title: Text('@$username'),
-                    subtitle: const Text('Aktif oturum'),
+                    title: Text(primaryLabel),
+                    subtitle: Text(subtitleParts.join(' · ')),
+                  ),
+                  const Divider(height: 1),
+                ],
+                if (auth.isAdmin) ...[
+                  ListTile(
+                    leading: Icon(LucideIcons.barChart2, color: cs.secondary),
+                    title: const Text('Yönetim Paneli (AI Maliyet)'),
+                    subtitle: const Text(
+                      'Kullanıcı bazlı AI kullanım ve maliyet takibi',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 16),
+                    onTap: () => context.push('/admin'),
                   ),
                   const Divider(height: 1),
                 ],
                 ListTile(
-                  leading: Icon(LucideIcons.logOut, color: cs.error),
+                  leading: const Icon(LucideIcons.logOut),
+                  title: const Text('Çıkış Yap'),
+                  subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
+                  onTap: () {
+                    _resetAllDataProviders();
+                    context.read<AuthProvider>().logout();
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(LucideIcons.trash2, color: cs.error),
                   title: Text(
-                    'Çıkış Yap',
+                    'Hesabımı Sil',
                     style: TextStyle(color: cs.error),
                   ),
-                  subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
-                  onTap: () => context.read<AuthProvider>().logout(),
+                  subtitle: const Text(
+                    'Tüm dolabını, fotoğraflarını ve hesabını kalıcı olarak sil',
+                  ),
+                  onTap: _confirmAndDeleteAccount,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.shield),
+                  title: const Text('Gizlilik Politikası'),
+                  trailing: const Icon(LucideIcons.externalLink, size: 16),
+                  onTap: () => _openLegalUrl(LegalUrls.privacyPolicy),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.fileText),
+                  title: const Text('Kullanım Koşulları'),
+                  trailing: const Icon(LucideIcons.externalLink, size: 16),
+                  onTap: () => _openLegalUrl(LegalUrls.termsOfService),
                 ),
               ],
             ),
@@ -973,6 +1108,68 @@ class _TagAuditReviewSheetState extends State<_TagAuditReviewSheet> {
         SnackBar(content: Text('${item.name} güncellendi ✓')),
       );
     }
+  }
+}
+
+class _ConfirmDeleteStep2Dialog extends StatefulWidget {
+  const _ConfirmDeleteStep2Dialog();
+
+  @override
+  State<_ConfirmDeleteStep2Dialog> createState() =>
+      _ConfirmDeleteStep2DialogState();
+}
+
+class _ConfirmDeleteStep2DialogState extends State<_ConfirmDeleteStep2Dialog> {
+  final _ctrl = TextEditingController();
+
+  bool get _matches {
+    final v = _ctrl.text.trim().toUpperCase();
+    return v == 'SİL' || v == 'SIL';
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('Son onay'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Kalıcı silme işlemini onaylamak için aşağıya SİL yaz:',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              hintText: 'SİL',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: cs.error),
+          onPressed: _matches ? () => Navigator.of(context).pop(true) : null,
+          child: const Text('Hesabımı Kalıcı Olarak Sil'),
+        ),
+      ],
+    );
   }
 }
 

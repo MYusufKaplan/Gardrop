@@ -112,4 +112,9 @@ class CalendarProvider extends ChangeNotifier {
     _entries.removeWhere((e) => e.uid == entry.uid);
     notifyListeners();
   }
+
+  void reset() {
+    _entries = [];
+    notifyListeners();
+  }
 }

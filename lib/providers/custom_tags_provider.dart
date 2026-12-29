@@ -96,6 +96,13 @@ class CustomTagsProvider extends ChangeNotifier {
     _customCategories.remove(name);
     notifyListeners();
   }
+
+  void reset() {
+    _customColors = [];
+    _customPatterns = [];
+    _customCategories = [];
+    notifyListeners();
+  }
 }
 
 class CustomColor {

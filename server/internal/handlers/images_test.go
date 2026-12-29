@@ -11,7 +11,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	authmw "gardrop-server/internal/middleware"
 )
 
 func makeTestPNG(t *testing.T, w, h int, c color.RGBA) []byte {
@@ -136,4 +139,103 @@ func absDiff(a, b uint32) uint32 {
 		return a - b
 	}
 	return b - a
+}
+
+func TestSafeRelUploadPathAndResolve(t *testing.T) {
+	validCases := []struct {
+		in    string
+		want  string
+		thumb string
+	}{
+		{"abc-123.jpg", "abc-123.jpg", "thumb_abc-123.jpg"},
+		{"/abc-123.jpg", "abc-123.jpg", "thumb_abc-123.jpg"},
+		{"users/uid_01-AB/photo.jpg", "users/uid_01-AB/photo.jpg", "users/uid_01-AB/thumb_photo.jpg"},
+		{"/users/fb123/photo.jpg", "users/fb123/photo.jpg", "users/fb123/thumb_photo.jpg"},
+	}
+	dir := t.TempDir()
+	for _, tc := range validCases {
+		got, ok := SafeRelUploadPath(tc.in)
+		if !ok || got != tc.want {
+			t.Fatalf("SafeRelUploadPath(%q) = (%q, %v), want (%q, true)", tc.in, got, ok, tc.want)
+		}
+		if tr := ThumbRelPath(got); tr != tc.thumb {
+			t.Fatalf("ThumbRelPath(%q) = %q, want %q", got, tr, tc.thumb)
+		}
+		full, rel, ok := ResolveUploadPath(dir, tc.in)
+		if !ok || rel != tc.want || !strings.HasPrefix(full, filepath.Clean(dir)+string(filepath.Separator)) {
+			t.Fatalf("ResolveUploadPath(%q) failed: full=%q rel=%q ok=%v", tc.in, full, rel, ok)
+		}
+	}
+
+	invalidCases := []string{
+		"",
+		".",
+		"..",
+		"../secret.jpg",
+		"users/../secret.jpg",
+		"users/uid1/../../etc/passwd",
+		"users/uid1/nested/photo.jpg",
+		"users/bad.owner/photo.jpg",
+		"other/uid1/photo.jpg",
+		`users\uid1\photo.jpg`,
+		"/etc/passwd",
+	}
+	for _, raw := range invalidCases {
+		if got, ok := SafeRelUploadPath(raw); ok {
+			t.Fatalf("expected SafeRelUploadPath(%q) rejected, got %q", raw, got)
+		}
+		if _, _, ok := ResolveUploadPath(dir, raw); ok {
+			t.Fatalf("expected ResolveUploadPath(%q) rejected", raw)
+		}
+	}
+}
+
+func TestUploadImage_UserScopedPathAndLazyThumb(t *testing.T) {
+	dir := t.TempDir()
+	h := New(nil, dir, nil)
+	pngBytes := makeTestPNG(t, 600, 400, color.RGBA{R: 120, G: 90, B: 70, A: 255})
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("image", "scarf.png")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write(pngBytes); err != nil {
+		t.Fatalf("write form file: %v", err)
+	}
+	writer.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/images/upload", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req = req.WithContext(authmw.WithUser(req.Context(), "uid_user_77"))
+	rec := httptest.NewRecorder()
+
+	h.UploadImage(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	imagePath := resp["imagePath"]
+	if !strings.HasPrefix(imagePath, "users/uid_user_77/") || !strings.HasSuffix(imagePath, ".jpg") {
+		t.Fatalf("expected user-scoped .jpg path, got %q", imagePath)
+	}
+	thumbFull := filepath.Join(dir, filepath.FromSlash(ThumbRelPath(imagePath)))
+	if _, err := os.Stat(thumbFull); err != nil {
+		t.Fatalf("expected user-scoped thumbnail at %s: %v", thumbFull, err)
+	}
+
+	// Remove thumb and verify lazy regeneration on user-scoped path.
+	os.Remove(thumbFull)
+	lazy, ok := EnsureThumbnail(dir, imagePath)
+	if !ok || len(lazy) == 0 {
+		t.Fatalf("expected lazy thumbnail for user-scoped path %q", imagePath)
+	}
+	if _, err := os.Stat(thumbFull); err != nil {
+		t.Fatalf("expected regenerated thumbnail at %s: %v", thumbFull, err)
+	}
 }

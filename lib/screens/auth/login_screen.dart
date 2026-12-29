@@ -1,7 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -11,6 +12,7 @@ import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
+import '../../services/legal_urls.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -20,13 +22,9 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _userController = TextEditingController();
-  final _passController = TextEditingController();
   final _urlController = TextEditingController();
 
-  bool _obscure = true;
-  bool _loading = false;
+  String? _busyProvider; // 'google' | 'apple'
   bool _showServerUrl = false;
   String? _error;
 
@@ -40,28 +38,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _userController.dispose();
-    _passController.dispose();
     _urlController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() || _loading) return;
-    FocusScope.of(context).unfocus();
+  bool get _showAppleButton =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
+  Future<void> _signIn(String provider) async {
+    if (_busyProvider != null) return;
     setState(() {
-      _loading = true;
+      _busyProvider = provider;
       _error = null;
     });
 
     try {
-      await context.read<AuthProvider>().login(
-        username: _userController.text.trim(),
-        password: _passController.text,
-        serverUrl: _urlController.text.trim(),
-      );
-      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final serverUrl = kDebugMode ? _urlController.text.trim() : null;
+      final signedIn = provider == 'apple'
+          ? await auth.signInWithApple(serverUrl: serverUrl)
+          : await auth.signInWithGoogle(serverUrl: serverUrl);
+      if (!mounted || !signedIn) return;
       context.read<WardrobeProvider>().loadItems();
       context.read<OutfitProvider>().loadOutfits();
       context.read<CalendarProvider>().loadEntries();
@@ -73,14 +72,21 @@ class _LoginScreenState extends State<LoginScreen> {
         _error = e.toString().replaceFirst('Exception: ', '');
       });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _busyProvider = null);
     }
+  }
+
+  Future<void> _openUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
   }
 
   InputDecoration _underlineDecoration(
     BuildContext context, {
     String? hintText,
-    Widget? suffixIcon,
   }) {
     final cs = Theme.of(context).colorScheme;
     return InputDecoration(
@@ -97,106 +103,144 @@ class _LoginScreenState extends State<LoginScreen> {
       focusedBorder: UnderlineInputBorder(
         borderSide: BorderSide(color: cs.onSurface, width: 1.5),
       ),
-      errorBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: cs.error, width: 1.2),
-      ),
-      focusedErrorBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: cs.error, width: 1.5),
-      ),
-      suffixIcon: suffixIcon,
-      suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
     );
   }
 
-  // Temporary username/password sign-in block — structured so Google/Apple
-  // Sign-In buttons can replace this section cleanly at commercial launch.
-  Widget _buildTemporaryCredentialsForm(BuildContext context) {
+  Widget _buildSocialAuthSection(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final busy = _busyProvider != null;
 
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('KULLANICI ADI', style: GardropTypography.eyebrow(context)),
-          TextFormField(
-            controller: _userController,
-            textInputAction: TextInputAction.next,
-            autocorrect: false,
-            style: tt.bodyLarge,
-            decoration: _underlineDecoration(context, hintText: 'kullanıcı'),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Kullanıcı adını gir' : null,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('ATELIER GİRİŞİ', style: GardropTypography.eyebrow(context)),
+        const SizedBox(height: 10),
+        Text(
+          'Dolabına tek dokunuşla, parolasız bağlan.',
+          style: tt.bodyMedium?.copyWith(
+            color: cs.onSurfaceVariant,
+            height: 1.45,
           ),
-          const SizedBox(height: 22),
-          Text('ŞİFRE', style: GardropTypography.eyebrow(context)),
-          TextFormField(
-            controller: _passController,
-            obscureText: _obscure,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _submit(),
-            style: tt.bodyLarge,
-            decoration: _underlineDecoration(
-              context,
-              hintText: '••••••••',
-              suffixIcon: IconButton(
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  _obscure ? LucideIcons.eye : LucideIcons.eyeOff,
-                  size: 17,
-                  color: cs.onSurfaceVariant,
-                ),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-            ),
-            validator: (v) => (v == null || v.isEmpty) ? 'Şifreni gir' : null,
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: cs.errorContainer.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(GardropRadii.button),
-              ),
-              child: Text(
-                _error!,
-                style: tt.bodySmall?.copyWith(color: cs.onErrorContainer),
-              ),
-            ),
-          ],
-          const SizedBox(height: 28),
+        ),
+        const SizedBox(height: 28),
+
+        // Apple Sign-In (iOS / macOS — Apple HIG compliant styling)
+        if (_showAppleButton) ...[
           SizedBox(
-            height: 48,
+            height: 50,
             child: FilledButton(
+              key: const ValueKey('apple_signin_button'),
               style: FilledButton.styleFrom(
+                backgroundColor:
+                    isDark ? Colors.white : const Color(0xFF1A1918),
+                foregroundColor:
+                    isDark ? const Color(0xFF1A1918) : const Color(0xFFFAF8F4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(GardropRadii.button),
                 ),
               ),
-              onPressed: _loading ? null : _submit,
-              child: _loading
+              onPressed: busy ? null : () => _signIn('apple'),
+              child: _busyProvider == 'apple'
                   ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: cs.onPrimary,
+                        color: isDark
+                            ? const Color(0xFF1A1918)
+                            : const Color(0xFFFAF8F4),
                       ),
                     )
-                  : const Text(
-                      'GİRİŞ YAP',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.4,
-                      ),
+                  : const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.apple, size: 21),
+                        SizedBox(width: 10),
+                        Text(
+                          'Apple ile Devam Et',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
+          const SizedBox(height: 12),
         ],
-      ),
+
+        // Google Sign-In
+        SizedBox(
+          height: 50,
+          child: OutlinedButton(
+            key: const ValueKey('google_signin_button'),
+            style: OutlinedButton.styleFrom(
+              backgroundColor:
+                  isDark ? cs.surfaceContainerHigh : Colors.white,
+              foregroundColor: cs.onSurface,
+              side: BorderSide(color: cs.outlineVariant, width: 1.2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GardropRadii.button),
+              ),
+            ),
+            onPressed: busy ? null : () => _signIn('google'),
+            child: _busyProvider == 'google'
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: cs.onSurface,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const _GoogleGMark(),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Google ile Devam Et',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+
+        if (_error != null) ...[
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: cs.errorContainer.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(GardropRadii.button),
+            ),
+            child: Text(
+              _error!,
+              style: tt.bodySmall?.copyWith(color: cs.onErrorContainer),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 22),
+        Text(
+          'Devam ederek Gizlilik Politikası ve Kullanım Koşulları\'nı kabul etmiş olursun.',
+          textAlign: TextAlign.center,
+          style: tt.labelSmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 
@@ -213,13 +257,13 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, constraints) => SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                     // Upper Matte Espresso Editorial Cover
                     Container(
-                      height: 270 + topInset,
+                      height: 248 + topInset,
                       decoration: const BoxDecoration(
                         color: GardropColors.espressoSurface,
                       ),
@@ -247,7 +291,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               24,
                               topInset + 24,
                               24,
-                              28,
+                              24,
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,29 +339,28 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
 
-                    // Lower Warm Parchment Form
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              24,
-                              32,
-                              24,
-                              bottomInset + 18,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _buildTemporaryCredentialsForm(context),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 28),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
+                    // Lower Warm Parchment Social Auth Section
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            28,
+                            24,
+                            bottomInset + 18,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildSocialAuthSection(context),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 28),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (kDebugMode)
                                       AnimatedSize(
                                         duration: const Duration(
                                           milliseconds: 220,
@@ -325,15 +368,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                         curve: Curves.easeOutCubic,
                                         child: _showServerUrl
                                             ? Padding(
-                                                padding: const EdgeInsets.only(
-                                                  bottom: 16,
-                                                ),
+                                                padding:
+                                                    const EdgeInsets.only(
+                                                      bottom: 16,
+                                                    ),
                                                 child: Column(
                                                   crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
+                                                      CrossAxisAlignment
+                                                          .start,
                                                   children: [
                                                     Text(
-                                                      'API SUNUCUSU',
+                                                      'API SUNUCUSU (DEBUG)',
                                                       style:
                                                           GardropTypography.eyebrow(
                                                             context,
@@ -348,8 +393,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       decoration:
                                                           _underlineDecoration(
                                                             context,
-                                                            hintText:
-                                                                'https://gardrop.dyttabak.com',
+                                                            hintText: ApiService
+                                                                .defaultMobileBaseUrl,
                                                           ),
                                                     ),
                                                   ],
@@ -357,20 +402,64 @@ class _LoginScreenState extends State<LoginScreen> {
                                               )
                                             : const SizedBox.shrink(),
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.only(top: 14),
-                                        decoration: BoxDecoration(
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: cs.outlineVariant,
-                                              width: 1,
-                                            ),
+                                    Container(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          top: BorderSide(
+                                            color: cs.outlineVariant,
+                                            width: 1,
                                           ),
                                         ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
+                                      ),
+                                      child: Wrap(
+                                        alignment:
+                                            WrapAlignment.spaceBetween,
+                                        runSpacing: 8,
+                                        spacing: 12,
+                                        children: [
+                                          Wrap(
+                                            spacing: 12,
+                                            children: [
+                                              GestureDetector(
+                                                onTap: () => _openUrl(
+                                                  LegalUrls.privacyPolicy,
+                                                ),
+                                                child: Text(
+                                                  'Gizlilik Politikası',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: cs
+                                                            .onSurfaceVariant,
+                                                        decoration:
+                                                            TextDecoration
+                                                                .underline,
+                                                      ),
+                                                ),
+                                              ),
+                                              GestureDetector(
+                                                onTap: () => _openUrl(
+                                                  LegalUrls.termsOfService,
+                                                ),
+                                                child: Text(
+                                                  'Kullanım Koşulları',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: cs
+                                                            .onSurfaceVariant,
+                                                        decoration:
+                                                            TextDecoration
+                                                                .underline,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (kDebugMode)
                                             GestureDetector(
                                               onTap: () => setState(
                                                 () => _showServerUrl =
@@ -378,40 +467,67 @@ class _LoginScreenState extends State<LoginScreen> {
                                               ),
                                               child: Text(
                                                 _showServerUrl
-                                                    ? 'SUNUCU ADRESİ −'
-                                                    : 'SUNUCU ADRESİ +',
+                                                    ? 'SUNUCU −'
+                                                    : 'SUNUCU +',
                                                 style:
                                                     GardropTypography.eyebrow(
                                                       context,
                                                       fontSize: 9.5,
                                                     ),
                                               ),
-                                            ),
+                                            )
+                                          else
                                             Text(
                                               'RUELLA.APP',
-                                              style: GardropTypography.eyebrow(
-                                                context,
-                                                fontSize: 9.5,
-                                                color: cs.secondary,
-                                              ),
+                                              style:
+                                                  GardropTypography.eyebrow(
+                                                    context,
+                                                    fontSize: 9.5,
+                                                    color: cs.secondary,
+                                                  ),
                                             ),
-                                          ],
-                                        ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleGMark extends StatelessWidget {
+  const _GoogleGMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 20,
+      height: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFDADCE0)),
+        color: Colors.white,
+      ),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF4285F4),
+          height: 1.0,
         ),
       ),
     );

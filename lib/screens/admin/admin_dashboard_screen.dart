@@ -104,11 +104,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             icon: const Icon(LucideIcons.refreshCw, size: 18),
             onPressed: _loading ? null : _load,
           ),
-          TextButton.icon(
-            onPressed: () => auth.logout(),
-            icon: const Icon(LucideIcons.logOut, size: 16),
-            label: const Text('Çıkış'),
-          ),
+          if (!Navigator.of(context).canPop())
+            TextButton.icon(
+              onPressed: () => auth.logout(),
+              icon: const Icon(LucideIcons.logOut, size: 16),
+              label: const Text('Çıkış'),
+            ),
           const SizedBox(width: 4),
         ],
       ),
@@ -564,7 +565,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${recent[i]['owner']} · ${recent[i]['feature']}',
+                                '${(() {
+                                  final lbl = (recent[i]['ownerLabel'] as String?)?.trim() ?? '';
+                                  return lbl.isNotEmpty ? lbl : (recent[i]['owner'] ?? 'unknown');
+                                })()} · ${recent[i]['feature']}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: tt.bodySmall?.copyWith(
@@ -690,7 +694,13 @@ class _UserCostRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        (data['owner'] as String?) ?? 'unknown',
+                        (() {
+                          final dn = (data['displayName'] as String?)?.trim() ?? '';
+                          if (dn.isNotEmpty) return dn;
+                          final em = (data['email'] as String?)?.trim() ?? '';
+                          if (em.isNotEmpty) return em;
+                          return (data['owner'] as String?) ?? 'unknown';
+                        })(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tt.bodyMedium?.copyWith(

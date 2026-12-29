@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'design_system/gardrop_theme.dart';
+import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/calendar_provider.dart';
 import 'providers/custom_tags_provider.dart';
@@ -31,6 +33,11 @@ void main() async {
   try {
     await dotenv.load(fileName: '.env');
   } catch (_) {}
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (_) {}
   await initLocalStorage();
   final authProvider = AuthProvider();
   await authProvider.initialize();
@@ -52,7 +59,6 @@ class _GardropAppState extends State<GardropApp> {
   late final GoRouter _router;
 
   void _openSharedImage(Uint8List bytes, String filename) {
-    if (widget.authProvider.isAdmin) return;
     if (!widget.authProvider.isAuthenticated) {
       ShareIntentService.stashPending(bytes, filename);
       return;
@@ -77,7 +83,7 @@ class _GardropAppState extends State<GardropApp> {
   }
 
   void _onAuthChanged() {
-    if (!widget.authProvider.isAuthenticated || widget.authProvider.isAdmin) {
+    if (!widget.authProvider.isAuthenticated) {
       return;
     }
     final pending = ShareIntentService.takePending();
@@ -99,14 +105,9 @@ class _GardropAppState extends State<GardropApp> {
         final onLogin = state.matchedLocation == '/login';
         final onAdmin = state.matchedLocation == '/admin';
         if (!loggedIn && !onLogin) return '/login';
-        if (loggedIn && isAdmin) {
-          return onAdmin ? null : '/admin';
-        }
-        if (loggedIn && !isAdmin) {
-          if (onAdmin) return '/wardrobe';
-          if (onLogin) {
-            return WelcomeOnboardingScreen.hasSeen() ? '/wardrobe' : '/welcome';
-          }
+        if (loggedIn && onAdmin && !isAdmin) return '/wardrobe';
+        if (loggedIn && onLogin) {
+          return WelcomeOnboardingScreen.hasSeen() ? '/wardrobe' : '/welcome';
         }
         return null;
       },
@@ -171,43 +172,42 @@ class _GardropAppState extends State<GardropApp> {
 
   @override
   Widget build(BuildContext context) {
-    final authedRegular =
-        widget.authProvider.isAuthenticated && !widget.authProvider.isAdmin;
+    final authed = widget.authProvider.isAuthenticated;
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: widget.authProvider),
         ChangeNotifierProvider(
           create: (_) {
             final p = WardrobeProvider();
-            if (authedRegular) p.loadItems();
+            if (authed) p.loadItems();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = OutfitProvider();
-            if (authedRegular) p.loadOutfits();
+            if (authed) p.loadOutfits();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = CalendarProvider();
-            if (authedRegular) p.loadEntries();
+            if (authed) p.loadEntries();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = CustomTagsProvider();
-            if (authedRegular) p.load();
+            if (authed) p.load();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = ProfileProvider();
-            if (authedRegular) p.load();
+            if (authed) p.load();
             return p;
           },
         ),

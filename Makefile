@@ -1,10 +1,14 @@
-# Gardırop — Build & Run (Web + Go Backend)
+# Ruella — Build & Run (Web + Go Backend)
 # Kullanım: make up
 
-PROJECT_ID=tabak-d8490
+PROJECT_ID=ruella-prod
 REGION=europe-west1
-SERVICE=gardrop
-IMAGE=$(REGION)-docker.pkg.dev/$(PROJECT_ID)/gardrop/server:latest
+SERVICE=ruella-api
+IMAGE=$(REGION)-docker.pkg.dev/$(PROJECT_ID)/ruella/server:latest
+BUCKET=ruella-media-prod
+FIREBASE_WEB_CONFIG={"apiKey":"AIzaSyAFtHlL2DaXKyxB7H65G9GsjDaLf5h2MNM","authDomain":"ruella-prod.firebaseapp.com","projectId":"ruella-prod","storageBucket":"ruella-prod.firebasestorage.app","messagingSenderId":"48930937076","appId":"1:48930937076:web:eaaa0d9054c6007b2766a1"}
+LEGACY_OWNER_MAP=
+ADMIN_USERS=IiwHRHmA4hZzKnlxrbSCzBOXimF2
 
 .PHONY: all up down server web deps analyze clean deploy build-image push-image
 
@@ -29,12 +33,11 @@ deploy: build-image push-image
 		--min-instances=0 --max-instances=1 \
 		--cpu-throttling \
 		--port=8080 \
-		--add-volume=name=gcs,type=cloud-storage,bucket=gardrop-data-prod \
+		--add-volume=name=gcs,type=cloud-storage,bucket=$(BUCKET) \
 		--add-volume-mount=volume=gcs,mount-path=/app/gcs \
-		--labels="app=gardrop" \
-		--set-env-vars="UPLOADS_DIR=/app/gcs/uploads,DB_PATH=/app/gcs/gardrop.db,WEB_DIR=/app/web,GEMINI_MODEL=gemini-3.5-flash-lite,VERTEX_PROJECT=$(PROJECT_ID),VERTEX_LOCATION=global" \
-		--update-secrets="AUTH_CREDS=gardrop-auth-creds:latest,GEMINI_API_KEY=gardrop-gemini-api-key:latest" \
-		--service-account=gardrop-sa@$(PROJECT_ID).iam.gserviceaccount.com \
+		--labels="app=ruella" \
+		--set-env-vars='^|^AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$(PROJECT_ID)|UPLOADS_DIR=/app/gcs/uploads|DB_PATH=/app/gcs/gardrop.db|WEB_DIR=/app/web|GEMINI_MODEL=gemini-3.5-flash-lite|VERTEX_PROJECT=$(PROJECT_ID)|VERTEX_LOCATION=global|ADMIN_USERS=$(ADMIN_USERS)|LEGACY_OWNER_MAP=$(LEGACY_OWNER_MAP)|FIREBASE_WEB_CONFIG=$(FIREBASE_WEB_CONFIG)' \
+		--service-account=ruella-sa@$(PROJECT_ID).iam.gserviceaccount.com \
 		--allow-unauthenticated
 
 ## === Local Dev ===

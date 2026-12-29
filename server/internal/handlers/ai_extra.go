@@ -6,16 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"gardrop-server/internal/ai"
 	authmw "gardrop-server/internal/middleware"
-
-	"github.com/google/uuid"
 )
 
 // ─── #2: Auto-Naming Saved Kombins ───
@@ -856,9 +852,8 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 		ext = ".webp"
 	}
 
-	filename := uuid.New().String() + ext
-	dstPath := filepath.Join(h.uploadsDir, filename)
-	if err := os.WriteFile(dstPath, outBytes, 0o644); err != nil {
+	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
+	if err != nil {
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -1158,9 +1153,8 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 		ext = ".webp"
 	}
 
-	filename := uuid.New().String() + ext
-	dstPath := filepath.Join(h.uploadsDir, filename)
-	if err := os.WriteFile(dstPath, outBytes, 0o644); err != nil {
+	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
+	if err != nil {
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
 	}

@@ -12,11 +12,79 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
+
+	authmw "gardrop-server/internal/middleware"
 
 	"github.com/google/uuid"
 )
+
+var validOwnerSegRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+func isValidOwnerSegment(owner string) bool {
+	return validOwnerSegRe.MatchString(owner)
+}
+
+// SafeRelUploadPath validates an upload path relative to uploadsDir.
+// It accepts either a legacy flat "<filename>" or a user-scoped "users/<uid>/<filename>",
+// rejecting traversal (".."), absolute paths, backslashes, or deeper nesting.
+func SafeRelUploadPath(raw string) (string, bool) {
+	p := strings.TrimSpace(raw)
+	if p == "" || strings.Contains(p, "\\") || strings.ContainsRune(p, 0) {
+		return "", false
+	}
+	p = strings.TrimPrefix(p, "/")
+	if p == "" {
+		return "", false
+	}
+	segs := strings.Split(p, "/")
+	switch len(segs) {
+	case 1:
+		name := segs[0]
+		if name == "" || name == "." || name == ".." {
+			return "", false
+		}
+		return name, true
+	case 3:
+		if segs[0] != "users" || !isValidOwnerSegment(segs[1]) {
+			return "", false
+		}
+		name := segs[2]
+		if name == "" || name == "." || name == ".." {
+			return "", false
+		}
+		return "users/" + segs[1] + "/" + name, true
+	default:
+		return "", false
+	}
+}
+
+// ResolveUploadPath resolves a validated relative upload path inside uploadsDir.
+func ResolveUploadPath(uploadsDir, raw string) (fullPath string, relPath string, ok bool) {
+	rel, valid := SafeRelUploadPath(raw)
+	if !valid {
+		return "", "", false
+	}
+	root := filepath.Clean(uploadsDir)
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if !strings.HasPrefix(full, root+string(filepath.Separator)) {
+		return "", "", false
+	}
+	return full, rel, true
+}
+
+// ThumbRelPath returns the thumbnail relative path in the same directory as relPath.
+func ThumbRelPath(relPath string) string {
+	dir := path.Dir(relPath)
+	base := path.Base(relPath)
+	if dir == "." || dir == "/" || dir == "" {
+		return "thumb_" + base
+	}
+	return dir + "/thumb_" + base
+}
 
 const (
 	fullImageMaxDim = 1200
@@ -142,19 +210,39 @@ func normalizeInMemoryImage(raw []byte, maxDim, quality int) ([]byte, string) {
 	return raw, mime
 }
 
-// saveCompressedAndThumb decodes JPEG/PNG, writes max 1200px JPEG and max 320px thumb_*.jpg.
-// If decoding fails (e.g. WebP/HEIC), saves raw bytes untouched with original extension.
+// saveCompressedAndThumb decodes JPEG/PNG, writes max 1200px JPEG and max 320px thumb_*.jpg
+// into uploadsDir root (legacy flat layout).
 func saveCompressedAndThumb(uploadsDir, rawExt string, raw []byte) (string, error) {
+	return saveCompressedAndThumbForOwner(uploadsDir, "", rawExt, raw)
+}
+
+// saveCompressedAndThumbForOwner writes compressed image + thumbnail into
+// users/<owner>/<uuid>.jpg when owner is a valid identifier, or flat when owner is empty.
+func saveCompressedAndThumbForOwner(uploadsDir, owner, rawExt string, raw []byte) (string, error) {
 	if rawExt == "" {
 		rawExt = ".jpg"
 	}
+	owner = strings.TrimSpace(owner)
+	targetDir := uploadsDir
+	relPrefix := ""
+	if owner != "" {
+		if !isValidOwnerSegment(owner) {
+			return "", fmt.Errorf("invalid owner segment")
+		}
+		targetDir = filepath.Join(uploadsDir, "users", owner)
+		if err := os.MkdirAll(targetDir, 0o755); err != nil {
+			return "", err
+		}
+		relPrefix = "users/" + owner + "/"
+	}
+
 	src, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		filename := uuid.New().String() + rawExt
-		if writeErr := os.WriteFile(filepath.Join(uploadsDir, filename), raw, 0o644); writeErr != nil {
+		if writeErr := os.WriteFile(filepath.Join(targetDir, filename), raw, 0o644); writeErr != nil {
 			return "", writeErr
 		}
-		return filename, nil
+		return relPrefix + filename, nil
 	}
 
 	filename := uuid.New().String() + ".jpg"
@@ -163,29 +251,56 @@ func saveCompressedAndThumb(uploadsDir, rawExt string, raw []byte) (string, erro
 	if encErr != nil {
 		return "", encErr
 	}
-	if err := os.WriteFile(filepath.Join(uploadsDir, filename), fullBytes, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(targetDir, filename), fullBytes, 0o644); err != nil {
 		return "", err
 	}
 
 	// Best-effort thumbnail
 	if thumbBytes, tErr := encodeJPEG(resizeImage(src, thumbMaxDim), thumbQual); tErr == nil {
-		_ = os.WriteFile(filepath.Join(uploadsDir, "thumb_"+filename), thumbBytes, 0o644)
+		_ = os.WriteFile(filepath.Join(targetDir, "thumb_"+filename), thumbBytes, 0o644)
 	}
-	return filename, nil
+	return relPrefix + filename, nil
 }
 
-// EnsureThumbnail returns cached thumb_<cleanName> bytes, generating lazily if missing.
-func EnsureThumbnail(uploadsDir, cleanName string) ([]byte, bool) {
-	cleanName = filepath.Base(strings.TrimSpace(cleanName))
-	if cleanName == "" || cleanName == "." || cleanName == ".." || strings.HasPrefix(cleanName, "thumb_") {
+// saveRawUploadForOwner writes raw bytes (e.g. AI touch-up or mannequin outputs)
+// under users/<owner>/<uuid><ext> when owner is valid, or flat when owner is empty.
+func saveRawUploadForOwner(uploadsDir, owner, ext string, raw []byte) (string, error) {
+	if ext == "" {
+		ext = ".jpg"
+	}
+	owner = strings.TrimSpace(owner)
+	targetDir := uploadsDir
+	relPrefix := ""
+	if owner != "" {
+		if !isValidOwnerSegment(owner) {
+			return "", fmt.Errorf("invalid owner segment")
+		}
+		targetDir = filepath.Join(uploadsDir, "users", owner)
+		if err := os.MkdirAll(targetDir, 0o755); err != nil {
+			return "", err
+		}
+		relPrefix = "users/" + owner + "/"
+	}
+	filename := uuid.New().String() + ext
+	if err := os.WriteFile(filepath.Join(targetDir, filename), raw, 0o644); err != nil {
+		return "", err
+	}
+	return relPrefix + filename, nil
+}
+
+// EnsureThumbnail returns cached thumb_* bytes for a legacy flat or users/<uid>/<file> path,
+// generating lazily if missing.
+func EnsureThumbnail(uploadsDir, rawPath string) ([]byte, bool) {
+	origPath, relPath, ok := ResolveUploadPath(uploadsDir, rawPath)
+	if !ok || strings.HasPrefix(path.Base(relPath), "thumb_") {
 		return nil, false
 	}
-	thumbPath := filepath.Join(uploadsDir, "thumb_"+cleanName)
+	thumbPath := filepath.Join(filepath.Clean(uploadsDir), filepath.FromSlash(ThumbRelPath(relPath)))
 	if data, err := os.ReadFile(thumbPath); err == nil && len(data) > 0 {
 		return data, true
 	}
 
-	origBytes, err := os.ReadFile(filepath.Join(uploadsDir, cleanName))
+	origBytes, err := os.ReadFile(origPath)
 	if err != nil {
 		return nil, false
 	}
@@ -222,7 +337,7 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	if ext == "" {
 		ext = ".jpg"
 	}
-	imagePath, err := saveCompressedAndThumb(h.uploadsDir, ext, raw)
+	imagePath, err := saveCompressedAndThumbForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, raw)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to save file: %v", err), http.StatusInternalServerError)
 		return

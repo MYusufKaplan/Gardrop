@@ -84,6 +84,8 @@ type adminUserFeatureSlice struct {
 
 type adminUserBreakdown struct {
 	Owner        string                  `json:"owner"`
+	DisplayName  string                  `json:"displayName,omitempty"`
+	Email        string                  `json:"email,omitempty"`
 	CostMicros   int64                   `json:"costMicros"`
 	CostUsd      float64                 `json:"costUsd"`
 	Calls        int                     `json:"calls"`
@@ -116,6 +118,7 @@ type adminDailyPoint struct {
 type adminRecentEvent struct {
 	ID         int64   `json:"id"`
 	Owner      string  `json:"owner"`
+	OwnerLabel string  `json:"ownerLabel,omitempty"`
 	Feature    string  `json:"feature"`
 	Model      string  `json:"model"`
 	Status     string  `json:"status"`
@@ -183,16 +186,19 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	q := r.URL.Query()
 	normRange, normMonth, label, where, args := resolveUsageWindow(q.Get("range"), q.Get("month"), now)
+	whereQualified := strings.ReplaceAll(where, "created_at", "e.created_at")
 
 	rows, err := h.db.Query(fmt.Sprintf(`SELECT
-		id, owner, feature, model, status,
-		prompt_text_tokens, prompt_image_tokens,
-		output_text_tokens, output_image_tokens,
-		thought_tokens, cached_tokens, images_generated,
-		cost_micros_usd, latency_ms, created_at
-		FROM ai_usage_events
+		e.id, e.owner, COALESCE(u.display_name, ''), COALESCE(u.email, ''),
+		e.feature, e.model, e.status,
+		e.prompt_text_tokens, e.prompt_image_tokens,
+		e.output_text_tokens, e.output_image_tokens,
+		e.thought_tokens, e.cached_tokens, e.images_generated,
+		e.cost_micros_usd, e.latency_ms, e.created_at
+		FROM ai_usage_events e
+		LEFT JOIN users u ON u.uid = e.owner
 		WHERE %s
-		ORDER BY created_at DESC, id DESC`, where), args...)
+		ORDER BY e.created_at DESC, e.id DESC`, whereQualified), args...)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
@@ -220,17 +226,24 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var (
 			id                                                                       int64
-			owner, feature, model, status, createdAt                                 string
+			owner, displayName, email, feature, model, status, createdAt             string
 			promptText, promptImg, outText, outImg, thought, cached, imagesGenerated int
 			costMicros, latencyMs                                                    int64
 		)
 		if err := rows.Scan(
-			&id, &owner, &feature, &model, &status,
+			&id, &owner, &displayName, &email, &feature, &model, &status,
 			&promptText, &promptImg, &outText, &outImg,
 			&thought, &cached, &imagesGenerated,
 			&costMicros, &latencyMs, &createdAt,
 		); err != nil {
 			continue
+		}
+		ownerLabel := displayName
+		if ownerLabel == "" {
+			ownerLabel = email
+		}
+		if ownerLabel == "" {
+			ownerLabel = owner
 		}
 
 		promptTot := int64(promptText + promptImg)
@@ -253,6 +266,8 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 			ua = &userAcc{
 				breakdown: adminUserBreakdown{
 					Owner:        owner,
+					DisplayName:  displayName,
+					Email:        email,
 					LastActiveAt: createdAt,
 				},
 				features: map[string]*adminUserFeatureSlice{},
@@ -310,6 +325,7 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 			recent = append(recent, adminRecentEvent{
 				ID:         id,
 				Owner:      owner,
+				OwnerLabel: ownerLabel,
 				Feature:    feature,
 				Model:      model,
 				Status:     status,
@@ -601,11 +617,13 @@ function render(d) {
         const sub = (u.features || []).map(f =>
           '<div class="sub-item"><span>' + esc(f.feature) + ' · ' + f.calls + ' çağrı</span><span>' + fmtUsd(f.costUsd) + '</span></div>'
         ).join('');
+        const uLabel = u.displayName || u.email || u.owner;
+        const uUidSub = (u.displayName || u.email) ? (' · ' + esc(u.owner)) : '';
         return '<div class="row"><button class="user-btn" onclick="this.parentElement.classList.toggle(\'open\')">' +
           '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
             '<span class="idx">' + String(idx + 1).padStart(2, '0') + '</span>' +
-            '<div><div class="user-name">' + esc(u.owner) + '</div>' +
-            '<div class="user-sub">' + u.calls + ' çağrı · ' + u.images + ' görsel · En çok: ' + esc(u.topFeature || '—') + '</div></div>' +
+            '<div><div class="user-name">' + esc(uLabel) + '</div>' +
+            '<div class="user-sub">' + u.calls + ' çağrı · ' + u.images + ' görsel · En çok: ' + esc(u.topFeature || '—') + uUidSub + '</div></div>' +
           '</div>' +
           '<div class="cost">' + fmtUsd(u.costUsd) + '</div>' +
         '</button><div class="sub-list">' + sub + '</div></div>';
@@ -630,7 +648,7 @@ function render(d) {
     ? '<div class="panel">' + d.recent.map(ev =>
         '<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">' +
           '<div><span class="status-dot ' + (ev.status === 'ok' ? 'status-ok' : 'status-err') + '"></span>' +
-          '<strong>' + esc(ev.owner) + '</strong> · ' + esc(ev.feature) +
+          '<strong>' + esc(ev.ownerLabel || ev.owner) + '</strong> · ' + esc(ev.feature) +
           '<div class="user-sub">' + esc(ev.model) + ' · ' + ev.tokens + ' tok · ' + ev.latencyMs + ' ms · ' + esc((ev.createdAt || '').replace('T', ' ').slice(0, 16)) + '</div></div>' +
           '<div class="cost">' + fmtUsd(ev.costUsd) + '</div>' +
         '</div>'

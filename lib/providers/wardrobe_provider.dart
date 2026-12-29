@@ -252,6 +252,23 @@ class WardrobeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void reset() {
+    for (final timer in _pendingDeleteTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteTimers.clear();
+    _pendingDeletedItems.clear();
+    _items = [];
+    _isLoading = false;
+    _selectedCategory = null;
+    _selectedSeason = null;
+    _searchQuery = '';
+    _showArchived = false;
+    _showFavoritesOnly = false;
+    _sort = WardrobeSort.newest;
+    notifyListeners();
+  }
+
   void setSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
