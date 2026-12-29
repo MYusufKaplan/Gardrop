@@ -9,6 +9,7 @@ import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -19,6 +20,8 @@ import '../../services/outfit_scoring_service.dart';
 import '../../services/outfit_suggestion_service.dart';
 import '../../services/preference_learning_service.dart';
 import '../../widgets/before_after_slider.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
@@ -485,14 +488,17 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
       );
       if (!mounted) return;
       _applyDisplayBytes(touched);
+      BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Stüdyo fotoğrafı hazır ✓')),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stüdyo temizleme hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Stüdyo temizleme hatası: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _touchingUp = false);
     }
@@ -765,8 +771,19 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(LucideIcons.wand2, size: 18),
-                    label: Text(
-                      _touchingUp ? 'Temizleniyor...' : 'Stüdyo Temizle',
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _touchingUp ? 'Temizleniyor...' : 'Stüdyo Temizle',
+                        ),
+                        if (!_touchingUp &&
+                            !(BillingProvider.maybeOf(context)?.isUnlimited ??
+                                false)) ...[
+                          const SizedBox(width: 6),
+                          const CreditCostPill(credits: 1),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -1297,26 +1314,71 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                     Positioned(
                                       top: 6,
                                       right: 6,
-                                      child: _overlayIconButton(
-                                        icon: showingMannequin
-                                            ? LucideIcons.layoutGrid
-                                            : LucideIcons.shirt,
-                                        tooltip: hasMannequin
-                                            ? (showingMannequin
-                                                  ? 'Kolaj görünümüne geç'
-                                                  : 'Manken görünümüne geç')
-                                            : 'Mankende Gör',
-                                        onPressed: () {
-                                          if (hasMannequin) {
-                                            setState(
-                                              () => o.preferLayout =
-                                                  !o.preferLayout,
-                                            );
-                                          } else {
-                                            _openMannequinForOutfit(o);
-                                          }
-                                        },
-                                      ),
+                                      child: (!hasMannequin &&
+                                              !(BillingProvider.maybeOf(
+                                                    context,
+                                                  )?.isUnlimited ??
+                                                  false))
+                                          ? Material(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.65,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                onTap: () =>
+                                                    _openMannequinForOutfit(o),
+                                                child: const Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 3,
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        LucideIcons.shirt,
+                                                        size: 11,
+                                                        color: Colors.white,
+                                                      ),
+                                                      SizedBox(width: 4),
+                                                      Text(
+                                                        '2 Kredi',
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                          : _overlayIconButton(
+                                              icon: showingMannequin
+                                                  ? LucideIcons.layoutGrid
+                                                  : LucideIcons.shirt,
+                                              tooltip: hasMannequin
+                                                  ? (showingMannequin
+                                                      ? 'Kolaj görünümüne geç'
+                                                      : 'Manken görünümüne geç')
+                                                  : 'Mankende Gör',
+                                              onPressed: () {
+                                                if (hasMannequin) {
+                                                  setState(
+                                                    () => o.preferLayout =
+                                                        !o.preferLayout,
+                                                  );
+                                                } else {
+                                                  _openMannequinForOutfit(o);
+                                                }
+                                              },
+                                            ),
                                     ),
                                   ],
                                 ),

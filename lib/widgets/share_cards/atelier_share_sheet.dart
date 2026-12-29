@@ -166,7 +166,7 @@ class AtelierPosterCanvas extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      'RUELLA.APP',
+                      'RUELLA',
                       style: GoogleFonts.dmMono(
                         fontSize: 9,
                         fontWeight: FontWeight.w500,

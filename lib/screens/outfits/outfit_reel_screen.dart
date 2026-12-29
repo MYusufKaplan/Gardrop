@@ -8,10 +8,12 @@ import 'package:provider/provider.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/outfit_scoring_service.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/server_image.dart';
 import 'outfit_detail_screen.dart';
@@ -349,13 +351,32 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
       appBar: AppBar(
         title: const Text('Kombin Karıştırıcı'),
         actions: [
-          IconButton(
-            tooltip: 'Mankende Gör',
-            icon: const Icon(LucideIcons.shirt, size: 20),
-            onPressed: activePieces.isEmpty
-                ? null
-                : () => _previewMannequin(activePieces),
-          ),
+          if (BillingProvider.maybeOf(context)?.isUnlimited == true)
+            IconButton(
+              tooltip: 'Mankende Gör',
+              icon: const Icon(LucideIcons.shirt, size: 20),
+              onPressed: activePieces.isEmpty
+                  ? null
+                  : () => _previewMannequin(activePieces),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton.icon(
+                icon: const Icon(LucideIcons.shirt, size: 17),
+                label: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Manken'),
+                    SizedBox(width: 6),
+                    CreditCostPill(credits: 2),
+                  ],
+                ),
+                onPressed: activePieces.isEmpty
+                    ? null
+                    : () => _previewMannequin(activePieces),
+              ),
+            ),
         ],
       ),
       body: Column(

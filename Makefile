@@ -9,8 +9,16 @@ BUCKET=ruella-media-prod
 FIREBASE_WEB_CONFIG={"apiKey":"AIzaSyAFtHlL2DaXKyxB7H65G9GsjDaLf5h2MNM","authDomain":"ruella-prod.firebaseapp.com","projectId":"ruella-prod","storageBucket":"ruella-prod.firebasestorage.app","messagingSenderId":"48930937076","appId":"1:48930937076:web:eaaa0d9054c6007b2766a1"}
 LEGACY_OWNER_MAP=
 ADMIN_USERS=IiwHRHmA4hZzKnlxrbSCzBOXimF2
+BILLING_ENFORCEMENT?=shadow
+DAILY_AI_BUDGET_USD?=25
+UNLIMITED_USERS?=IiwHRHmA4hZzKnlxrbSCzBOXimF2,TDlVEhOrIMMxrsXvU7Nh0IIxC1b2
+COMPLIMENTARY_PLUS_USERS?=
+CLAIM_HASH_SALT?=
+REVENUECAT_WEBHOOK_SECRET?=
 
-.PHONY: all up down server web deps analyze clean deploy build-image push-image
+.PHONY: all up down server web deps analyze clean deploy build-image push-image play-internal play-beta play-release play-listing ios-testflight ios-release ios-listing
+
+FASTLANE := $(shell which fastlane 2>/dev/null || echo $(HOME)/.local/share/gem/ruby/3.3.0/bin/fastlane)
 
 ## === Cloud Run Deploy ===
 
@@ -36,7 +44,7 @@ deploy: build-image push-image
 		--add-volume=name=gcs,type=cloud-storage,bucket=$(BUCKET) \
 		--add-volume-mount=volume=gcs,mount-path=/app/gcs \
 		--labels="app=ruella" \
-		--set-env-vars='^|^AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$(PROJECT_ID)|UPLOADS_DIR=/app/gcs/uploads|DB_PATH=/app/gcs/gardrop.db|WEB_DIR=/app/web|GEMINI_MODEL=gemini-3.5-flash-lite|VERTEX_PROJECT=$(PROJECT_ID)|VERTEX_LOCATION=global|ADMIN_USERS=$(ADMIN_USERS)|LEGACY_OWNER_MAP=$(LEGACY_OWNER_MAP)|FIREBASE_WEB_CONFIG=$(FIREBASE_WEB_CONFIG)' \
+		--set-env-vars='^|^AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$(PROJECT_ID)|UPLOADS_DIR=/app/gcs/uploads|DB_PATH=/app/gcs/gardrop.db|WEB_DIR=/app/web|GEMINI_MODEL=gemini-3.5-flash-lite|VERTEX_PROJECT=$(PROJECT_ID)|VERTEX_LOCATION=global|ADMIN_USERS=$(ADMIN_USERS)|LEGACY_OWNER_MAP=$(LEGACY_OWNER_MAP)|FIREBASE_WEB_CONFIG=$(FIREBASE_WEB_CONFIG)|BILLING_ENFORCEMENT=$(BILLING_ENFORCEMENT)|DAILY_AI_BUDGET_USD=$(DAILY_AI_BUDGET_USD)|UNLIMITED_USERS=$(UNLIMITED_USERS)|COMPLIMENTARY_PLUS_USERS=$(COMPLIMENTARY_PLUS_USERS)|CLAIM_HASH_SALT=$(CLAIM_HASH_SALT)|REVENUECAT_WEBHOOK_SECRET=$(REVENUECAT_WEBHOOK_SECRET)' \
 		--service-account=ruella-sa@$(PROJECT_ID).iam.gserviceaccount.com \
 		--allow-unauthenticated
 
@@ -93,3 +101,26 @@ seed-clear:
 ## Go sunucuyu derle
 server-build:
 	cd server && go build -o gardrop-server ./cmd/server
+
+## === Mobile Store Deploys (Fastlane) ===
+
+play-internal:
+	$(FASTLANE) android internal
+
+play-beta:
+	$(FASTLANE) android beta
+
+play-release:
+	$(FASTLANE) android release
+
+play-listing:
+	$(FASTLANE) android store_listing
+
+ios-testflight:
+	$(FASTLANE) ios beta
+
+ios-release:
+	$(FASTLANE) ios release
+
+ios-listing:
+	$(FASTLANE) ios store_listing

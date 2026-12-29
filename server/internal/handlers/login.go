@@ -193,15 +193,26 @@ func (h *Handler) MeAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	totalCredits := 0
+	if h.billing != nil && uid != "" {
+		if st, err := h.billing.GetStatus(r.Context(), uid, email); err == nil {
+			if st.Plan != "" {
+				plan = st.Plan
+			}
+			totalCredits = st.TotalCredits
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"uid":         uid,
-		"user":        uid,
-		"displayName": displayName,
-		"email":       email,
-		"provider":    provider,
-		"plan":        plan,
-		"isAdmin":     authmw.IsAdmin(uid),
+		"uid":          uid,
+		"user":         uid,
+		"displayName":  displayName,
+		"email":        email,
+		"provider":     provider,
+		"plan":         plan,
+		"totalCredits": totalCredits,
+		"isAdmin":      authmw.IsAdmin(uid),
 	})
 }
 

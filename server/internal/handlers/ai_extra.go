@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"gardrop-server/internal/ai"
+	"gardrop-server/internal/billing"
 	authmw "gardrop-server/internal/middleware"
 )
 
@@ -56,6 +58,9 @@ func (h *Handler) AINameOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(lines) == 0 {
 		http.Error(w, "Geçerli parça bulunamadı", http.StatusBadRequest)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaStylistChat, 1, false) {
 		return
 	}
 
@@ -115,6 +120,9 @@ func (h *Handler) AIVoiceSession(w http.ResponseWriter, r *http.Request) {
 	var req voiceSessionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Utterance) == "" {
 		http.Error(w, "utterance gerekli", http.StatusBadRequest)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaStylistChat, 1, false) {
 		return
 	}
 
@@ -454,6 +462,9 @@ func (h *Handler) AIStyleDNA(w http.ResponseWriter, r *http.Request) {
 	if !h.requireGemini(w) {
 		return
 	}
+	if !h.requireQuota(w, r, billing.QuotaWardrobeAnalysis("style_dna"), 1, true) {
+		return
+	}
 	owner := authmw.UserFromContext(r)
 
 	owned, err := h.loadOwnedWardrobe(owner)
@@ -530,8 +541,205 @@ type auditResponse struct {
 	Issues []auditIssue `json:"issues"`
 }
 
+var auditReasonReplacements = []struct {
+	re   *regexp.Regexp
+	repl string
+	cap  string
+}{
+	{regexp.MustCompile(`(?i)\bsub_?category\b`), "alt kategori", "Alt kategori"},
+	{regexp.MustCompile(`(?i)\bfabric\b`), "kumaş", "Kumaş"},
+	{regexp.MustCompile(`(?i)\bseasons?\b`), "mevsim", "Mevsim"},
+	{regexp.MustCompile(`(?i)\boccasions?\b`), "kullanım alanı", "Kullanım alanı"},
+	{regexp.MustCompile(`(?i)\bpatterns?\b`), "desen", "Desen"},
+	{regexp.MustCompile(`(?i)\bcategory\b`), "kategori", "Kategori"},
+}
+
+func formatAuditItemSummary(item ClothingItem) string {
+	sub := ""
+	if item.SubCategory != nil {
+		sub = strings.TrimSpace(*item.SubCategory)
+	}
+	fit := ""
+	if item.Fit != nil {
+		fit = strings.TrimSpace(*item.Fit)
+	}
+	fab := ""
+	if item.Fabric != nil {
+		fab = strings.TrimSpace(*item.Fabric)
+	}
+	return fmt.Sprintf(
+		`{"uid":%q,"name":%q,"category":%q,"subCategory":%q,"colors":%q,"pattern":%q,"fit":%q,"fabric":%q,"season":%q,"occasion":%q}`,
+		item.UID, item.Name, strings.TrimSpace(item.Category), sub, item.Colors, item.Pattern, fit, fab, item.Season, item.Occasion,
+	)
+}
+
+func foldTurkishLower(s string) string {
+	r := strings.NewReplacer("İ", "i", "I", "ı")
+	return strings.ToLower(r.Replace(strings.TrimSpace(s)))
+}
+
+func isAuditMultiField(field string) bool {
+	return field == "season" || field == "occasion" || field == "pattern"
+}
+
+func actualAuditFieldValue(item ClothingItem, field string) string {
+	switch field {
+	case "subCategory":
+		if item.SubCategory == nil {
+			return ""
+		}
+		return strings.TrimSpace(*item.SubCategory)
+	case "fit":
+		if item.Fit == nil {
+			return ""
+		}
+		return strings.TrimSpace(*item.Fit)
+	case "fabric":
+		if item.Fabric == nil {
+			return ""
+		}
+		return strings.TrimSpace(*item.Fabric)
+	case "season":
+		return normalizeAuditValue(field, item.Season)
+	case "occasion":
+		return normalizeAuditValue(field, item.Occasion)
+	case "pattern":
+		return normalizeAuditValue(field, item.Pattern)
+	default:
+		return ""
+	}
+}
+
+func normalizeAuditValue(field, raw string) string {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return ""
+	}
+	if field == "subCategory" {
+		if idx := strings.LastIndex(v, "/"); idx >= 0 {
+			v = strings.TrimSpace(v[idx+1:])
+		}
+		return v
+	}
+	if isAuditMultiField(field) {
+		parts := strings.Split(v, ",")
+		seen := make(map[string]bool, len(parts))
+		out := make([]string, 0, len(parts))
+		for _, p := range parts {
+			t := strings.TrimSpace(p)
+			if t == "" {
+				continue
+			}
+			key := foldTurkishLower(t)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, t)
+		}
+		return strings.Join(out, ", ")
+	}
+	return v
+}
+
+func canonicalAuditMultiKey(val string) string {
+	if strings.TrimSpace(val) == "" {
+		return ""
+	}
+	parts := strings.Split(val, ",")
+	seen := make(map[string]bool, len(parts))
+	keys := make([]string, 0, len(parts))
+	for _, p := range parts {
+		k := foldTurkishLower(p)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return strings.Join(keys, ",")
+}
+
+func sanitizeAuditReason(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	for _, entry := range auditReasonReplacements {
+		locs := entry.re.FindAllStringIndex(s, -1)
+		if len(locs) == 0 {
+			continue
+		}
+		var b strings.Builder
+		prev := 0
+		for _, loc := range locs {
+			b.WriteString(s[prev:loc[0]])
+			if loc[0] == 0 {
+				b.WriteString(entry.cap)
+			} else {
+				b.WriteString(entry.repl)
+			}
+			prev = loc[1]
+		}
+		b.WriteString(s[prev:])
+		s = b.String()
+	}
+	return s
+}
+
+func validateAndNormalizeAuditIssues(issues []auditIssue, ownedByUID map[string]ClothingItem) []auditIssue {
+	allowedFields := map[string]bool{
+		"subCategory": true,
+		"fit":         true,
+		"fabric":      true,
+		"season":      true,
+		"occasion":    true,
+		"pattern":     true,
+	}
+	seenKeys := make(map[string]bool, len(issues))
+	valid := make([]auditIssue, 0, len(issues))
+	for _, iss := range issues {
+		item, ok := ownedByUID[iss.ItemUid]
+		if !ok || !allowedFields[iss.Field] {
+			continue
+		}
+		dedupeKey := iss.ItemUid + "|" + iss.Field
+		if seenKeys[dedupeKey] {
+			continue
+		}
+		suggested := normalizeAuditValue(iss.Field, iss.SuggestedValue)
+		if suggested == "" {
+			continue
+		}
+		actual := actualAuditFieldValue(item, iss.Field)
+		if isAuditMultiField(iss.Field) {
+			if canonicalAuditMultiKey(actual) == canonicalAuditMultiKey(suggested) {
+				continue
+			}
+		} else if foldTurkishLower(actual) == foldTurkishLower(suggested) {
+			continue
+		}
+		seenKeys[dedupeKey] = true
+		valid = append(valid, auditIssue{
+			ItemUid:        iss.ItemUid,
+			Field:          iss.Field,
+			CurrentValue:   actual,
+			SuggestedValue: suggested,
+			Reason:         sanitizeAuditReason(iss.Reason),
+		})
+		if len(valid) >= 12 {
+			break
+		}
+	}
+	return valid
+}
+
 func (h *Handler) AIAuditWardrobe(w http.ResponseWriter, r *http.Request) {
 	if !h.requireGemini(w) {
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaWardrobeAnalysis("audit_wardrobe"), 1, true) {
 		return
 	}
 	owner := authmw.UserFromContext(r)
@@ -547,20 +755,25 @@ func (h *Handler) AIAuditWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ownedSet := make(map[string]bool, len(owned))
+	ownedByUID := make(map[string]ClothingItem, len(owned))
 	var lines []string
 	for _, it := range owned {
-		ownedSet[it.UID] = true
-		lines = append(lines, formatItemSummary(it))
+		ownedByUID[it.UID] = it
+		lines = append(lines, formatAuditItemSummary(it))
 	}
 
-	sysPrompt := `Sen titiz bir gardırop veri denetçisisin. Verilen kıyafetlerin ad, kategori, alt kategori, kumaş, kesim, mevsim ve kullanım etiketleri arasındaki bariz tutarsızlıkları tespit et.
+	sysPrompt := `Sen titiz bir gardırop veri denetçisisin. Verilen kıyafetlerin ad, category, subCategory, kumaş, kesim, mevsim ve kullanım etiketleri arasındaki bariz tutarsızlıkları tespit et.
 Örnek: Adı "Yün Palto" olan parçada mevsim "Yaz" yazıyorsa veya kumaşı "Keten" ise uyar; adı "Spor Tayt" olan parçada kullanım "Resmi" ise uyar.
 Yalnızca KESİN ve belirgin tutarsızlıkları bildir (en fazla 12 sorun). Sorun yoksa boş liste döndür.
+Önemli kurallar:
+- Her kayıtta "category" ve "subCategory" ayrı alanlardır. subCategory için suggestedValue değerine asla "Kategori/AltKategori" şeklinde "/" işareti koyma; yalnızca alt kategori adını yaz.
+- suggestedValue mevcut değerle aynıysa (veya sadece sıra/boşluk farkı varsa) kesinlikle bildirme.
+- "reason" alanında asla teknik/İngilizce alan adlarını (subCategory, category, fit, fabric, season, occasion, pattern, itemUid) kullanma; kullanıcıya dönük, sıcak ve doğal tek cümlelik Türkçe yaz (alt kategori, kesim, kumaş, mevsim, kullanım alanı, desen ifadelerini kullan).
 ` + gardropTaxonomyPrompt + `
+` + gardropVoicePrompt + `
 Geçerli field değerleri sadece: "subCategory", "fit", "fabric", "season", "occasion", "pattern".
 Sadece JSON döndür:
-{"issues":[{"itemUid":"...","field":"season","currentValue":"Yaz","suggestedValue":"Sonbahar,Kış","reason":"kısa Türkçe açıklama"}]}`
+{"issues":[{"itemUid":"...","field":"season","currentValue":"Yaz","suggestedValue":"Sonbahar, Kış","reason":"kısa ve doğal Türkçe açıklama"}]}`
 
 	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "audit_wardrobe"), sysPrompt, strings.Join(lines, "\n"), 0.15)
 	if err != nil {
@@ -574,21 +787,7 @@ Sadece JSON döndür:
 		return
 	}
 
-	allowedFields := map[string]bool{
-		"subCategory": true,
-		"fit":         true,
-		"fabric":      true,
-		"season":      true,
-		"occasion":    true,
-		"pattern":     true,
-	}
-	valid := make([]auditIssue, 0, len(out.Issues))
-	for _, iss := range out.Issues {
-		if ownedSet[iss.ItemUid] && allowedFields[iss.Field] && strings.TrimSpace(iss.SuggestedValue) != "" {
-			valid = append(valid, iss)
-		}
-	}
-	out.Issues = valid
+	out.Issues = validateAndNormalizeAuditIssues(out.Issues, ownedByUID)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
@@ -612,6 +811,9 @@ type organizeFoldersResult struct {
 
 func (h *Handler) AIOrganizeFolders(w http.ResponseWriter, r *http.Request) {
 	if !h.requireGemini(w) {
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaWardrobeAnalysis("organize_folders"), 1, true) {
 		return
 	}
 	owner := authmw.UserFromContext(r)
@@ -837,9 +1039,18 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	res, ok := h.reserveCredits(w, r, 1, "touch_up")
+	if !ok {
+		return
+	}
+	defer res.Release()
+
 	prompt := buildStudioTouchUpPrompt(req.Category, req.SubCategory, req.Name)
 	outBytes, outMime, err := h.gemini.GenerateImageEditWithLabel(r.Context(), prompt, imgBytes, mimeType, "touch_up")
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		http.Error(w, "Stüdyo fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
 	}
@@ -852,16 +1063,28 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 		ext = ".webp"
 	}
 
-	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
+	owner := authmw.UserFromContext(r)
+	filename, err := saveRawUploadForOwner(h.uploadsDir, owner, ext, outBytes)
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if h.billing != nil {
+		_ = h.billing.CommitReservation(r.Context(), res)
+	}
+
+	resp := map[string]string{
+		"imagePath": filename,
+	}
+	if h.billing != nil {
+		resp["touchUpToken"] = h.billing.IssueTouchUpToken(owner, filename)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"imagePath": filename,
-	})
+	json.NewEncoder(w).Encode(resp)
 }
 
 // ─── AI Studio Photo Classifier ───
@@ -891,6 +1114,9 @@ func (h *Handler) AICheckStudioPhoto(w http.ResponseWriter, r *http.Request) {
 	imgBytes, mimeType, err := h.readUploadedImage(req.ImagePath)
 	if err != nil {
 		http.Error(w, "Görsel okunamadı", http.StatusNotFound)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaCheckStudio, 1, false) {
 		return
 	}
 
@@ -1135,8 +1361,17 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	res, ok := h.reserveCredits(w, r, 2, "mannequin")
+	if !ok {
+		return
+	}
+	defer res.Release()
+
 	outBytes, outMime, err := h.generateMannequinBytes(r.Context(), owner, req.PieceUids, nil, "mannequin")
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		if strings.Contains(err.Error(), "no valid piece images") {
 			http.Error(w, "Parça görselleri okunamadı", http.StatusNotFound)
 			return
@@ -1155,8 +1390,14 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 
 	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if h.billing != nil {
+		_ = h.billing.CommitReservation(r.Context(), res)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -1191,6 +1432,9 @@ func (h *Handler) AIExtractColors(w http.ResponseWriter, r *http.Request) {
 	imgBytes, mimeType, err := h.readUploadedImage(req.ImagePath)
 	if err != nil {
 		http.Error(w, "Görsel okunamadı", http.StatusNotFound)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaExtractColors, 1, false) {
 		return
 	}
 
@@ -1282,6 +1526,9 @@ func (h *Handler) AIRecreateOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(owned) < 2 {
 		http.Error(w, "Kombin kurmak için gardıropta yeterli parça yok", http.StatusBadRequest)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaFitCheck, 1, false) {
 		return
 	}
 

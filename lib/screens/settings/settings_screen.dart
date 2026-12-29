@@ -8,6 +8,7 @@ import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../providers/calendar_provider.dart';
@@ -18,7 +19,11 @@ import '../../services/backup_service.dart';
 import '../../services/legal_urls.dart';
 import '../../services/reminder_service.dart';
 import '../../services/weather_service.dart';
-import '../../widgets/server_image.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
+import '../../widgets/billing/credit_packs_sheet.dart';
+import '../../widgets/billing/ruella_plus_sheet.dart';
+import '../../widgets/tag_audit_review_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -67,6 +72,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {}
     try {
       context.read<CustomTagsProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<BillingProvider>().reset();
     } catch (_) {}
   }
 
@@ -193,34 +201,153 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context.read<AuthProvider>().logout();
                   },
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(LucideIcons.trash2, color: cs.error),
-                  title: Text(
-                    'Hesabımı Sil',
-                    style: TextStyle(color: cs.error),
-                  ),
-                  subtitle: const Text(
-                    'Tüm dolabını, fotoğraflarını ve hesabını kalıcı olarak sil',
-                  ),
-                  onTap: _confirmAndDeleteAccount,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(LucideIcons.shield),
-                  title: const Text('Gizlilik Politikası'),
-                  trailing: const Icon(LucideIcons.externalLink, size: 16),
-                  onTap: () => _openLegalUrl(LegalUrls.privacyPolicy),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(LucideIcons.fileText),
-                  title: const Text('Kullanım Koşulları'),
-                  trailing: const Icon(LucideIcons.externalLink, size: 16),
-                  onTap: () => _openLegalUrl(LegalUrls.termsOfService),
-                ),
               ],
             ),
+          ),
+
+          Builder(
+            builder: (context) {
+              final billing = BillingProvider.maybeOf(context);
+              if (billing?.isUnlimited == true) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _SectionHeader(title: 'Üyelik'),
+                    GardropSectionCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: ListTile(
+                        leading: Icon(LucideIcons.crown, color: cs.secondary),
+                        title: const Row(
+                          children: [
+                            Text('Ruella Unlimited'),
+                            SizedBox(width: 8),
+                            PlusPill(label: 'Sınırsız'),
+                          ],
+                        ),
+                        subtitle: const Text(
+                          'Tüm stüdyo, manken ve AI stilist özellikleri sınırsız',
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final isPlus = billing?.isPlus ?? false;
+              final monthly = billing?.monthlyCredits ?? 0;
+              final pack = billing?.packCredits ?? 0;
+              final total = billing?.totalCredits ?? 0;
+              final welcomeStage = billing?.welcomeStage ?? 0;
+              final itemsNeeded = billing?.itemsNeededForBonus ?? 0;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionHeader(title: 'Ruella Plus & Krediler'),
+                  GardropSectionCard(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(
+                            isPlus ? LucideIcons.crown : LucideIcons.sparkles,
+                            color: cs.secondary,
+                          ),
+                          title: Row(
+                            children: [
+                              Text(isPlus ? 'Ruella Plus' : 'Ücretsiz Plan'),
+                              if (isPlus) ...[
+                                const SizedBox(width: 8),
+                                const PlusPill(label: 'Aktif'),
+                              ],
+                            ],
+                          ),
+                          subtitle: Text(
+                            billing == null
+                                ? 'Plan ve kredi bilgisi'
+                                : 'Toplam $total Kredi · $monthly aylık · $pack paket',
+                          ),
+                        ),
+                        if (billing != null &&
+                            welcomeStage == 1 &&
+                            itemsNeeded > 0) ...[
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: Icon(
+                              LucideIcons.gift,
+                              color: cs.secondary,
+                            ),
+                            title: const Text('Hoş Geldin Kredisi'),
+                            subtitle: Text(
+                              '$itemsNeeded parça daha eklediğinde +4 Hoş Geldin Kredisi açılır.',
+                            ),
+                          ),
+                        ],
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(LucideIcons.plusCircle),
+                          title: const Text('Kredi Paketi Al'),
+                          subtitle: const Text(
+                            'Paket kredilerinin süresi dolmaz',
+                          ),
+                          trailing: const Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                          ),
+                          onTap: () => showCreditPacksSheet(context),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(LucideIcons.crown),
+                          title: Text(
+                            isPlus ? 'Plan Detayları' : 'Ruella Plus\'a Geç',
+                          ),
+                          subtitle: const Text(
+                            'Aylık 30 Kredi, Toplu Fotoğraf Ekle ve Stil DNA',
+                          ),
+                          trailing: const Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                          ),
+                          onTap: () => showRuellaPlusSheet(context),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(LucideIcons.rotateCcw),
+                          title: const Text('Satın Alımları Geri Yükle'),
+                          onTap: () async {
+                            final b = BillingProvider.maybeOf(
+                              context,
+                              listen: false,
+                            );
+                            if (b == null || !b.isStoreConfigured) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Mağaza abonelikleri mağaza yayınıyla aktif olacak.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            final res = await b.restorePurchases();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  res.ok
+                                      ? 'Satın alımlar kontrol edildi.'
+                                      : (res.message ??
+                                          'Satın alımlar geri yüklenemedi.'),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
 
           const _SectionHeader(title: 'Stil & Tercihler'),
@@ -275,7 +402,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           secondary: const Icon(LucideIcons.sparkles),
                           title: const Text('Tesettür Modu (Varsayılan)'),
                           subtitle: const Text(
-                            'Kombin önerilerinde ve atölye araçlarında otomatik açık',
+                            'Kombin önerilerinde otomatik açık',
                           ),
                           value: profile.hijabiMode,
                           onChanged: profile.setHijabiMode,
@@ -439,14 +566,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          const _SectionHeader(title: 'AI Atölye Araçları'),
+          const _SectionHeader(title: 'Akıllı Dolap Araçları'),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
                 ListTile(
                   leading: Icon(LucideIcons.sparkles, color: cs.secondary),
-                  title: const Text('Eksik Bilgileri AI ile Doldur'),
+                  title: Row(
+                    children: [
+                      const Flexible(
+                        child: Text('Eksik Bilgileri AI ile Doldur'),
+                      ),
+                      Builder(
+                        builder: (ctx) {
+                          final b = BillingProvider.maybeOf(ctx);
+                          if (b == null || b.isPlus) {
+                            return const SizedBox.shrink();
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: PlusPill(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                   subtitle: Text(
                     missingCount == 0
                         ? 'Tüm kıyafetlerin bilgileri tam'
@@ -459,7 +604,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(LucideIcons.shieldAlert, color: cs.secondary),
-                  title: const Text('Etiket Tutarlılık Denetimi'),
+                  title: Row(
+                    children: [
+                      const Flexible(
+                        child: Text('Etiket Tutarlılık Denetimi'),
+                      ),
+                      Builder(
+                        builder: (ctx) {
+                          final b = BillingProvider.maybeOf(ctx);
+                          if (b == null || b.isPlus) {
+                            return const SizedBox.shrink();
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: PlusPill(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                   subtitle: const Text(
                     'Olası yanlış sezon, kumaş veya kesim etiketlerini gözden geçir',
                   ),
@@ -479,13 +642,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   o.mannequinImagePath!.trim().isEmpty),
                         )
                         .toList();
+                    final b = BillingProvider.maybeOf(context);
                     return ListTile(
                       leading: Icon(LucideIcons.shirt, color: cs.secondary),
-                      title: const Text('Mankensiz Kombinlere Manken Üret'),
+                      title: Row(
+                        children: [
+                          const Flexible(
+                            child: Text('Mankensiz Kombinlere Manken Üret'),
+                          ),
+                          if (b != null && !b.isPlus)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: PlusPill(),
+                            ),
+                        ],
+                      ),
                       subtitle: Text(
                         missingMannequins.isEmpty
                             ? 'Tüm kayıtlı kombinlerin manken fotoğrafı hazır'
-                            : '${missingMannequins.length} kombinde manken fotoğrafı eksik',
+                            : (b?.isUnlimited == true
+                                ? '${missingMannequins.length} kombinde manken fotoğrafı eksik'
+                                : '${missingMannequins.length} kombinde manken fotoğrafı eksik · 2 Kredi/kombin'),
                       ),
                       onTap: missingMannequins.isEmpty
                           ? null
@@ -505,7 +682,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(LucideIcons.upload),
                   title: const Text('Yedeği Dışa Aktar'),
-                  subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
+                  subtitle: const Text('Dolabının yedeğini dosya olarak kaydet'),
                   onTap: _exportBackup,
                 ),
                 const Divider(height: 1),
@@ -513,7 +690,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(LucideIcons.download),
                   title: const Text('Yedeği İçe Aktar'),
                   subtitle: const Text(
-                    'JSON yedek dosyasından verileri geri yükle',
+                    'Kaydedilmiş yedek dosyasından geri yükle',
                   ),
                   onTap: _importBackup,
                 ),
@@ -529,7 +706,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const ListTile(
                   leading: Icon(LucideIcons.info),
                   title: Text('Ruella'),
-                  subtitle: Text('Sürüm 1.0.0 • ruella.app'),
+                  subtitle: Text('Sürüm 1.0.0'),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -546,10 +723,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: Icon(LucideIcons.shieldCheck),
                   title: Text('Gizlilik'),
                   subtitle: Text(
-                    'Verilerin sunucuda saklanır. Sadece sen erişebilirsin.',
+                    'Dolabın gizli tutulur ve yalnızca sana özeldir.',
                   ),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.shield),
+                  title: const Text('Gizlilik Politikası'),
+                  trailing: const Icon(LucideIcons.externalLink, size: 16),
+                  onTap: () => _openLegalUrl(LegalUrls.privacyPolicy),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.fileText),
+                  title: const Text('Kullanım Koşulları'),
+                  trailing: const Icon(LucideIcons.externalLink, size: 16),
+                  onTap: () => _openLegalUrl(LegalUrls.termsOfService),
+                ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 28),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: cs.onSurfaceVariant,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              onPressed: _confirmAndDeleteAccount,
+              icon: Icon(
+                LucideIcons.trash2,
+                size: 15,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
+              label: Text(
+                'Hesabımı Sil',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  decoration: TextDecoration.underline,
+                  decorationColor: cs.outlineVariant,
+                ),
+              ),
             ),
           ),
         ],
@@ -574,7 +794,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Yedeği İçe Aktar'),
         content: const Text(
-          'Bir JSON yedek dosyası seçerek verileri geri yükleyebilirsin. '
+          'Kaydedilmiş bir yedek dosyası seçerek verilerini geri yükleyebilirsin. '
           'Mevcut veriler korunur, yeni veriler eklenir.',
         ),
         actions: [
@@ -753,6 +973,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await context.read<WardrobeProvider>().loadItems();
       }
     } catch (e) {
+      if (e is BillingException) {
+        if (mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) handleBillingException(context, e);
+          });
+        }
+        return;
+      }
       errorMsg = e.toString();
     } finally {
       progressNotifier.dispose();
@@ -781,12 +1009,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// #9 Her düzeltme için onay isteyen etiket tutarlılık denetimi.
   Future<void> _runBatchMannequins(List<Outfit> targets) async {
+    final billing = BillingProvider.maybeOf(context, listen: false);
+    if (billing != null && billing.isEnforced && !billing.isPlus) {
+      showRuellaPlusSheet(context, highlightFeature: 'batch_mannequins');
+      return;
+    }
+
+    final isUnlimited = billing?.isUnlimited ?? false;
+    int? runCount;
+    if (isUnlimited) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Manken Fotoğrafları Oluştur'),
+          content: Text(
+            '${targets.length} kombin için manken fotoğrafı oluşturulsun mu?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Başlat'),
+            ),
+          ],
+        ),
+      );
+      runCount = ok == true ? targets.length : null;
+    } else {
+      final balance = billing?.totalCredits ?? 0;
+      final enforced = billing?.isEnforced ?? false;
+      final totalCost = targets.length * 2;
+      final maxAffordable = balance ~/ 2;
+      runCount = await showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Toplu Manken Kredi Önizlemesi'),
+          content: Text(
+            '${targets.length} kombin × 2 Kredi = $totalCost Kredi\n'
+            '${billing != null ? 'Bakiyen: $balance Kredi' : ''}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, null),
+              child: const Text('Vazgeç'),
+            ),
+            if (enforced && maxAffordable > 0 && maxAffordable < targets.length)
+              FilledButton.tonal(
+                onPressed: () => Navigator.pop(ctx, maxAffordable),
+                child: Text('İlk $maxAffordable Kombini Üret'),
+              ),
+            if (!enforced || balance >= totalCost)
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, targets.length),
+                child: Text('$totalCost Kredi ile Başlat'),
+              )
+            else
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(ctx, null);
+                  showCreditPacksSheet(context, requiredCredits: totalCost);
+                },
+                child: const Text('Kredi Paketi Al'),
+              ),
+          ],
+        ),
+      );
+    }
+    if (runCount == null || runCount <= 0 || !mounted) return;
+    final selectedTargets = targets.take(runCount).toList();
+
     final outfitProvider = context.read<OutfitProvider>();
-    final total = targets.length;
+    final total = selectedTargets.length;
     int done = 0;
     int failed = 0;
     bool cancelled = false;
     bool started = false;
+    BillingException? billingErr;
     StateSetter? dialogSetState;
 
     showDialog(
@@ -798,7 +1099,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (!started) {
             started = true;
             Future(() async {
-              for (final o in targets) {
+              for (final o in selectedTargets) {
                 if (cancelled || !mounted) break;
                 try {
                   final path = await ApiService.generateMannequin(
@@ -807,6 +1108,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     season: o.season,
                   );
                   await outfitProvider.setMannequinImage(o, path);
+                } on BillingException catch (be) {
+                  billingErr = be;
+                  break;
                 } catch (_) {
                   failed++;
                 }
@@ -817,6 +1121,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }
               if (ctx.mounted) Navigator.pop(ctx);
               if (mounted) {
+                BillingProvider.maybeOf(context, listen: false)?.load();
+                if (billingErr != null) {
+                  handleBillingException(context, billingErr!);
+                  return;
+                }
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
@@ -871,11 +1180,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     List<Map<String, dynamic>> issues = [];
     String? error;
+    BillingException? billingErr;
     try {
       final res = await ApiService.auditWardrobe();
       issues = (res['issues'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
+    } on BillingException catch (be) {
+      billingErr = be;
     } catch (e) {
       error = e.toString();
     } finally {
@@ -883,6 +1195,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     if (!mounted) return;
+    if (billingErr != null) {
+      handleBillingException(context, billingErr);
+      return;
+    }
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Denetim hatası: $error')),
@@ -890,7 +1206,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    if (issues.isEmpty) {
+    final byUid = <String, ClothingItem>{
+      for (final i in context.read<WardrobeProvider>().allItems) i.uid: i,
+    };
+    final actionable = filterActionableAuditIssues(issues, byUid);
+
+    if (actionable.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Tutarsız etiket bulunamadı, harika görünüyor ✓'),
@@ -899,215 +1220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _TagAuditReviewSheet(initialIssues: issues),
-    );
-  }
-}
-
-class _TagAuditReviewSheet extends StatefulWidget {
-  final List<Map<String, dynamic>> initialIssues;
-
-  const _TagAuditReviewSheet({required this.initialIssues});
-
-  @override
-  State<_TagAuditReviewSheet> createState() => _TagAuditReviewSheetState();
-}
-
-class _TagAuditReviewSheetState extends State<_TagAuditReviewSheet> {
-  late List<Map<String, dynamic>> _issues;
-
-  @override
-  void initState() {
-    super.initState();
-    _issues = List.from(widget.initialIssues);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final wardrobe = context.watch<WardrobeProvider>();
-    final byUid = <String, ClothingItem>{
-      for (final i in wardrobe.allItems) i.uid: i,
-    };
-
-    return SafeArea(
-      child: DraggableScrollableSheet(
-        initialChildSize: 0.75,
-        minChildSize: 0.4,
-        maxChildSize: 0.92,
-        expand: false,
-        builder: (_, controller) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Etiket Denetimi (${_issues.length} öneri)',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Kapat'),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _issues.isEmpty
-                  ? const Center(child: Text('Tüm öneriler incelendi ✓'))
-                  : ListView.builder(
-                      controller: controller,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _issues.length,
-                      itemBuilder: (_, idx) {
-                        final iss = _issues[idx];
-                        final item = byUid[iss['itemUid'] as String? ?? ''];
-                        if (item == null) return const SizedBox.shrink();
-                        final field = iss['field'] as String? ?? '';
-                        final currentVal =
-                            iss['currentValue'] as String? ?? '(boş)';
-                        final suggestedVal =
-                            iss['suggestedValue'] as String? ?? '';
-                        final reason = iss['reason'] as String? ?? '';
-
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: ServerImage(
-                                        imagePath: item.imagePath,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.name,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleSmall,
-                                          ),
-                                          Text(
-                                            '$field: $currentVal → $suggestedVal',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: Theme.of(
-                                                    context,
-                                                  ).colorScheme.primary,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (reason.isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    reason,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                ],
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () {
-                                        setState(() => _issues.removeAt(idx));
-                                      },
-                                      child: const Text('Reddet'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    FilledButton.tonal(
-                                      onPressed: () =>
-                                          _applyFix(idx, item, field, suggestedVal),
-                                      child: const Text('Onayla'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _applyFix(
-    int idx,
-    ClothingItem item,
-    String field,
-    String suggestedVal,
-  ) async {
-    final provider = context.read<WardrobeProvider>();
-    switch (field) {
-      case 'subCategory':
-        item.subCategory = suggestedVal;
-        break;
-      case 'fit':
-        item.fit = suggestedVal;
-        break;
-      case 'fabric':
-        item.fabric = suggestedVal;
-        break;
-      case 'season':
-        item.seasons = suggestedVal
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
-        break;
-      case 'occasion':
-        item.occasions = suggestedVal
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
-        break;
-      case 'pattern':
-        item.patterns = suggestedVal
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
-        break;
-    }
-    await provider.updateItem(item);
-    if (mounted) {
-      setState(() => _issues.removeAt(idx));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${item.name} güncellendi ✓')),
-      );
-    }
+    await showTagAuditReviewSheet(context, initialIssues: issues);
   }
 }
 

@@ -32,9 +32,10 @@ type ClothingItem struct {
 	IsFavorite   int      `json:"isFavorite"`
 	IsArchived   int      `json:"isArchived"`
 	IsWishlist   int      `json:"isWishlist"`
-	TimesWorn    int      `json:"timesWorn"`
-	CreatedAt    string   `json:"createdAt"`
-	UpdatedAt    string   `json:"updatedAt"`
+	TimesWorn            int      `json:"timesWorn"`
+	CreatedAt            string   `json:"createdAt"`
+	UpdatedAt            string   `json:"updatedAt"`
+	WelcomeBonusUnlocked bool     `json:"welcomeBonusUnlocked,omitempty"`
 }
 
 func (h *Handler) ListClothing(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +117,12 @@ func (h *Handler) CreateClothing(w http.ResponseWriter, r *http.Request) {
 
 	id, _ := result.LastInsertId()
 	item.ID = int(id)
+
+	if item.IsArchived == 0 && h.billing != nil {
+		if unlocked, uErr := h.billing.MaybeUnlockWelcomeBonus(r.Context(), owner, h.ownerEmail(r)); uErr == nil && unlocked {
+			item.WelcomeBonusUnlocked = true
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

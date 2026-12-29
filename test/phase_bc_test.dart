@@ -182,7 +182,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.text('RUELLA.APP'), findsOneWidget);
+        expect(find.text('RUELLA'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     });
@@ -202,7 +202,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Dolabın artık tek bir sakin atölyede'), findsOneWidget);
+    expect(find.text('Dolabını yeniden keşfet'), findsOneWidget);
     await tester.tap(find.text('BAŞLA'));
     await tester.pumpAndSettle();
 

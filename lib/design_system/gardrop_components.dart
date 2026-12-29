@@ -1104,7 +1104,7 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
             children: [
               Expanded(
                 child: Text(
-                  'TAM KARTELA  ·  ${spectrum.length} RENK',
+                  'TÜM RENKLER  ·  ${spectrum.length} RENK',
                   style: GardropTypography.eyebrow(context, fontSize: 8.5),
                 ),
               ),

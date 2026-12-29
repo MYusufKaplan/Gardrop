@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../design_system/gardrop_theme.dart';
+import '../providers/billing_provider.dart';
+import '../widgets/billing/credit_badge.dart';
+import '../widgets/billing/ruella_plus_sheet.dart';
 import '../widgets/quick_wear_log_sheet.dart';
 import 'add_item/bulk_upload_screen.dart';
 import 'outfits/create_outfit_screen.dart';
@@ -31,6 +34,7 @@ Future<void> showQuickCreateSheet(BuildContext context) {
         required String subtitle,
         required VoidCallback onTap,
         bool isAi = false,
+        Widget? trailingBadge,
       }) {
         final iconColor = isAi ? cs.secondary : cs.onSurface;
         final badgeBg = isAi
@@ -114,6 +118,10 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                                   ),
                                 ),
                               ],
+                              if (trailingBadge != null) ...[
+                                const SizedBox(width: 6),
+                                trailingBadge,
+                              ],
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -164,9 +172,25 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                 icon: LucideIcons.layers,
                 title: 'Toplu Fotoğraf Ekle',
                 subtitle: 'Birden fazla parçayı sırayla AI ile etiketle',
-                onTap: () => Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute(builder: (_) => const BulkUploadScreen()),
-                ),
+                trailingBadge: () {
+                  final b = BillingProvider.maybeOf(context, listen: false);
+                  return (b != null && !b.isPlus) ? const PlusPill() : null;
+                }(),
+                onTap: () {
+                  final b = BillingProvider.maybeOf(context, listen: false);
+                  if (b != null && b.isEnforced && !b.isPlus) {
+                    showRuellaPlusSheet(
+                      context,
+                      highlightFeature: 'bulk_upload',
+                    );
+                    return;
+                  }
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      builder: (_) => const BulkUploadScreen(),
+                    ),
+                  );
+                },
               ),
               actionTile(
                 icon: LucideIcons.searchCheck,

@@ -320,7 +320,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
           Text(
             (archetype != null && archetype!.trim().isNotEmpty)
                 ? archetype!
-                : 'Kişisel Stil Arşivim',
+                : 'Kişisel Stil Özetim',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.playfairDisplay(

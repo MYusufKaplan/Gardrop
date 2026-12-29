@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"gardrop-server/internal/ai"
+	"gardrop-server/internal/billing"
 	authmw "gardrop-server/internal/middleware"
 )
 
@@ -31,14 +32,15 @@ const gardropVoicePrompt = `Ruella üslup ve ses tonu ("samimi, şık ve dürüs
 const gardropTaxonomyPrompt = `Ruella uygulaması sabit Türkçe taksonomisi:
 - category: ["Üst Giyim", "Alt Giyim", "Elbise", "Dış Giyim", "Ayakkabı", "Çanta", "Aksesuar", "Eşarp", "Spor Giyim", "Diğer"]
 - subCategory örnekleri:
-  Üst Giyim: ["Tişört", "Gömlek", "Bluz", "Kazak", "Hırka", "Sweatshirt", "Crop Top", "Atlet"]
-  Alt Giyim: ["Pantolon", "Jean", "Etek", "Şort", "Tayt", "Eşofman Altı"]
+  Üst Giyim: ["Tişört", "Gömlek", "Bluz", "Kazak", "Hırka", "Sweatshirt", "Crop Top", "Atlet", "Polo"]
+  Alt Giyim: ["Pantolon", "Jean", "Etek", "Şort", "Tayt", "Eşofman Altı", "Chino"]
   Elbise: ["Mini Elbise", "Midi Elbise", "Maxi Elbise", "Tulum"]
   Dış Giyim: ["Mont", "Kaban", "Ceket", "Trençkot", "Yelek", "Yağmurluk"]
-  Ayakkabı: ["Topuklu", "Düz Ayakkabı", "Spor Ayakkabı", "Bot", "Sandalet", "Terlik"]
+  Ayakkabı: ["Topuklu", "Düz Ayakkabı", "Spor Ayakkabı", "Bot", "Sandalet", "Terlik", "Loafer", "Klasik Ayakkabı"]
   Çanta: ["El Çantası", "Sırt Çantası", "Clutch", "Omuz Çantası"]
   Aksesuar: ["Kolye", "Küpe", "Bileklik", "Yüzük", "Broş", "Halhal", "Kemer", "Saat", "Gözlük", "Atkı", "Fular", "Boyunluk", "Şapka", "Bere", "Eldiven", "Saç Aksesuarı", "Kravat", "Papyon"]
   Eşarp: ["Şal", "İpek Eşarp", "Pamuk Eşarp", "Şifon", "Bone"]
+  Spor Giyim: ["Spor Sütyeni", "Spor Tayt", "Spor Tişört", "Eşofman Üstü"]
   Not: "Eşarp" yalnızca başörtüsü/tesettür (başa bağlanan eşarp/şal/bone) içindir; boyuna sarılan kışlık atkı, fular veya boyunluk mutlaka category="Aksesuar" (subCategory: "Atkı", "Fular" veya "Boyunluk") olarak etiketlenmelidir.
 - patterns: ["Düz", "Çizgili", "Kareli", "Çiçekli", "Puantiyeli", "Hayvan Deseni", "Geometrik", "Soyut", "Diğer"]
 - fit: ["Dar", "Normal", "Bol / Oversize"]
@@ -218,7 +220,8 @@ func formatItemSummary(item ClothingItem) string {
 // ─── #1 & #9: Auto-Tag Image ───
 
 type autoTagRequest struct {
-	ImagePath string `json:"imagePath"`
+	ImagePath    string `json:"imagePath"`
+	TouchUpToken string `json:"touchUpToken,omitempty"`
 }
 
 type autoTagResponse struct {
@@ -251,8 +254,16 @@ func (h *Handler) AIAutoTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	owner := authmw.UserFromContext(r)
+	tokenWaived := h.billing != nil && req.TouchUpToken != "" && h.billing.VerifyTouchUpToken(req.TouchUpToken, owner, req.ImagePath)
+	if !tokenWaived {
+		if !h.requireQuota(w, r, billing.QuotaAutoFill, 1, false) {
+			return
+		}
+	}
+
 	genderNote := ""
-	if h.getUserGender(authmw.UserFromContext(r)) == "men" {
+	if h.getUserGender(owner) == "men" {
 		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
 	}
 
@@ -313,6 +324,9 @@ func (h *Handler) AICritiqueOutfit(w http.ResponseWriter, r *http.Request) {
 	var req critiqueRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.OutfitItemUids) < 2 {
 		http.Error(w, "En az 2 kıyafet UID gerekli", http.StatusBadRequest)
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaStylistChat, 1, false) {
 		return
 	}
 
@@ -448,6 +462,9 @@ func (h *Handler) AIOutfitChat(w http.ResponseWriter, r *http.Request) {
 			Reply:         "Gardırobunda henüz yeterli parça yok. Önce birkaç üst, alt veya elbise eklediğinde sana özel kombinler hazırlayabilirim!",
 			FollowUpChips: []string{},
 		})
+		return
+	}
+	if !h.requireQuota(w, r, billing.QuotaStylistChat, 1, false) {
 		return
 	}
 
@@ -692,6 +709,9 @@ func (h *Handler) AIScrapeWishlist(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Geçersiz istek", http.StatusBadRequest)
 		return
 	}
+	if !h.requireQuota(w, r, billing.QuotaAutoFill, 1, false) {
+		return
+	}
 
 	pageURL := strings.TrimSpace(req.URL)
 	savedImagePath := strings.TrimSpace(req.ImagePath)
@@ -856,6 +876,9 @@ func (h *Handler) AIWardrobeGaps(w http.ResponseWriter, r *http.Request) {
 	if !h.requireGemini(w) {
 		return
 	}
+	if !h.requireQuota(w, r, billing.QuotaWardrobeAnalysis("wardrobe_gaps"), 1, true) {
+		return
+	}
 	owner := authmw.UserFromContext(r)
 
 	owned, err := h.loadOwnedWardrobe(owner)
@@ -941,6 +964,12 @@ func (h *Handler) enrichMissingFields(ctx context.Context, owner string, item *C
 	if strings.TrimSpace(item.ImagePath) == "" || !itemNeedsBackfill(*item) {
 		return false
 	}
+	// Prevent silent Gemini enrichment spend on Free manual item saves.
+	if h.billing != nil && h.billing.Mode() == billing.ModeOn {
+		if err := h.billing.ConsumeQuota(ctx, owner, "", billing.QuotaBackfillItems, 1, true); err != nil {
+			return false
+		}
+	}
 
 	imgBytes, mimeType, err := h.readUploadedImage(item.ImagePath)
 	if err != nil {
@@ -1015,6 +1044,16 @@ func (h *Handler) AIBackfillMissing(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := authmw.UserFromContext(r)
 
+	remQuota := 20
+	if h.billing != nil && h.billing.Mode() == billing.ModeOn {
+		rem, isPlus, _ := h.billing.RemainingQuota(r.Context(), owner, h.ownerEmail(r), billing.QuotaBackfillItems)
+		if !isPlus {
+			h.writeBillingError(w, &billing.PlusRequiredError{Feature: "backfill_items"})
+			return
+		}
+		remQuota = rem
+	}
+
 	var req backfillRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req = backfillRequest{Limit: 10}
@@ -1067,6 +1106,18 @@ func (h *Handler) AIBackfillMissing(w http.ResponseWriter, r *http.Request) {
 	batchSize := req.Limit
 	if batchSize > totalCandidates {
 		batchSize = totalCandidates
+	}
+	if h.billing != nil && h.billing.Mode() == billing.ModeOn {
+		if remQuota <= 0 {
+			h.requireQuota(w, r, billing.QuotaBackfillItems, 1, true)
+			return
+		}
+		if batchSize > remQuota {
+			batchSize = remQuota
+		}
+	}
+	if !h.requireQuota(w, r, billing.QuotaBackfillItems, batchSize, true) {
+		return
 	}
 	batch := candidates[:batchSize]
 	remaining := totalCandidates - batchSize

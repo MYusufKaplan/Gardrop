@@ -48,7 +48,7 @@ class MorningReminderReceiver : BroadcastReceiver() {
         val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Günaydın — Ruella")
-            .setContentText("Bugünün havasına göre 3 hazır kombinin atölyede bekliyor")
+            .setContentText("Bugünün havasına göre 3 hazır kombinin seni bekliyor")
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()

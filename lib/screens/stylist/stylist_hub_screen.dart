@@ -464,7 +464,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             const SizedBox(height: 26),
 
             // Numbered Editorial Atelier Index
-            Text('ATÖLYE DİZİNİ', style: GardropTypography.eyebrow(context)),
+            Text('STİL ARAÇLARI', style: GardropTypography.eyebrow(context)),
             const SizedBox(height: 4),
             AtelierIndexRow(
               number: '01',

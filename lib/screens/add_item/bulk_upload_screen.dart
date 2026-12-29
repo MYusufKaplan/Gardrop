@@ -8,10 +8,14 @@ import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/camera_picker.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_packs_sheet.dart';
+import '../../widgets/billing/ruella_plus_sheet.dart';
 import '../../widgets/server_image.dart';
 
 enum _QueueStatus { pending, uploading, touchUp, tagging, ready, saved, error }
@@ -19,6 +23,7 @@ enum _QueueStatus { pending, uploading, touchUp, tagging, ready, saved, error }
 class _UploadEntry {
   final PickedCameraFile file;
   _QueueStatus status = _QueueStatus.pending;
+  bool runTouchUp = false;
   String? imagePath;
   String? error;
 
@@ -63,14 +68,107 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
     super.dispose();
   }
 
+  Future<int?> _confirmBulkStudioCredits(int photoCount) async {
+    final billing = BillingProvider.maybeOf(context, listen: false);
+    final balance = billing?.totalCredits ?? 0;
+    final enforced = billing?.isEnforced ?? false;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
+    return showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        final hasEnough = !enforced || balance >= photoCount;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Stüdyo Kredi Önizlemesi',
+                  style: GardropTypography.editorial(sheetCtx, fontSize: 22),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$photoCount fotoğraf × 1 Kredi = $photoCount Kredi\nBakiyen: $balance Kredi',
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 16),
+                if (hasEnough)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: cs.secondary,
+                      foregroundColor: cs.onSecondary,
+                    ),
+                    onPressed: () => Navigator.of(sheetCtx).pop(photoCount),
+                    child: Text('$photoCount Kredi ile Başlat'),
+                  )
+                else ...[
+                  if (balance > 0) ...[
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: cs.secondary,
+                        foregroundColor: cs.onSecondary,
+                      ),
+                      onPressed: () => Navigator.of(sheetCtx).pop(balance),
+                      child: Text('İlk $balance Fotoğrafa Stüdyo Uygula'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  FilledButton.tonal(
+                    onPressed: () {
+                      Navigator.of(sheetCtx).pop(null);
+                      showCreditPacksSheet(
+                        context,
+                        requiredCredits: photoCount,
+                      );
+                    },
+                    child: const Text('Kredi Paketi Al'),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(0),
+                  child: const Text('Stüdyosuz Devam Et (0 Kredi)'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(null),
+                  child: const Text('Vazgeç'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _pickPhotos() async {
     final files = await CameraPicker.pickMultiple();
     if (files.isEmpty || !mounted) return;
     HapticFeedback.lightImpact();
 
+    int studioCount = 0;
+    if (_applyTouchUp) {
+      final isUnlimited =
+          BillingProvider.maybeOf(context, listen: false)?.isUnlimited ?? false;
+      if (isUnlimited) {
+        studioCount = files.length;
+      } else {
+        final confirmed = await _confirmBulkStudioCredits(files.length);
+        if (confirmed == null || !mounted) return;
+        studioCount = confirmed;
+      }
+    }
+
     setState(() {
-      for (final f in files) {
-        _entries.add(_UploadEntry(file: f));
+      for (var i = 0; i < files.length; i++) {
+        final entry = _UploadEntry(file: files[i]);
+        entry.runTouchUp = _applyTouchUp && i < studioCount;
+        _entries.add(entry);
       }
     });
     _processQueue();
@@ -79,6 +177,8 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
   Future<void> _processQueue() async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
+    var stopTouchUps = false;
+    BillingException? lastBillingError;
 
     for (final entry in _entries) {
       if (!mounted) break;
@@ -96,18 +196,29 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
         );
         entry.imagePath = uploadedPath;
 
-        if (_applyTouchUp && mounted) {
+        String? touchUpToken;
+        if (entry.runTouchUp && !stopTouchUps && mounted) {
           setState(() => entry.status = _QueueStatus.touchUp);
           try {
-            entry.imagePath = await ApiService.touchUpImage(uploadedPath);
+            final res = await ApiService.touchUpImageDetailed(uploadedPath);
+            entry.imagePath = res.imagePath;
+            touchUpToken = res.touchUpToken;
+          } on BillingException catch (be) {
+            stopTouchUps = true;
+            lastBillingError = be;
           } catch (_) {}
         }
 
         if (!mounted) break;
         setState(() => entry.status = _QueueStatus.tagging);
         try {
-          final data = await ApiService.autoTagImage(entry.imagePath!);
+          final data = await ApiService.autoTagImage(
+            entry.imagePath!,
+            touchUpToken: touchUpToken,
+          );
           _applyAutoTag(entry, data);
+        } on BillingException catch (be) {
+          lastBillingError ??= be;
         } catch (_) {}
 
         if (mounted) setState(() => entry.status = _QueueStatus.ready);
@@ -121,7 +232,13 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
       }
     }
 
-    if (mounted) setState(() => _isProcessing = false);
+    if (mounted) {
+      setState(() => _isProcessing = false);
+      BillingProvider.maybeOf(context, listen: false)?.load();
+      if (lastBillingError != null) {
+        handleBillingException(context, lastBillingError);
+      }
+    }
   }
 
   void _applyAutoTag(_UploadEntry entry, Map<String, dynamic> data) {
@@ -242,10 +359,39 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final billing = BillingProvider.maybeOf(context);
     final isMen = context.watch<ProfileProvider>().isMen;
     final allowedCats = Categories.forGender(isMen: isMen);
     final readyCount =
         _entries.where((e) => e.status == _QueueStatus.ready).length;
+
+    if (billing != null && billing.isEnforced && !billing.isPlus) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Toplu Fotoğraf Ekle')),
+        body: GardropEmptyState(
+          icon: LucideIcons.layers,
+          iconColor: cs.secondary,
+          title: 'Ruella Plus ile açılır',
+          message:
+              'Birden fazla fotoğrafı sırayla yükleyip etiketlemek için Ruella Plus aboneliği gerekiyor.',
+          primaryAction: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: cs.secondary,
+              foregroundColor: cs.onSecondary,
+            ),
+            onPressed: () =>
+                showRuellaPlusSheet(context, highlightFeature: 'bulk_upload'),
+            child: const Text('Ruella Plus\'a Geç'),
+          ),
+        ),
+      );
+    }
+
+    final studioSubtitle = billing?.isUnlimited == true
+        ? 'Her fotoğrafı temiz stüdyo arka planına dönüştürür'
+        : (billing != null
+            ? '1 Kredi / fotoğraf · Bakiyen: ${billing.totalCredits} Kredi'
+            : '1 Kredi / fotoğraf · Her fotoğrafı temiz stüdyo arka planına dönüştürür');
 
     return Scaffold(
       appBar: AppBar(title: const Text('Toplu Fotoğraf Ekle')),
@@ -259,9 +405,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('AI Stüdyo Fotoğrafı Uygula'),
-              subtitle: const Text(
-                'Her fotoğrafı temiz stüdyo arka planına dönüştürür',
-              ),
+              subtitle: Text(studioSubtitle),
               secondary: Icon(LucideIcons.wand2, color: cs.secondary),
               value: _applyTouchUp,
               onChanged: _isProcessing

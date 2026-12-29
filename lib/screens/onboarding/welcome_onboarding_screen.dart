@@ -175,7 +175,7 @@ class _SlideOneEspresso extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'RUELLA ATELIER',
+                  'RUELLA',
                   style: GardropTypography.eyebrow(
                     context,
                     fontSize: 10,
@@ -184,7 +184,7 @@ class _SlideOneEspresso extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Dolabın artık tek bir sakin atölyede',
+                  'Dolabını yeniden keşfet',
                   style: GardropTypography.italicEditorial(
                     context,
                     fontSize: 34,
@@ -201,7 +201,7 @@ class _SlideOneEspresso extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Göz yormayan sade bir galeri, sabahları ne giyeceğini bilen dürüst bir stil arkadaşı.',
+                  'Kıyafetlerini zahmetsizce düzenle, her sabah havaya uygun kombinler al ve alışverişte dürüst fikir duy.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: GardropColors.espressoMuted,
                     height: 1.5,
@@ -355,7 +355,7 @@ class _SlideTwoPreferences extends StatelessWidget {
                       contentPadding: const EdgeInsets.symmetric(vertical: 4),
                       title: const Text('Tesettür Modu (Varsayılan)'),
                       subtitle: Text(
-                        'Önerilerde ve atölye araçlarında otomatik eşarp ekle',
+                        'Kombin önerilerinde otomatik eşarp/şal ekle',
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),

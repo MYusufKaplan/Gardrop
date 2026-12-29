@@ -243,7 +243,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   Expanded(
                     child: Text(
                       GardropTypography.toUpperTr(
-                        'YÖNETİM ALMANAĞI  ·  $periodLabel',
+                        'MALİYET ÖZETİ  ·  $periodLabel',
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -312,6 +312,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
 
         const SizedBox(height: 22),
+
+        if (data['billing'] is Map<String, dynamic>) ...[
+          _buildBillingCard(context, data['billing'] as Map<String, dynamic>),
+          const SizedBox(height: 22),
+        ],
 
         // Daily Spend Chart
         Row(
@@ -605,6 +610,94 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _buildBillingCard(BuildContext context, Map<String, dynamic> billing) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final mode = (billing['enforcementMode'] as String?) ?? 'off';
+    final activePlus = (billing['activePlusUsers'] as num?)?.toInt() ?? 0;
+    final compPlus = (billing['complimentaryPlusUsers'] as num?)?.toInt() ?? 0;
+    final unlimitedUsers = (billing['unlimitedUsers'] as num?)?.toInt() ?? 0;
+    final liabilityUnits =
+        (billing['totalCreditLiabilityCount'] as num?)?.toInt() ?? 0;
+    final liabilityUsd = (billing['creditLiabilityUsd'] as num?) ?? 0;
+    final budgetUsd = (billing['dailyBudgetUsd'] as num?) ?? 0;
+    final todaySpendUsd = (billing['todaySpendUsd'] as num?) ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'ABONELİK & KREDİ YÜKÜMLÜLÜĞÜ',
+                style: GardropTypography.eyebrow(context, fontSize: 10),
+              ),
+            ),
+            Text(
+              mode.toUpperCase(),
+              style: tt.labelSmall?.copyWith(color: cs.secondary),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        GardropSectionCard(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$activePlus Plus (+$compPlus hediye)${unlimitedUsers > 0 ? ' · $unlimitedUsers Unlimited' : ''}',
+                      style: tt.titleSmall,
+                    ),
+                    Text(
+                      'Aktif aboneler',
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 30, color: cs.outlineVariant),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$liabilityUnits Kredi · ${_fmtUsd(liabilityUsd)}',
+                        style: tt.titleSmall,
+                      ),
+                      Text(
+                        'Kredi yükümlülüğü',
+                        style: tt.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (budgetUsd > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Bugünkü harcama: ${_fmtUsd(todaySpendUsd)} / günlük bütçe ${_fmtUsd(budgetUsd)}',
+            style: tt.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
+          ),
+        ],
       ],
     );
   }

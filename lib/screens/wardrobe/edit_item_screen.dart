@@ -6,12 +6,15 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../widgets/before_after_slider.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/color_picker_chips.dart';
 import '../../widgets/pattern_chips.dart';
 import '../../widgets/server_image.dart';
@@ -196,10 +199,23 @@ class _EditItemScreenState extends State<EditItemScreen> {
                                 size: 16,
                                 color: cs.secondary,
                               ),
-                        label: Text(
-                          _isTouchingUp
-                              ? 'Oluşturuluyor...'
-                              : 'Stüdyo Fotoğrafı Yap',
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _isTouchingUp
+                                  ? 'Oluşturuluyor...'
+                                  : 'Stüdyo Fotoğrafı Yap',
+                            ),
+                            if (!_isTouchingUp &&
+                                !(BillingProvider.maybeOf(
+                                      context,
+                                    )?.isUnlimited ??
+                                    false)) ...[
+                              const SizedBox(width: 8),
+                              const CreditCostPill(credits: 1),
+                            ],
+                          ],
                         ),
                       ),
                     ),
@@ -522,14 +538,17 @@ class _EditItemScreenState extends State<EditItemScreen> {
         _imagePath = newPath;
         _imageChanged = true;
       });
+      BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Stüdyo fotoğrafı hazır')),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isTouchingUp = false);
     }

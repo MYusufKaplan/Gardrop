@@ -3,6 +3,49 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+enum BillingErrorKind {
+  insufficientCredits,
+  plusRequired,
+  quotaExceeded,
+  concurrentGeneration,
+  dailyBudgetExceeded,
+}
+
+/// Typed exception thrown on HTTP 402 / 403 / 429 / 503 billing responses.
+class BillingException implements Exception {
+  final BillingErrorKind kind;
+  final int? requiredCredits;
+  final int? balance;
+  final String? feature;
+  final String? bucket;
+  final int? limit;
+  final String? resetsAt;
+  final String message;
+
+  const BillingException({
+    required this.kind,
+    this.requiredCredits,
+    this.balance,
+    this.feature,
+    this.bucket,
+    this.limit,
+    this.resetsAt,
+    required this.message,
+  });
+
+  @override
+  String toString() => message;
+}
+
+/// Result of `/api/ai/touch-up`, carrying the optional signed token that waives
+/// the paired `auto_tag` call inside `Stüdyo + AI Doldur`.
+class TouchUpResult {
+  final String imagePath;
+  final String? touchUpToken;
+
+  const TouchUpResult({required this.imagePath, this.touchUpToken});
+}
+
 /// Central API client for communicating with the Go backend.
 class ApiService {
   static const _envApiUrl = String.fromEnvironment('API_URL');
@@ -520,6 +563,72 @@ class ApiService {
     throw Exception('Failed to update profile: ${response.statusCode}');
   }
 
+  static BillingException? parseBillingException(int statusCode, String body) {
+    if (statusCode != 402 &&
+        statusCode != 403 &&
+        statusCode != 429 &&
+        statusCode != 503) {
+      return null;
+    }
+    try {
+      final decoded = json.decode(body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final code = (decoded['code'] as String?) ?? (decoded['error'] as String?);
+      switch (code) {
+        case 'insufficient_credits':
+          return BillingException(
+            kind: BillingErrorKind.insufficientCredits,
+            requiredCredits: (decoded['required'] as num?)?.toInt(),
+            balance: (decoded['balance'] as num?)?.toInt(),
+            message: 'Yetersiz kredi.',
+          );
+        case 'plus_required':
+          return BillingException(
+            kind: BillingErrorKind.plusRequired,
+            feature: decoded['feature'] as String?,
+            message: 'Bu özellik Ruella Plus ile açılır.',
+          );
+        case 'quota_exceeded':
+          return BillingException(
+            kind: BillingErrorKind.quotaExceeded,
+            bucket: decoded['bucket'] as String?,
+            limit: (decoded['limit'] as num?)?.toInt(),
+            resetsAt: decoded['resetsAt'] as String?,
+            message: 'Bu dönem için kullanım limitine ulaşıldı.',
+          );
+        case 'concurrent_generation':
+          return const BillingException(
+            kind: BillingErrorKind.concurrentGeneration,
+            message: 'Önceki görsel hazırlanıyor, birazdan tekrar dene.',
+          );
+        case 'daily_budget_exceeded':
+          return const BillingException(
+            kind: BillingErrorKind.dailyBudgetExceeded,
+            message: 'Stüdyo servisi geçici olarak yoğun.',
+          );
+        default:
+          return null;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void _throwIfBillingError(http.Response response) {
+    final ex = parseBillingException(response.statusCode, response.body);
+    if (ex != null) throw ex;
+  }
+
+  // ─── Billing ───
+
+  static Future<Map<String, dynamic>> getBillingStatus() async {
+    final response = await _get('/api/billing/status');
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception('Billing status failed: ${response.statusCode}');
+  }
+
   // ─── AI Servisleri ───
 
   static Future<Map<String, dynamic>> recreateOutfitFromImage({
@@ -537,6 +646,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -544,14 +654,22 @@ class ApiService {
     );
   }
 
-  static Future<Map<String, dynamic>> autoTagImage(String imagePath) async {
+  static Future<Map<String, dynamic>> autoTagImage(
+    String imagePath, {
+    String? touchUpToken,
+  }) async {
+    final payload = <String, dynamic>{'imagePath': imagePath};
+    if (touchUpToken != null && touchUpToken.trim().isNotEmpty) {
+      payload['touchUpToken'] = touchUpToken.trim();
+    }
     final response = await _post(
       '/api/ai/auto-tag',
-      body: json.encode({'imagePath': imagePath}),
+      body: json.encode(payload),
     );
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -559,7 +677,7 @@ class ApiService {
     );
   }
 
-  static Future<String> touchUpImage(String imagePath) async {
+  static Future<TouchUpResult> touchUpImageDetailed(String imagePath) async {
     final response = await _post(
       '/api/ai/touch-up',
       body: json.encode({'imagePath': imagePath}),
@@ -567,13 +685,22 @@ class ApiService {
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
-      return data['imagePath'] as String;
+      return TouchUpResult(
+        imagePath: data['imagePath'] as String,
+        touchUpToken: data['touchUpToken'] as String?,
+      );
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
           : 'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
     );
+  }
+
+  static Future<String> touchUpImage(String imagePath) async {
+    final res = await touchUpImageDetailed(imagePath);
+    return res.imagePath;
   }
 
   static Future<String> generateMannequin({
@@ -594,6 +721,7 @@ class ApiService {
       final data = json.decode(response.body) as Map<String, dynamic>;
       return data['imagePath'] as String;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -619,6 +747,7 @@ class ApiService {
       final list = data['colors'] as List<dynamic>? ?? const [];
       return list.whereType<Map<String, dynamic>>().toList();
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -642,6 +771,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -665,6 +795,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -686,6 +817,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -698,6 +830,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -716,6 +849,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -740,6 +874,7 @@ class ApiService {
       final data = json.decode(response.body) as Map<String, dynamic>;
       return (data['name'] as String?) ?? '';
     }
+    _throwIfBillingError(response);
     throw Exception('Kombin adlandırılamadı (${response.statusCode})');
   }
 
@@ -763,6 +898,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -775,6 +911,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -787,6 +924,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -799,6 +937,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -839,6 +978,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -879,6 +1019,7 @@ class ApiService {
       final b64 = data['imageBase64'] as String? ?? '';
       return base64Decode(b64);
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body
@@ -933,6 +1074,7 @@ class ApiService {
       final b64 = data['imageBase64'] as String? ?? '';
       return base64Decode(b64);
     }
+    _throwIfBillingError(response);
     throw Exception(
       response.body.isNotEmpty
           ? response.body

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gardrop-server/internal/ai"
+	"gardrop-server/internal/billing"
 )
 
 // RecordAIUsage inserts an immutable AI usage event row into ai_usage_events.
@@ -137,8 +138,9 @@ type adminAIUsageResponse struct {
 	PricingVersion  string                  `json:"pricingVersion"`
 	GeneratedAt     string                  `json:"generatedAt"`
 	AvailableMonths []string                `json:"availableMonths"`
-	Summary         adminUsageSummary       `json:"summary"`
-	ByUser          []adminUserBreakdown    `json:"byUser"`
+	Summary         adminUsageSummary            `json:"summary"`
+	Billing         *billing.AdminBillingSummary `json:"billing,omitempty"`
+	ByUser          []adminUserBreakdown         `json:"byUser"`
 	ByFeature       []adminFeatureBreakdown `json:"byFeature"`
 	Daily           []adminDailyPoint       `json:"daily"`
 	Recent          []adminRecentEvent      `json:"recent"`
@@ -422,6 +424,11 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(availableMonths)))
 
+	var billingSummary *billing.AdminBillingSummary
+	if h.billing != nil {
+		billingSummary, _ = h.billing.GetAdminSummary(r.Context())
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(adminAIUsageResponse{
 		Range:           normRange,
@@ -431,6 +438,7 @@ func (h *Handler) AdminAIUsageAPI(w http.ResponseWriter, r *http.Request) {
 		GeneratedAt:     now.Format(time.RFC3339),
 		AvailableMonths: availableMonths,
 		Summary:         summary,
+		Billing:         billingSummary,
 		ByUser:          byUser,
 		ByFeature:       byFeature,
 		Daily:           daily,
@@ -655,6 +663,15 @@ function render(d) {
       ).join('') + '</div>'
     : '<div class="panel empty">Henüz AI çağrısı kaydedilmedi.</div>';
 
+  const billingHtml = d.billing
+    ? '<section><div class="sec-head"><span class="mono">Abonelik &amp; Kredi Yükümlülüğü</span><span class="mono">' + esc((d.billing.enforcementMode || 'off').toUpperCase()) + '</span></div>' +
+        '<div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+          '<div><strong>' + (d.billing.activePlusUsers || 0) + ' Plus (+' + (d.billing.complimentaryPlusUsers || 0) + ' hediye)' + (d.billing.unlimitedUsers ? ' · ' + d.billing.unlimitedUsers + ' Unlimited' : '') + '</strong><div class="user-sub">Aktif aboneler</div></div>' +
+          '<div><strong>' + (d.billing.totalCreditLiabilityCount || 0) + ' Kredi · ' + fmtUsd(d.billing.creditLiabilityUsd) + '</strong><div class="user-sub">Kredi yükümlülüğü</div></div>' +
+          '<div><strong>' + fmtUsd(d.billing.todaySpendUsd) + ' / ' + fmtUsd(d.billing.dailyBudgetUsd) + '</strong><div class="user-sub">Bugün / günlük bütçe</div></div>' +
+        '</div></div></section>'
+    : '';
+
   document.getElementById('content').innerHTML =
     '<div class="folio">' +
       '<div class="folio-top"><span class="m-lbl">YÖNETİM ALMANAĞI · ' + esc(d.periodLabel) + '</span><span class="m-lbl">' + esc(d.pricingVersion) + '</span></div>' +
@@ -665,6 +682,7 @@ function render(d) {
         '<div><div class="m-val">' + (s.totalImages || 0) + '</div><div class="m-lbl">GÖRSEL</div></div>' +
       '</div>' +
     '</div>' +
+    billingHtml +
     '<section><div class="sec-head"><span class="mono">Günlük Harcama</span></div>' + dailyHtml + '</section>' +
     '<section><div class="sec-head"><span class="mono">Kullanıcı Başı Maliyet</span><span class="mono">Detay için dokun</span></div>' + usersHtml + '</section>' +
     '<section><div class="sec-head"><span class="mono">Özellik Dağılımı</span></div>' + featHtml + '</section>' +

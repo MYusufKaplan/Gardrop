@@ -9,11 +9,13 @@ import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/outfit_scoring_service.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/piece_swap_sheet.dart';
@@ -160,9 +162,21 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                       child: Text('Takvime Planla'),
                     ),
                     if (hasMannequin)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'mannequin',
-                        child: Text('Mankeni Yeniden Oluştur'),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Mankeni Yeniden Oluştur'),
+                            if (!(BillingProvider.maybeOf(
+                                  context,
+                                )?.isUnlimited ??
+                                false)) ...[
+                              const SizedBox(width: 8),
+                              const CreditCostPill(credits: 2),
+                            ],
+                          ],
+                        ),
                       ),
                     const PopupMenuItem(
                       value: 'delete',
@@ -282,7 +296,13 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                               )
                             else
                               _HeroTogglePill(
-                                label: 'Mankende Gör',
+                                label:
+                                    BillingProvider.maybeOf(
+                                              context,
+                                            )?.isUnlimited ==
+                                            true
+                                        ? 'Mankende Gör'
+                                        : 'Mankende Gör · 2 Kredi',
                                 icon: LucideIcons.shirt,
                                 active: false,
                                 onTap: () =>
