@@ -334,7 +334,68 @@ def render_feature_graphic(lang: str, left_raw: pathlib.Path, right_raw: pathlib
     return page_shell(1024, 500, bg, body)
 
 
+def render_ios_header(left_raw: pathlib.Path, center_raw: pathlib.Path, right_raw: pathlib.Path) -> str:
+    """21:9 App Store product page header (3840x1646 RGB PNG, no alpha, no text)."""
+    st = theme_styles("espresso")
+    # Flat Espresso Ink top edge sits cleanly under the Dynamic Island; phones stay inside the middle ~55%.
+    bg = (
+        f"radial-gradient(circle at 50% 60%, rgba(181,101,77,0.24) 0%, rgba(166,138,91,0.10) 28%, transparent 56%),"
+        f"linear-gradient(180deg, {PALETTE['espresso']} 0%, {PALETTE['espresso']} 30%, {PALETTE['espresso_deep']} 100%)"
+    )
+    body = f"""
+<div style="position:absolute;left:50%;top:330px;transform:translateX(-50%) translateX(-760px) rotate(-6deg);">
+  {ios_device(left_raw.resolve().as_uri(), 1250, st)}
+</div>
+<div style="position:absolute;left:50%;top:330px;transform:translateX(-50%) translateX(760px) rotate(6deg);">
+  {ios_device(right_raw.resolve().as_uri(), 1250, st)}
+</div>
+<div style="position:absolute;left:50%;top:180px;transform:translateX(-50%);">
+  {ios_device(center_raw.resolve().as_uri(), 1500, st)}
+</div>
+"""
+    return page_shell(3840, 1646, bg, body)
+
+
+def render_ios_search(lang: str, left_raw: pathlib.Path, right_raw: pathlib.Path) -> str:
+    """App Store search results creative asset (3840x2560 RGB JPEG, no alpha)."""
+    st = theme_styles("espresso")
+    wordmark, headline_html = FEATURE_COPY[lang]
+    bg = (
+        f"radial-gradient(circle at 76% 52%, rgba(181,101,77,0.26) 0%, transparent 48%),"
+        f"radial-gradient(circle at 18% 20%, rgba(166,138,91,0.14) 0%, transparent 44%),"
+        f"linear-gradient(135deg, {PALETTE['espresso_deep']} 0%, {PALETTE['espresso']} 56%, {PALETTE['espresso_mid']} 100%)"
+    )
+    body = f"""
+<div style="position:absolute;left:240px;top:0;bottom:0;width:1720px;display:flex;flex-direction:column;justify-content:center;">
+  <div class="eyebrow" style="font-size:52px;color:{PALETTE['gold_soft']};letter-spacing:0.32em;">{html.escape(wordmark)}</div>
+  <div style="width:120px;height:6px;background:{PALETTE['terracotta']};margin:44px 0 50px 0;border-radius:3px;"></div>
+  <div class="headline" style="font-size:230px;color:{PALETTE['cream_text']};line-height:1.04;">
+    {headline_html.replace('<em>', f'<em style="color:{PALETTE["gold_soft"]};">')}
+  </div>
+</div>
+<div style="position:absolute;left:2080px;top:320px;transform:rotate(-5deg);">
+  {ios_device(left_raw.resolve().as_uri(), 2040, st)}
+</div>
+<div style="position:absolute;left:2860px;top:460px;transform:rotate(5deg);">
+  {ios_device(right_raw.resolve().as_uri(), 2040, st)}
+</div>
+"""
+    return page_shell(3840, 2560, bg, body)
+
+
 def render_html_to_jpg(chrome: str, html_text: str, w: int, h: int, out: pathlib.Path, workdir: pathlib.Path) -> None:
+    render_html_to_image(chrome, html_text, w, h, out, workdir, fmt="JPEG")
+
+
+def render_html_to_image(
+    chrome: str,
+    html_text: str,
+    w: int,
+    h: int,
+    out: pathlib.Path,
+    workdir: pathlib.Path,
+    fmt: str = "JPEG",
+) -> None:
     src = workdir / f"{out.parent.name}-{out.stem}.html"
     png = src.with_suffix(".png")
     src.write_text(html_text, encoding="utf-8")
@@ -362,11 +423,32 @@ def render_html_to_jpg(chrome: str, html_text: str, w: int, h: int, out: pathlib
         rgb = im.convert("RGB")
         if rgb.size != (w, h):
             rgb = rgb.resize((w, h), Image.Resampling.LANCZOS)
-        rgb.save(out, format="JPEG", quality=93, subsampling=0, optimize=True)
+        if fmt.upper() == "PNG":
+            rgb.save(out, format="PNG", optimize=True)
+        else:
+            quality = 92 if w >= 3000 else 93
+            rgb.save(out, format="JPEG", quality=quality, subsampling=0, optimize=True)
     with Image.open(out) as check:
         if check.size != (w, h) or check.mode != "RGB":
             sys.exit(f"Validation failed for {out}: size={check.size}, mode={check.mode}")
-    print(f"OK  {out}  {w}x{h} RGB")
+    print(f"OK  {out}  {w}x{h} RGB {fmt.upper()}")
+
+
+def export_play_icon(out_path: pathlib.Path) -> None:
+    src_icon = REPO_ROOT / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset" / "Icon-App-1024x1024@1x.png"
+    if not src_icon.exists():
+        sys.exit(f"Missing app icon source: {src_icon}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(src_icon) as im:
+        rgb = im.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+        rgb.save(out_path, format="PNG", optimize=True)
+    size_bytes = out_path.stat().st_size
+    if size_bytes >= 1024 * 1024:
+        sys.exit(f"Play icon exceeds 1 MB: {out_path} ({size_bytes} bytes)")
+    with Image.open(out_path) as check:
+        if check.size != (512, 512) or check.mode != "RGB":
+            sys.exit(f"Play icon validation failed: {out_path} size={check.size} mode={check.mode}")
+    print(f"OK  {out_path}  512x512 RGB PNG ({size_bytes} bytes)")
 
 
 def main() -> None:
@@ -377,7 +459,7 @@ def main() -> None:
     args = parser.parse_args()
 
     chrome = find_chrome()
-    for sub in ("ios", "play"):
+    for sub in ("ios", "play", "creative"):
         shutil.rmtree(args.out / sub, ignore_errors=True)
 
     with tempfile.TemporaryDirectory() as work_str:
@@ -401,6 +483,32 @@ def main() -> None:
                         out,
                         work,
                     )
+                render_html_to_image(
+                    chrome,
+                    render_ios_header(
+                        ios_lang_dir / "02-stylist.png",
+                        ios_lang_dir / "01-wardrobe.png",
+                        ios_lang_dir / "03-outfits.png",
+                    ),
+                    3840,
+                    1646,
+                    args.out / "creative" / f"header-{lang}.png",
+                    work,
+                    fmt="PNG",
+                )
+                render_html_to_image(
+                    chrome,
+                    render_ios_search(
+                        lang,
+                        ios_lang_dir / "01-wardrobe.png",
+                        ios_lang_dir / "03-outfits.png",
+                    ),
+                    3840,
+                    2560,
+                    args.out / "creative" / f"search-results-{lang}.jpg",
+                    work,
+                    fmt="JPEG",
+                )
             if android_lang_dir.is_dir():
                 play_dir = args.out / "play" / PLAY_DIR_MAP[lang]
                 for key in SLIDE_ORDER:
@@ -431,6 +539,7 @@ def main() -> None:
                     fg_out,
                     work,
                 )
+                export_play_icon(play_dir / "icon.png")
 
 
 if __name__ == "__main__":
