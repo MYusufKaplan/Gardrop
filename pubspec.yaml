@@ -29,7 +29,7 @@ dependencies:
   google_sign_in: ^6.2.2
   sign_in_with_apple: ^6.1.4
   crypto: ^3.0.6
-  purchases_flutter: ^8.4.0
+  in_app_purchase: ^3.2.0
   share_plus: ^10.1.4
   path_provider: ^2.1.5
   speech_to_text: ^7.0.0

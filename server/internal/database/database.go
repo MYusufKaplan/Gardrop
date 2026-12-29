@@ -149,6 +149,7 @@ func createTables(db *sql.DB) error {
 			welcome_stage INTEGER NOT NULL DEFAULT 0,
 			is_complimentary_plus INTEGER NOT NULL DEFAULT 0,
 			is_unlimited INTEGER NOT NULL DEFAULT 0,
+			billing_account_token TEXT NOT NULL DEFAULT '',
 			updated_at TEXT NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS credit_ledger (
@@ -193,6 +194,28 @@ func createTables(db *sql.DB) error {
 			processed_at TEXT NOT NULL,
 			payload_json TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS store_purchases (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL,
+			store TEXT NOT NULL,
+			purchase_type TEXT NOT NULL,
+			product_id TEXT NOT NULL,
+			store_token TEXT NOT NULL,
+			latest_tx_id TEXT NOT NULL DEFAULT '',
+			state TEXT NOT NULL DEFAULT 'active',
+			auto_renew INTEGER NOT NULL DEFAULT 0,
+			acknowledged INTEGER NOT NULL DEFAULT 0,
+			consumed INTEGER NOT NULL DEFAULT 0,
+			credits_granted INTEGER NOT NULL DEFAULT 0,
+			is_test INTEGER NOT NULL DEFAULT 0,
+			period_start TEXT NOT NULL DEFAULT '',
+			period_end TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(store, store_token)
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_store_purchases_owner ON store_purchases(owner, store, purchase_type)`,
+		`CREATE INDEX IF NOT EXISTS idx_store_purchases_tx ON store_purchases(store, latest_tx_id)`,
 	}
 
 	for _, stmt := range statements {
@@ -215,6 +238,8 @@ func createTables(db *sql.DB) error {
 		`ALTER TABLE custom_patterns ADD COLUMN owner TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE custom_categories ADD COLUMN owner TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE credit_balances ADD COLUMN is_unlimited INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE credit_balances ADD COLUMN billing_account_token TEXT NOT NULL DEFAULT ''`,
+		`CREATE INDEX IF NOT EXISTS idx_credit_balances_account_token ON credit_balances(billing_account_token)`,
 	}
 	for _, m := range migrations {
 		db.Exec(m) // ignore "duplicate column" errors

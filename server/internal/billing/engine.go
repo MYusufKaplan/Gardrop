@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -172,6 +174,18 @@ type QuotaStatus struct {
 	ResetsAt  string `json:"resetsAt"`
 }
 
+var ruellaBillingNS = uuid.MustParse("7e5a8d44-6f91-4d30-9f1a-8c3e7f4b21a0")
+
+// BillingAccountTokenForOwner returns a deterministic opaque UUID v5 tied to the user UID,
+// suitable for Google Play obfuscatedAccountId and Apple StoreKit appAccountToken.
+func BillingAccountTokenForOwner(owner string) string {
+	clean := strings.TrimSpace(owner)
+	if clean == "" {
+		return ""
+	}
+	return uuid.NewSHA1(ruellaBillingNS, []byte(clean)).String()
+}
+
 // BillingStatus matches GET /api/billing/status in docs/MONETIZATION_PLAN.md.
 type BillingStatus struct {
 	Plan                string                 `json:"plan"`
@@ -184,6 +198,7 @@ type BillingStatus struct {
 	ItemsNeededForBonus int                    `json:"itemsNeededForBonus"`
 	BulkUploadAllowed   bool                   `json:"bulkUploadAllowed"`
 	IsUnlimited         bool                   `json:"isUnlimited,omitempty"`
+	BillingAccountToken string                 `json:"billingAccountToken"`
 	Quotas              map[string]QuotaStatus `json:"quotas"`
 }
 
@@ -246,6 +261,9 @@ type Engine struct {
 
 	inflightMu    sync.Mutex
 	inflightImage map[string]struct{}
+
+	playClient  PlayClient
+	appleClient AppleClient
 }
 
 func NewEngine(db *sql.DB) *Engine {
@@ -287,7 +305,18 @@ func NewEngineWithConfig(db *sql.DB, cfg Config) *Engine {
 		unlimitedSet:  unlimitedSet,
 		nowFn:         nowFn,
 		inflightImage: make(map[string]struct{}),
+		playClient:    NewPlayClientFromEnv(),
+		appleClient:   NewAppleClientFromEnv(),
 	}
+}
+
+// SetStoreClients overrides Google Play and App Store Server API clients (primarily for tests).
+func (e *Engine) SetStoreClients(play PlayClient, apple AppleClient) {
+	if e == nil {
+		return
+	}
+	e.playClient = play
+	e.appleClient = apple
 }
 
 // SyncUnlimitedUsers idempotently marks configured UIDs as hidden Ruella Unlimited accounts
@@ -440,19 +469,25 @@ func (e *Engine) isUnlimitedTx(owner string, isUnlimitedCol bool) bool {
 
 func (e *Engine) ensureAccountTx(tx *sql.Tx, owner, email string, now time.Time) (monthly, pack, welcomeStage int, compPlus, isUnlimited bool, cycleEnd string, err error) {
 	var compInt, unlimInt int
-	err = tx.QueryRow(`SELECT monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited
-		FROM credit_balances WHERE owner = ?`, owner).Scan(&monthly, &cycleEnd, &pack, &welcomeStage, &compInt, &unlimInt)
+	var acctTok string
+	err = tx.QueryRow(`SELECT monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited, billing_account_token
+		FROM credit_balances WHERE owner = ?`, owner).Scan(&monthly, &cycleEnd, &pack, &welcomeStage, &compInt, &unlimInt, &acctTok)
 	if err == nil {
+		if strings.TrimSpace(acctTok) == "" {
+			_, _ = tx.Exec(`UPDATE credit_balances SET billing_account_token = ? WHERE owner = ?`,
+				BillingAccountTokenForOwner(owner), owner)
+		}
 		return monthly, pack, welcomeStage, compInt == 1, unlimInt == 1 || e.unlimitedSet[strings.TrimSpace(owner)], cycleEnd, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, 0, false, false, "", err
 	}
 
+	acctTok = BillingAccountTokenForOwner(owner)
 	if e.unlimitedSet[strings.TrimSpace(owner)] {
 		nowStr := now.Format(time.RFC3339)
-		if _, err = tx.Exec(`INSERT INTO credit_balances (owner, monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited, updated_at)
-			VALUES (?, 0, '', 0, 2, 0, 1, ?)`, owner, nowStr); err != nil {
+		if _, err = tx.Exec(`INSERT INTO credit_balances (owner, monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited, billing_account_token, updated_at)
+			VALUES (?, 0, '', 0, 2, 0, 1, ?, ?)`, owner, acctTok, nowStr); err != nil {
 			return 0, 0, 0, false, false, "", err
 		}
 		return 0, 0, 2, false, true, "", nil
@@ -481,8 +516,8 @@ func (e *Engine) ensureAccountTx(tx *sql.Tx, owner, email string, now time.Time)
 		pack = WelcomeSignupCredits
 	}
 
-	if _, err = tx.Exec(`INSERT INTO credit_balances (owner, monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited, updated_at)
-		VALUES (?, 0, '', ?, ?, 0, 0, ?)`, owner, pack, welcomeStage, nowStr); err != nil {
+	if _, err = tx.Exec(`INSERT INTO credit_balances (owner, monthly_credits, monthly_cycle_end, pack_credits, welcome_stage, is_complimentary_plus, is_unlimited, billing_account_token, updated_at)
+		VALUES (?, 0, '', ?, ?, 0, 0, ?, ?)`, owner, pack, welcomeStage, acctTok, nowStr); err != nil {
 		return 0, 0, 0, false, false, "", err
 	}
 
@@ -1158,6 +1193,7 @@ func (e *Engine) GetStatus(ctx context.Context, owner, email string) (BillingSta
 			ItemsNeededForBonus: 0,
 			BulkUploadAllowed:   true,
 			IsUnlimited:         true,
+			BillingAccountToken: BillingAccountTokenForOwner(owner),
 			Quotas:              map[string]QuotaStatus{},
 		}, nil
 	}
@@ -1215,6 +1251,7 @@ func (e *Engine) GetStatus(ctx context.Context, owner, email string) (BillingSta
 		WelcomeStage:        welcomeStage,
 		ItemsNeededForBonus: itemsNeeded,
 		BulkUploadAllowed:   isPlus,
+		BillingAccountToken: BillingAccountTokenForOwner(owner),
 		Quotas:              quotas,
 	}, nil
 }

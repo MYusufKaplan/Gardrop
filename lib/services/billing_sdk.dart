@@ -4,12 +4,18 @@ import 'billing_sdk_types.dart';
 
 export 'billing_sdk_types.dart';
 
-/// Web-safe facade over RevenueCat (`purchases_flutter`).
+/// Web-safe facade over direct store billing (`in_app_purchase`: Google Play Billing & StoreKit 2).
 class BillingSdk {
   static bool get isConfigured => impl.billingSdkIsConfigured;
 
-  static Future<void> configureForUser(String uid) =>
-      impl.billingSdkConfigureForUser(uid);
+  static Future<void> configureForUser(
+    String uid, {
+    String billingAccountToken = '',
+  }) =>
+      impl.billingSdkConfigureForUser(
+        uid,
+        billingAccountToken: billingAccountToken,
+      );
 
   static Future<void> logOut() => impl.billingSdkLogOut();
 

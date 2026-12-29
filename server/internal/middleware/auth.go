@@ -220,7 +220,9 @@ func isPublicPath(path string) bool {
 		path == "/api/login" ||
 		path == "/api/logout" ||
 		path == "/api/session" ||
-		path == "/api/webhooks/revenuecat" ||
+		path == "/api/billing/play/rtdn" ||
+		path == "/api/billing/apple/notifications" ||
+		path == "/api/internal/billing-sync" ||
 		strings.HasPrefix(path, "/uploads/")
 }
 

@@ -59,6 +59,10 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			rows.Close()
 		}
 
+		if h.billing != nil {
+			h.billing.StopUserPlayRenewals(r.Context(), uid)
+		}
+
 		tx, err := h.db.Begin()
 		if err != nil {
 			w.Header().Set("Content-Type", "application/json")
@@ -95,6 +99,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			"credit_balances",
 			"feature_usage_counters",
 			"subscription_entitlements",
+			"store_purchases",
 		}
 		for _, tbl := range ownerTables {
 			if _, err := tx.Exec("DELETE FROM "+tbl+" WHERE owner = ?", uid); err != nil {

@@ -73,8 +73,7 @@ platform :android do
 
     UI.message("Building Ruella Android AAB #{version} (#{next_code}) for track '#{track}'...")
     Dir.chdir(PROJECT_ROOT) do
-      defines = dart_defines_for("REVENUECAT_ANDROID_KEY")
-      sh("flutter build appbundle --release --build-name=#{version} --build-number=#{next_code}#{defines}")
+      sh("flutter build appbundle --release --build-name=#{version} --build-number=#{next_code}")
     end
 
     aab_path = File.join(PROJECT_ROOT, "build", "app", "outputs", "bundle", "release", "app-release.aab")
@@ -147,8 +146,7 @@ platform :ios do
 
     UI.message("Building Ruella iOS IPA #{version} (#{build_number})...")
     Dir.chdir(PROJECT_ROOT) do
-      defines = dart_defines_for("REVENUECAT_IOS_KEY")
-      sh("flutter build ipa --release --build-name=#{version} --build-number=#{build_number}#{defines}")
+      sh("flutter build ipa --release --build-name=#{version} --build-number=#{build_number}")
     end
 
     ipa_candidates = Dir.glob(File.join(PROJECT_ROOT, "build", "ios", "ipa", "*.ipa"))

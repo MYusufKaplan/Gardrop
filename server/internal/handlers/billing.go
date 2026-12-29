@@ -74,6 +74,24 @@ func (h *Handler) writeBillingError(w http.ResponseWriter, err error) {
 		})
 		return
 	}
+	switch {
+	case errors.Is(err, billing.ErrStoreNotConfigured):
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]string{"error": "store_not_configured", "code": "store_not_configured"})
+		return
+	case errors.Is(err, billing.ErrStoreUnavailable):
+		w.WriteHeader(http.StatusBadGateway)
+		json.NewEncoder(w).Encode(map[string]string{"error": "store_unavailable", "code": "store_unavailable"})
+		return
+	case errors.Is(err, billing.ErrPurchaseInvalid), errors.Is(err, billing.ErrUnknownStoreProduct):
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "code": "invalid_purchase"})
+		return
+	case errors.Is(err, billing.ErrPurchaseOwnedByAnotherUser), errors.Is(err, billing.ErrPurchaseAccountMismatch):
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "code": "purchase_account_mismatch"})
+		return
+	}
 	w.WriteHeader(http.StatusInternalServerError)
 	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 }
@@ -124,13 +142,145 @@ func (h *Handler) BillingStatusAPI(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(st)
 }
 
-// RevenueCatWebhookAPI processes signed RevenueCat subscription and credit-pack webhooks.
-func (h *Handler) RevenueCatWebhookAPI(w http.ResponseWriter, r *http.Request) {
-	secret := strings.TrimSpace(os.Getenv("REVENUECAT_WEBHOOK_SECRET"))
-	if secret == "" {
+// VerifyPlayPurchaseAPI verifies a Google Play subscription or consumable token directly with Google Play.
+func (h *Handler) VerifyPlayPurchaseAPI(w http.ResponseWriter, r *http.Request) {
+	if h.billing == nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte(`{"error":"webhook secret not configured"}`))
+		w.Write([]byte(`{"error":"billing not configured"}`))
+		return
+	}
+	var req struct {
+		ProductID     string `json:"productId"`
+		PurchaseToken string `json:"purchaseToken"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":"invalid body"}`))
+		return
+	}
+	if strings.TrimSpace(req.ProductID) == "" || strings.TrimSpace(req.PurchaseToken) == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":"productId and purchaseToken required"}`))
+		return
+	}
+	owner := authmw.UserFromContext(r)
+	res, err := h.billing.VerifyPlayPurchase(r.Context(), owner, h.ownerEmail(r), req.ProductID, req.PurchaseToken)
+	if err != nil {
+		h.writeBillingError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(res)
+}
+
+// VerifyApplePurchaseAPI verifies a StoreKit transaction directly with the App Store Server API.
+func (h *Handler) VerifyApplePurchaseAPI(w http.ResponseWriter, r *http.Request) {
+	if h.billing == nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		w.Write([]byte(`{"error":"billing not configured"}`))
+		return
+	}
+	var req struct {
+		ProductID     string `json:"productId"`
+		TransactionID string `json:"transactionId"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":"invalid body"}`))
+		return
+	}
+	if strings.TrimSpace(req.ProductID) == "" || strings.TrimSpace(req.TransactionID) == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":"productId and transactionId required"}`))
+		return
+	}
+	owner := authmw.UserFromContext(r)
+	res, err := h.billing.VerifyApplePurchase(r.Context(), owner, h.ownerEmail(r), req.ProductID, req.TransactionID)
+	if err != nil {
+		h.writeBillingError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(res)
+}
+
+// PlayRTDNWebhookAPI handles Google Play Real-Time Developer Notifications pushed via Cloud Pub/Sub.
+func (h *Handler) PlayRTDNWebhookAPI(w http.ResponseWriter, r *http.Request) {
+	expected := strings.TrimSpace(os.Getenv("PLAY_RTDN_PUSH_TOKEN"))
+	if expected == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		w.Write([]byte(`{"error":"rtdn push token not configured"}`))
+		return
+	}
+	provided := strings.TrimSpace(r.URL.Query().Get("token"))
+	if provided == "" {
+		authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+		if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
+			provided = strings.TrimSpace(authHeader[7:])
+		}
+	}
+	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`{"error":"unauthorized"}`))
+		return
+	}
+	if h.billing == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil || len(raw) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := h.billing.HandlePlayRTDN(r.Context(), raw); err != nil {
+		slog.Warn("billing.play_rtdn_retry", "err", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// AppleNotificationsAPI handles App Store Server Notifications V2 hints (re-fetching state from Apple).
+func (h *Handler) AppleNotificationsAPI(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		SignedPayload string `json:"signedPayload"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&payload); err != nil || strings.TrimSpace(payload.SignedPayload) == "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if h.billing == nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if err := h.billing.HandleAppleNotification(r.Context(), payload.SignedPayload); err != nil {
+		slog.Warn("billing.apple_notification_retry", "err", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// BillingSyncAPI refreshes active subscriptions daily (invoked by Cloud Scheduler).
+func (h *Handler) BillingSyncAPI(w http.ResponseWriter, r *http.Request) {
+	expected := strings.TrimSpace(os.Getenv("BILLING_SYNC_SECRET"))
+	if expected == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		w.Write([]byte(`{"error":"sync secret not configured"}`))
 		return
 	}
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -138,7 +288,7 @@ func (h *Handler) RevenueCatWebhookAPI(w http.ResponseWriter, r *http.Request) {
 	if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
 		provided = strings.TrimSpace(authHeader[7:])
 	}
-	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(secret)) != 1 {
+	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte(`{"error":"unauthorized"}`))
@@ -150,28 +300,15 @@ func (h *Handler) RevenueCatWebhookAPI(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"error":"billing not configured"}`))
 		return
 	}
-
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil || len(raw) == 0 {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"error":"invalid body"}`))
-		return
-	}
-
-	applied, err := h.billing.ApplyRevenueCatWebhook(r.Context(), raw)
+	synced, err := h.billing.SyncActiveSubscriptions(r.Context())
 	if err != nil {
-		slog.Warn("billing.webhook_failed", "err", err)
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
+		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
-		"ok":      true,
-		"applied": applied,
-	})
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "synced": synced})
 }
 
 // AdminGrantCreditsAPI allows admins to grant/deduct credits or toggle complimentary Plus.
