@@ -252,6 +252,8 @@ class WardrobeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool takeWelcomeBonusUnlocked() => _db.takeWelcomeBonusUnlocked();
+
   void reset() {
     for (final timer in _pendingDeleteTimers.values) {
       timer.cancel();

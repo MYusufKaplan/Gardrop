@@ -347,7 +347,7 @@ class _StarterProgressStrip extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'ATÖLYE BAŞLANGICI  ·  $ownedCount/5 PARÇA',
+                  'İLK ADIM  ·  $ownedCount/5 PARÇA',
                   style: GardropTypography.eyebrow(context, fontSize: 9.2),
                 ),
               ),

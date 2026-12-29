@@ -269,7 +269,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                 ],
               )
             : Text(
-                'ARŞİV KARTI',
+                'PARÇA DETAYI',
                 style: GardropTypography.eyebrow(context, fontSize: 10),
               ),
         actions: [

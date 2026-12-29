@@ -1,0 +1,14 @@
+Rediscover your wardrobe.
+
+Ruella is a calm, private personal closet and styling companion designed to help you wear more of what you already own and make smarter shopping choices.
+
+Highlights:
+- Fast item capture from photos or product links
+- Daily weather-aware outfit suggestions tailored to your wardrobe
+- "Will it fit my closet?" shopping check before you buy
+- Clean studio touch-ups and mannequin lookbook previews
+- Wear calendar and personal wardrobe insights
+- Private by default with Google and Apple Sign-In
+
+Privacy Policy: https://ruella-prod.web.app/privacy
+Terms of Use: https://ruella-prod.web.app/terms

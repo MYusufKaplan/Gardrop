@@ -70,6 +70,20 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			_ = tx.Rollback()
 		}()
 
+		var userEmail string
+		_ = tx.QueryRow("SELECT email FROM users WHERE uid = ?", uid).Scan(&userEmail)
+		if strings.TrimSpace(userEmail) == "" {
+			userEmail = h.ownerEmail(r)
+		}
+		if h.billing != nil {
+			if err := h.billing.RecordDeletionClaims(tx, uid, userEmail); err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusInternalServerError)
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+		}
+
 		ownerTables := []string{
 			"clothing_items",
 			"outfits",
@@ -78,6 +92,9 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			"custom_patterns",
 			"custom_categories",
 			"user_settings",
+			"credit_balances",
+			"feature_usage_counters",
+			"subscription_entitlements",
 		}
 		for _, tbl := range ownerTables {
 			if _, err := tx.Exec("DELETE FROM "+tbl+" WHERE owner = ?", uid); err != nil {
@@ -96,6 +113,12 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 		anonOwner := anonymizeDeletedOwner(uid)
 		if _, err := tx.Exec("UPDATE ai_usage_events SET owner = ? WHERE owner = ?", anonOwner, uid); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		if _, err := tx.Exec("UPDATE credit_ledger SET owner = ? WHERE owner = ?", anonOwner, uid); err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})

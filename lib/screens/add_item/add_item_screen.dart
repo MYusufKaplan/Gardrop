@@ -6,12 +6,15 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../widgets/before_after_slider.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/color_picker_chips.dart';
 import '../../widgets/pattern_chips.dart';
 import '../../widgets/server_image.dart';
@@ -266,14 +269,25 @@ class _AddItemScreenState extends State<AddItemScreen> {
                               ),
                             )
                           : const Icon(LucideIcons.sparkles, size: 17),
-                      label: Text(
-                        _isFetchingUrl
-                            ? 'Linkten çekiliyor...'
-                            : _isTouchingUp
-                            ? 'Stüdyo fotoğrafı hazırlanıyor...'
-                            : _isAiAnalyzing
-                            ? 'Alanlar dolduruluyor...'
-                            : 'Stüdyo + AI Doldur',
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _isFetchingUrl
+                                ? 'Linkten çekiliyor...'
+                                : _isTouchingUp
+                                ? 'Stüdyo fotoğrafı hazırlanıyor...'
+                                : _isAiAnalyzing
+                                ? 'Alanlar dolduruluyor...'
+                                : 'Stüdyo + AI Doldur',
+                          ),
+                          if (!aiBusy &&
+                              !(BillingProvider.maybeOf(context)?.isUnlimited ??
+                                  false)) ...[
+                            const SizedBox(width: 8),
+                            const CreditCostPill(credits: 1, inverted: true),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -293,7 +307,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         ),
                         ActionChip(
                           avatar: const Icon(LucideIcons.wand2, size: 13),
-                          label: const Text('Sadece Stüdyo'),
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Sadece Stüdyo'),
+                              if (!(BillingProvider.maybeOf(
+                                    context,
+                                  )?.isUnlimited ??
+                                  false)) ...[
+                                const SizedBox(width: 6),
+                                const CreditCostPill(credits: 1),
+                              ],
+                            ],
+                          ),
                           visualDensity: VisualDensity.compact,
                           onPressed: aiBusy ? null : _runTouchUp,
                         ),
@@ -310,6 +336,28 @@ class _AddItemScreenState extends State<AddItemScreen> {
                                   ),
                           ),
                       ],
+                    ),
+                    Builder(
+                      builder: (ctx) {
+                        final billing = BillingProvider.maybeOf(ctx);
+                        if (billing == null ||
+                            billing.isPlus ||
+                            billing.autoFillRemaining > 3) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            billing.autoFillRemaining > 0
+                                ? 'Bu ay ${billing.autoFillRemaining} ücretsiz AI doldurma hakkın kaldı · Manuel ekleme sınırsız'
+                                : 'Ücretsiz AI doldurma hakkın doldu · Manuel ekleme her zaman sınırsız',
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -786,31 +834,36 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   Future<void> _runStudioAndTag() async {
-    await _runTouchUp();
+    final token = await _runTouchUp();
     if (mounted) {
-      await _runAutoTag(useCurrentImage: true);
+      await _runAutoTag(useCurrentImage: true, touchUpToken: token);
     }
   }
 
-  Future<void> _runTouchUp() async {
+  Future<String?> _runTouchUp() async {
     final src = _originalImagePath ?? _imagePath;
-    if (src == null) return;
+    if (src == null) return null;
     setState(() => _isTouchingUp = true);
     try {
-      final newPath = await ApiService.touchUpImage(src);
-      if (!mounted) return;
+      final result = await ApiService.touchUpImageDetailed(src);
+      if (!mounted) return result.touchUpToken;
       setState(() {
         _originalImagePath ??= src;
-        _imagePath = newPath;
+        _imagePath = result.imagePath;
       });
+      BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Stüdyo fotoğrafı hazır')),
       );
+      return result.touchUpToken;
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
-      );
+      if (!mounted) return null;
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+        );
+      }
+      return null;
     } finally {
       if (mounted) setState(() => _isTouchingUp = false);
     }
@@ -896,11 +949,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
       );
 
       if (mounted) {
+        final bonusUnlocked = provider.takeWelcomeBonusUnlocked();
+        BillingProvider.maybeOf(context, listen: false)?.load();
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isWishlist ? 'Wishlist\'e eklendi' : 'Dolabına eklendi',
+              bonusUnlocked
+                  ? '3. parçanı ekledin — +4 Hoş Geldin Kredisi açıldı!'
+                  : (_isWishlist ? 'Wishlist\'e eklendi' : 'Dolabına eklendi'),
             ),
           ),
         );
@@ -917,24 +974,33 @@ class _AddItemScreenState extends State<AddItemScreen> {
     }
   }
 
-  Future<void> _runAutoTag({bool useCurrentImage = false}) async {
+  Future<void> _runAutoTag({
+    bool useCurrentImage = false,
+    String? touchUpToken,
+  }) async {
     final src = useCurrentImage
         ? (_imagePath ?? _originalImagePath)
         : (_originalImagePath ?? _imagePath);
     if (src == null) return;
     setState(() => _isAiAnalyzing = true);
     try {
-      final data = await ApiService.autoTagImage(src);
+      final data = await ApiService.autoTagImage(
+        src,
+        touchUpToken: touchUpToken,
+      );
       if (!mounted) return;
       _applyAiFields(data, includeBrandAndPrice: false);
+      BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('AI alanları doldurdu')),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('AI analiz hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('AI analiz hatası: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isAiAnalyzing = false);
     }
@@ -964,6 +1030,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         fromUrlFetch: url.isNotEmpty && existingImage == null,
       );
       HapticFeedback.lightImpact();
+      BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -975,9 +1042,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ürün çekme hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ürün çekme hatası: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isFetchingUrl = false);
     }

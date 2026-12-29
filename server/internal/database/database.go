@@ -16,8 +16,9 @@ func Init(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
 
-	// Enable WAL mode for better concurrent read performance
+	// Enable WAL mode for better concurrent read performance and busy timeout for bursts
 	db.Exec("PRAGMA journal_mode=WAL")
+	db.Exec("PRAGMA busy_timeout=5000")
 	db.Exec("PRAGMA foreign_keys=ON")
 
 	if err := createTables(db); err != nil {
@@ -140,6 +141,58 @@ func createTables(db *sql.DB) error {
 			new_uid TEXT NOT NULL,
 			migrated_at TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS credit_balances (
+			owner TEXT PRIMARY KEY,
+			monthly_credits INTEGER NOT NULL DEFAULT 0,
+			monthly_cycle_end TEXT NOT NULL DEFAULT '',
+			pack_credits INTEGER NOT NULL DEFAULT 0,
+			welcome_stage INTEGER NOT NULL DEFAULT 0,
+			is_complimentary_plus INTEGER NOT NULL DEFAULT 0,
+			is_unlimited INTEGER NOT NULL DEFAULT 0,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS credit_ledger (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL,
+			delta INTEGER NOT NULL,
+			bucket TEXT NOT NULL,
+			reason TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'committed',
+			idempotency_key TEXT NOT NULL UNIQUE,
+			ref_id TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_credit_ledger_owner_time ON credit_ledger(owner, created_at)`,
+		`CREATE TABLE IF NOT EXISTS welcome_grant_claims (
+			claim_hash TEXT PRIMARY KEY,
+			claim_type TEXT NOT NULL,
+			claimed_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS feature_usage_counters (
+			owner TEXT NOT NULL,
+			bucket TEXT NOT NULL,
+			period_key TEXT NOT NULL,
+			count INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY(owner, bucket, period_key)
+		)`,
+		`CREATE TABLE IF NOT EXISTS subscription_entitlements (
+			owner TEXT PRIMARY KEY,
+			plan TEXT NOT NULL DEFAULT 'free',
+			store TEXT NOT NULL DEFAULT '',
+			product_id TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'expired',
+			current_period_start TEXT NOT NULL DEFAULT '',
+			current_period_end TEXT NOT NULL DEFAULT '',
+			rc_original_app_user_id TEXT NOT NULL DEFAULT '',
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS billing_webhook_events (
+			event_id TEXT PRIMARY KEY,
+			event_type TEXT NOT NULL,
+			owner TEXT NOT NULL DEFAULT '',
+			processed_at TEXT NOT NULL,
+			payload_json TEXT NOT NULL
+		)`,
 	}
 
 	for _, stmt := range statements {
@@ -161,6 +214,7 @@ func createTables(db *sql.DB) error {
 		`ALTER TABLE custom_colors ADD COLUMN owner TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE custom_patterns ADD COLUMN owner TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE custom_categories ADD COLUMN owner TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE credit_balances ADD COLUMN is_unlimited INTEGER NOT NULL DEFAULT 0`,
 	}
 	for _, m := range migrations {
 		db.Exec(m) // ignore "duplicate column" errors

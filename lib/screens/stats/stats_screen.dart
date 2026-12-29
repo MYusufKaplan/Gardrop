@@ -7,12 +7,15 @@ import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
 import '../../utils/currency_format.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/share_cards/atelier_share_cards.dart';
 import '../../widgets/share_cards/atelier_share_sheet.dart';
@@ -216,7 +219,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'DOLAP ALMANAĞI  ·  TOPLAM DEĞER',
+                            'DOLAP ÖZETİ  ·  TOPLAM DEĞER',
                             style: GardropTypography.eyebrow(context),
                           ),
                           const SizedBox(height: 6),
@@ -305,7 +308,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'RENK DNA ŞERİDİ',
+                                          'RENK PALETİN',
                                           style: GardropTypography.eyebrow(
                                             context,
                                           ),
@@ -767,16 +770,33 @@ class _StatsScreenState extends State<StatsScreen> {
                 onTap: _isAnalyzingGaps ? null : _analyzeGaps,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    _isAnalyzingGaps
-                        ? 'ANALİZ...'
-                        : _gapAnalysis == null
-                        ? 'Analiz Et →'
-                        : 'Yenile →',
-                    style: tt.labelMedium?.copyWith(
-                      color: cs.secondary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Builder(
+                        builder: (ctx) {
+                          final b = BillingProvider.maybeOf(ctx);
+                          if (b == null || b.isPlus) {
+                            return const SizedBox.shrink();
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: PlusPill(),
+                          );
+                        },
+                      ),
+                      Text(
+                        _isAnalyzingGaps
+                            ? 'ANALİZ...'
+                            : _gapAnalysis == null
+                            ? 'Analiz Et →'
+                            : 'Yenile →',
+                        style: tt.labelMedium?.copyWith(
+                          color: cs.secondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -881,16 +901,31 @@ class _StatsScreenState extends State<StatsScreen> {
         onTap: _isLoadingDna ? null : _loadStyleDna,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Text(
-            _isLoadingDna
-                ? 'Çıkarılıyor...'
-                : _styleDna == null
-                ? 'Oluştur →'
-                : 'Yenile →',
-            style: tt.labelMedium?.copyWith(
-              color: GardropColors.darkAccent,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Builder(
+                builder: (ctx) {
+                  final b = BillingProvider.maybeOf(ctx);
+                  if (b == null || b.isPlus) return const SizedBox.shrink();
+                  return const Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: PlusPill(),
+                  );
+                },
+              ),
+              Text(
+                _isLoadingDna
+                    ? 'Çıkarılıyor...'
+                    : _styleDna == null
+                    ? 'Oluştur →'
+                    : 'Yenile →',
+                style: tt.labelMedium?.copyWith(
+                  color: GardropColors.darkAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1030,7 +1065,7 @@ class _StatsScreenState extends State<StatsScreen> {
       final res = await ApiService.analyzeWardrobeGaps();
       if (mounted) setState(() => _gapAnalysis = res);
     } catch (e) {
-      if (mounted) {
+      if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Analiz hatası: $e')),
         );
@@ -1046,7 +1081,7 @@ class _StatsScreenState extends State<StatsScreen> {
       final res = await ApiService.getStyleDna();
       if (mounted) setState(() => _styleDna = res);
     } catch (e) {
-      if (mounted) {
+      if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Stil DNA hatası: $e')),
         );

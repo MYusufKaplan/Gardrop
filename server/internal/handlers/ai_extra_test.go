@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -158,5 +160,105 @@ func TestEnforceVoiceOutfitConstraints_AccessoryCapAndDistinctSubcategory(t *tes
 	}
 	if slices.Contains(capped, "acc-neck-2") || slices.Contains(capped, "acc-belt") {
 		t.Fatalf("expected duplicate/extra accessories to be dropped, got %v", capped)
+	}
+}
+
+func TestFormatAuditItemSummary_SeparatesCategoryAndSubCategory(t *testing.T) {
+	sub := "Spor Ayakkabı"
+	fit := "Normal"
+	fab := "Deri"
+	item := ClothingItem{
+		UID:         "shoe-9",
+		Name:        "Puma Speedcat",
+		Category:    "Ayakkabı",
+		SubCategory: &sub,
+		Colors:      "Siyah",
+		Pattern:     "Düz",
+		Fit:         &fit,
+		Fabric:      &fab,
+		Season:      "İlkbahar, Yaz",
+		Occasion:    "Günlük",
+	}
+
+	raw := formatAuditItemSummary(item)
+	var parsed map[string]string
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		t.Fatalf("invalid json: %v (%s)", err, raw)
+	}
+	if parsed["category"] != "Ayakkabı" || parsed["subCategory"] != "Spor Ayakkabı" {
+		t.Fatalf("expected separate category/subCategory, got %v", parsed)
+	}
+	if _, hasCat := parsed["cat"]; hasCat {
+		t.Fatalf("did not expect combined cat field, got %v", parsed)
+	}
+}
+
+func TestValidateAndNormalizeAuditIssues_DropsNoOpsAndOverridesCurrentValue(t *testing.T) {
+	sub := func(s string) *string { return &s }
+	ownedByUID := map[string]ClothingItem{
+		"shoe-1": {UID: "shoe-1", Name: "Puma Speedcat", Category: "Ayakkabı", SubCategory: sub("Spor Ayakkabı")},
+		"suit-1": {UID: "suit-1", Name: "Kahverengi Takım", Category: "Elbise", SubCategory: sub("Tulum")},
+		"coat-1": {UID: "coat-1", Name: "Siyah Kimono", Category: "Dış Giyim", SubCategory: sub("Trençkot"), Season: "Yaz,İlkbahar"},
+	}
+
+	issues := []auditIssue{
+		// No-op caused by LLM echoing slash prefix
+		{ItemUid: "shoe-1", Field: "subCategory", CurrentValue: "Ayakkabı/Spor Ayakkabı", SuggestedValue: "Spor Ayakkabı", Reason: "Geçerli subCategory seçilmelidir"},
+		// No-op mismatch
+		{ItemUid: "suit-1", Field: "subCategory", CurrentValue: "Takım/Tulum", SuggestedValue: "Tulum", Reason: "Geçerli subCategory seçilmelidir"},
+		// Reordered multi-value no-op (also checks Turkish İ folding)
+		{ItemUid: "coat-1", Field: "season", CurrentValue: "Yaz,İlkbahar", SuggestedValue: "İlkbahar, Yaz", Reason: "Sıra farkı"},
+		// Real change with slash prefix in suggestedValue and stale currentValue from LLM
+		{ItemUid: "coat-1", Field: "subCategory", CurrentValue: "Dış Giyim/Trençkot", SuggestedValue: "Dış Giyim/Ceket", Reason: "subCategory seçimi gözden geçirilmeli"},
+		// Duplicate (itemUid, field)
+		{ItemUid: "coat-1", Field: "subCategory", CurrentValue: "Trençkot", SuggestedValue: "Kaban", Reason: "Yinelenen"},
+		// Unknown UID
+		{ItemUid: "missing-1", Field: "fabric", CurrentValue: "Pamuk", SuggestedValue: "Keten", Reason: "Bilinmeyen parça"},
+		// Unknown field
+		{ItemUid: "coat-1", Field: "notes", CurrentValue: "", SuggestedValue: "Test", Reason: "Geçersiz alan"},
+	}
+
+	got := validateAndNormalizeAuditIssues(issues, ownedByUID)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 actionable issue, got %d: %+v", len(got), got)
+	}
+	if got[0].ItemUid != "coat-1" || got[0].Field != "subCategory" {
+		t.Fatalf("unexpected issue: %+v", got[0])
+	}
+	if got[0].CurrentValue != "Trençkot" || got[0].SuggestedValue != "Ceket" {
+		t.Fatalf("expected Trençkot -> Ceket, got %q -> %q", got[0].CurrentValue, got[0].SuggestedValue)
+	}
+	if strings.Contains(strings.ToLower(got[0].Reason), "subcategory") {
+		t.Fatalf("expected sanitized reason, got %q", got[0].Reason)
+	}
+}
+
+func TestSanitizeAuditReason_ReplacesRawFieldKeys(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{
+			in:   "Geçerli subCategory seçilmelidir",
+			want: "Geçerli alt kategori seçilmelidir",
+		},
+		{
+			in:   "sub_category ve fabric bilgileri uyumlu görünmüyor.",
+			want: "Alt kategori ve kumaş bilgileri uyumlu görünmüyor.",
+		},
+		{
+			in:   "season, occasion, pattern ve category güncellenmeli.",
+			want: "Mevsim, kullanım alanı, desen ve kategori güncellenmeli.",
+		},
+		{
+			in:   "Yün palto için daha uygun bir mevsim.",
+			want: "Yün palto için daha uygun bir mevsim.",
+		},
+	}
+
+	for _, tc := range cases {
+		if got := sanitizeAuditReason(tc.in); got != tc.want {
+			t.Errorf("sanitizeAuditReason(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }

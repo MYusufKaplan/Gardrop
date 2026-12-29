@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'design_system/gardrop_theme.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/billing_provider.dart';
 import 'providers/calendar_provider.dart';
 import 'providers/custom_tags_provider.dart';
 import 'providers/outfit_provider.dart';
@@ -56,6 +57,7 @@ class GardropApp extends StatefulWidget {
 
 class _GardropAppState extends State<GardropApp> {
   final _rootNavigatorKey = GlobalKey<NavigatorState>();
+  final _billingProvider = BillingProvider();
   late final GoRouter _router;
 
   void _openSharedImage(Uint8List bytes, String filename) {
@@ -84,8 +86,12 @@ class _GardropAppState extends State<GardropApp> {
 
   void _onAuthChanged() {
     if (!widget.authProvider.isAuthenticated) {
+      _billingProvider.reset();
       return;
     }
+    _billingProvider.syncUser(
+      widget.authProvider.uid ?? widget.authProvider.username ?? '',
+    );
     final pending = ShareIntentService.takePending();
     if (pending != null) {
       _openSharedImage(pending.bytes, pending.filename);
@@ -160,6 +166,9 @@ class _GardropAppState extends State<GardropApp> {
     ShareIntentService.initialize(_openSharedImage);
     if (widget.authProvider.isAuthenticated) {
       widget.authProvider.refreshSessionRole();
+      _billingProvider.syncUser(
+        widget.authProvider.uid ?? widget.authProvider.username ?? '',
+      );
     }
   }
 
@@ -176,6 +185,7 @@ class _GardropAppState extends State<GardropApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: widget.authProvider),
+        ChangeNotifierProvider.value(value: _billingProvider),
         ChangeNotifierProvider(
           create: (_) {
             final p = WardrobeProvider();

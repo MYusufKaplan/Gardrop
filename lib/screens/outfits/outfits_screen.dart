@@ -8,9 +8,12 @@ import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
+import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
@@ -295,6 +298,18 @@ class _FolderChipsState extends State<_FolderChips> {
                         color: cs.secondary,
                       ).copyWith(letterSpacing: 0.7),
                     ),
+                    Builder(
+                      builder: (ctx) {
+                        final b = BillingProvider.maybeOf(ctx);
+                        if (b == null || b.isPlus) {
+                          return const SizedBox.shrink();
+                        }
+                        return const Padding(
+                          padding: EdgeInsets.only(left: 5),
+                          child: PlusPill(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -322,9 +337,11 @@ class _FolderChipsState extends State<_FolderChips> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Klasörleme hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Klasörleme hatası: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _organizing = false);
     }
@@ -476,6 +493,12 @@ class _OutfitCardState extends State<_OutfitCard> {
   bool _preferLayout = false;
 
   Future<void> _regenerateMannequin() async {
+    final ok = await confirmCreditAction(
+      context,
+      credits: 2,
+      actionLabel: 'Bu kombinin manken fotoğrafı yeniden oluşturulacak.',
+    );
+    if (!ok || !mounted) return;
     final approved = await showMannequinPreviewDialog(
       context,
       pieces: widget.items,

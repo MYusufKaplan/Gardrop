@@ -1,0 +1,188 @@
+require "shellwords"
+
+default_platform(:android)
+
+PACKAGE_NAME = "app.ruella.mobile"
+DEFAULT_ASC_KEY_ID = "66Z864RBJ7"
+DEFAULT_ASC_ISSUER_ID = "7b7cefed-56e0-4e63-b069-c89ea49b2407"
+DEFAULT_APPLE_TEAM_ID = "5544F3J493"
+PROJECT_ROOT = File.expand_path("..", __dir__)
+
+def repo_version
+  v = File.read(File.join(PROJECT_ROOT, "VERSION")).strip
+  UI.user_error!("Invalid VERSION '#{v}'; expected MAJOR.MINOR.PATCH") unless v =~ /\A\d+\.\d+\.\d+\z/
+  v
+end
+
+def play_json_key_path
+  ENV["PLAY_JSON_KEY_PATH"] || File.expand_path("~/.config/ruella/play-publisher-key.json")
+end
+
+def asc_api_key
+  key_id = (ENV["ASC_KEY_ID"] || DEFAULT_ASC_KEY_ID).strip
+  issuer_id = (ENV["ASC_ISSUER_ID"].to_s.strip.empty? ? DEFAULT_ASC_ISSUER_ID : ENV["ASC_ISSUER_ID"].to_s.strip)
+  key_path = ENV["ASC_KEY_PATH"] || File.expand_path("~/.appstoreconnect/AuthKey_#{key_id}.p8")
+  UI.user_error!("Missing App Store Connect key at #{key_path}") unless File.exist?(key_path)
+
+  app_store_connect_api_key(
+    key_id: key_id,
+    issuer_id: issuer_id,
+    key_filepath: key_path,
+    duration: 1200,
+    in_house: false,
+  )
+end
+
+def dart_defines_for(key_env)
+  val = ENV[key_env].to_s.strip
+  return "" if val.empty?
+  " --dart-define=#{key_env}=#{val.shellescape}"
+end
+
+platform :android do
+  desc "Build release AAB and upload to Google Play track (default: internal; override with PLAY_TRACK=beta|production)"
+  lane :internal do
+    key_props = File.join(PROJECT_ROOT, "android", "key.properties")
+    unless File.exist?(key_props) || ENV["ALLOW_DEBUG_SIGNING"] == "1"
+      UI.user_error!("Missing android/key.properties (release upload keystore). Generate your upload keystore before uploading to Google Play.")
+    end
+    json_key = play_json_key_path
+    UI.user_error!("Missing Play publisher key at #{json_key}") unless File.exist?(json_key)
+
+    track = (ENV["PLAY_TRACK"] || "internal").downcase
+    release_status = (ENV["PLAY_RELEASE_STATUS"] || "completed").downcase
+    version = repo_version
+
+    next_code = ENV["BUILD_NUMBER"].to_i
+    if next_code <= 0
+      max_code = 0
+      %w[internal alpha beta production].each do |t|
+        begin
+          codes = google_play_track_version_codes(
+            package_name: PACKAGE_NAME,
+            json_key: json_key,
+            track: t,
+          )
+          max_code = [max_code, codes.map(&:to_i).max || 0].max
+        rescue => e
+          UI.message("Track '#{t}' lookup skipped (#{e.message.lines.first&.strip})")
+        end
+      end
+      next_code = max_code + 1
+    end
+
+    UI.message("Building Ruella Android AAB #{version} (#{next_code}) for track '#{track}'...")
+    Dir.chdir(PROJECT_ROOT) do
+      defines = dart_defines_for("REVENUECAT_ANDROID_KEY")
+      sh("flutter build appbundle --release --build-name=#{version} --build-number=#{next_code}#{defines}")
+    end
+
+    aab_path = File.join(PROJECT_ROOT, "build", "app", "outputs", "bundle", "release", "app-release.aab")
+    UI.user_error!("Expected AAB not found at #{aab_path}") unless File.exist?(aab_path)
+
+    upload_to_play_store(
+      package_name: PACKAGE_NAME,
+      json_key: json_key,
+      track: track,
+      release_status: release_status,
+      aab: aab_path,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+    UI.success("Uploaded Ruella #{version} (#{next_code}) to Google Play '#{track}' (#{release_status})")
+  end
+
+  desc "Build release AAB and upload to Google Play beta (closed/open testing)"
+  lane :beta do
+    ENV["PLAY_TRACK"] = "beta"
+    internal
+  end
+
+  desc "Build release AAB and upload to Google Play production"
+  lane :release do
+    ENV["PLAY_TRACK"] = "production"
+    internal
+  end
+
+  desc "Upload Google Play store listing metadata (fastlane/metadata/android). No binary upload."
+  lane :store_listing do
+    json_key = play_json_key_path
+    UI.user_error!("Missing Play publisher key at #{json_key}") unless File.exist?(json_key)
+    upload_to_play_store(
+      package_name: PACKAGE_NAME,
+      json_key: json_key,
+      metadata_path: File.expand_path("metadata/android", __dir__),
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: ENV["UPLOAD_IMAGES"] != "1",
+      skip_upload_screenshots: ENV["UPLOAD_SCREENSHOTS"] != "1",
+    )
+  end
+end
+
+platform :ios do
+  desc "Build release .ipa and upload to TestFlight (set IOS_SUBMIT=1 to also submit for review)"
+  lane :beta do
+    team_id = ENV["APPLE_TEAM_ID"].to_s.strip.empty? ? DEFAULT_APPLE_TEAM_ID : ENV["APPLE_TEAM_ID"].to_s.strip
+    api_key = asc_api_key
+    version = repo_version
+
+    build_number = ENV["BUILD_NUMBER"].to_i
+    if build_number <= 0
+      latest = begin
+        latest_testflight_build_number(
+          api_key: api_key,
+          app_identifier: PACKAGE_NAME,
+        ).to_i
+      rescue
+        0
+      end
+      build_number = latest + 1
+    end
+
+    cert(api_key: api_key, development: false)
+    sigh(api_key: api_key, app_identifier: PACKAGE_NAME, force: true)
+
+    UI.message("Building Ruella iOS IPA #{version} (#{build_number})...")
+    Dir.chdir(PROJECT_ROOT) do
+      defines = dart_defines_for("REVENUECAT_IOS_KEY")
+      sh("flutter build ipa --release --build-name=#{version} --build-number=#{build_number}#{defines}")
+    end
+
+    ipa_candidates = Dir.glob(File.join(PROJECT_ROOT, "build", "ios", "ipa", "*.ipa"))
+    ipa_path = ipa_candidates.first
+    UI.user_error!("No .ipa found under build/ios/ipa/") unless ipa_path && File.exist?(ipa_path)
+
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: ipa_path,
+      skip_waiting_for_build_processing: true,
+    )
+    UI.success("Uploaded Ruella #{version} (#{build_number}) to TestFlight")
+  end
+
+  desc "Build release .ipa, upload to TestFlight, and submit App Store listing"
+  lane :release do
+    ENV["IOS_SUBMIT"] = "1"
+    beta
+  end
+
+  desc "Upload App Store listing metadata (fastlane/metadata/ios). No binary upload."
+  lane :store_listing do
+    api_key = asc_api_key
+    deliver(
+      api_key: api_key,
+      app_identifier: PACKAGE_NAME,
+      app_version: repo_version,
+      metadata_path: File.expand_path("metadata/ios", __dir__),
+      skip_binary_upload: true,
+      skip_app_version_update: true,
+      skip_screenshots: ENV["UPLOAD_SCREENSHOTS"] != "1",
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true,
+    )
+  end
+end

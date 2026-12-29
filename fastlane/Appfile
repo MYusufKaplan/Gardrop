@@ -1,0 +1,4 @@
+app_identifier("app.ruella.mobile")
+package_name("app.ruella.mobile")
+json_key_file(ENV["PLAY_JSON_KEY_PATH"] || File.expand_path("~/.config/ruella/play-publisher-key.json"))
+team_id(ENV["APPLE_TEAM_ID"].to_s.empty? ? "5544F3J493" : ENV["APPLE_TEAM_ID"])

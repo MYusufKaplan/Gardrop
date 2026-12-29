@@ -6,6 +6,14 @@ import 'api_service.dart';
 /// Database service that delegates all persistence to the Go backend API.
 /// Maintains the same interface so providers don't need changes.
 class DatabaseService {
+  bool _lastSaveUnlockedWelcomeBonus = false;
+
+  bool takeWelcomeBonusUnlocked() {
+    final v = _lastSaveUnlockedWelcomeBonus;
+    _lastSaveUnlockedWelcomeBonus = false;
+    return v;
+  }
+
   static Future<void> initialize() async {
     // No local DB to initialize — just verify server is reachable
     // Could add a health check here if desired
@@ -26,6 +34,7 @@ class DatabaseService {
 
   Future<int> saveClothingItem(ClothingItem item) async {
     final savedMap = await ApiService.saveClothingItemWithSync(item.toMap());
+    _lastSaveUnlockedWelcomeBonus = savedMap['welcomeBonusUnlocked'] == true;
     final saved = ClothingItem.fromMap(_normalizeMap(savedMap));
     item.id = saved.id ?? item.id;
     item.subCategory = saved.subCategory;

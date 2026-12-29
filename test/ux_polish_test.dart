@@ -463,7 +463,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Diğer'), findsNothing);
-    expect(find.textContaining('TAM KARTELA'), findsOneWidget);
+    expect(find.textContaining('TÜM RENKLER'), findsOneWidget);
     expect(find.textContaining(' 0%'), findsNothing);
 
     final rareTile = find.bySemanticsLabel('Antik Bronz 0,25%');

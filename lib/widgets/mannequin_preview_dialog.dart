@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../models/clothing_item.dart';
+import '../providers/billing_provider.dart';
 import '../services/api_service.dart';
+import 'billing/billing_prompt_helper.dart';
 import 'server_image.dart';
 
 /// Kullanıcı onayladığında üretilen `imagePath` değerini döndürür;
@@ -85,12 +87,18 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
         season: widget.season,
       );
       if (!mounted) return;
+      BillingProvider.maybeOf(context, listen: false)?.load();
       setState(() {
         _imagePath = path;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
+      if (e is BillingException) {
+        Navigator.of(context).pop(null);
+        handleBillingException(context, e);
+        return;
+      }
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -199,7 +207,13 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
             OutlinedButton.icon(
               onPressed: _loading ? null : _generate,
               icon: const Icon(LucideIcons.refreshCw, size: 16),
-              label: const Text('Tekrar'),
+              label: Text(
+                _error != null
+                    ? 'Tekrar Dene'
+                    : (BillingProvider.maybeOf(context)?.isUnlimited == true
+                        ? 'Tekrar'
+                        : 'Tekrar · 2 Kredi'),
+              ),
             ),
             const SizedBox(width: 8),
             FilledButton.icon(
@@ -275,12 +289,18 @@ class _EphemeralMannequinPreviewDialogState
         season: widget.season,
       );
       if (!mounted) return;
+      BillingProvider.maybeOf(context, listen: false)?.load();
       setState(() {
         _imageBytes = result;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
+      if (e is BillingException) {
+        Navigator.of(context).pop(null);
+        handleBillingException(context, e);
+        return;
+      }
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -386,7 +406,13 @@ class _EphemeralMannequinPreviewDialogState
             OutlinedButton.icon(
               onPressed: _loading ? null : _generate,
               icon: const Icon(LucideIcons.refreshCw, size: 16),
-              label: const Text('Tekrar'),
+              label: Text(
+                _error != null
+                    ? 'Tekrar Dene'
+                    : (BillingProvider.maybeOf(context)?.isUnlimited == true
+                        ? 'Tekrar'
+                        : 'Tekrar · 2 Kredi'),
+              ),
             ),
             const SizedBox(width: 8),
             FilledButton.icon(

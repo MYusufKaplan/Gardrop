@@ -6,12 +6,14 @@ import 'package:provider/provider.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
+import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
 import '../../services/outfit_scoring_service.dart';
 import '../../services/preference_learning_service.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/piece_swap_sheet.dart';
@@ -165,7 +167,14 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                     child: GardropFrostedIconButton(
                       icon: LucideIcons.refreshCw,
                       tooltip: 'Mankeni Yeniden Oluştur',
-                      onPressed: _openMannequinDialog,
+                      onPressed: () async {
+                        final ok = await confirmCreditAction(
+                          context,
+                          credits: 2,
+                          actionLabel: 'Manken fotoğrafı yeniden oluşturulacak.',
+                        );
+                        if (ok && mounted) _openMannequinDialog();
+                      },
                     ),
                   ),
                 ),
@@ -231,7 +240,13 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                               )
                             else
                               _HeroPill(
-                                label: 'Mankende Gör',
+                                label:
+                                    BillingProvider.maybeOf(
+                                              context,
+                                            )?.isUnlimited ==
+                                            true
+                                        ? 'Mankende Gör'
+                                        : 'Mankende Gör · 2 Kredi',
                                 icon: LucideIcons.shirt,
                                 active: false,
                                 onTap: _openMannequinDialog,

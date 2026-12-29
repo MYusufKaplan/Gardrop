@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gardrop-server/internal/ai"
+	"gardrop-server/internal/billing"
 	authmw "gardrop-server/internal/middleware"
 )
 
@@ -330,6 +331,9 @@ func (h *Handler) AIEvaluateAddition(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if !h.requireQuota(w, r, billing.QuotaFitCheck, 1, false) {
+		return
+	}
 
 	isMen := h.getUserGender(owner) == "men"
 	if isMen {
@@ -588,6 +592,12 @@ func (h *Handler) AIEvaluateAdditionTouchUp(w http.ResponseWriter, r *http.Reque
 	}
 	imgBytes, mimeType := normalizeInMemoryImage(raw, 1024, 85)
 
+	res, ok := h.reserveCredits(w, r, 1, "wardrobe_fit_touch_up")
+	if !ok {
+		return
+	}
+	defer res.Release()
+
 	prompt := buildStudioTouchUpPrompt(
 		r.FormValue("category"),
 		r.FormValue("subCategory"),
@@ -595,8 +605,14 @@ func (h *Handler) AIEvaluateAdditionTouchUp(w http.ResponseWriter, r *http.Reque
 	)
 	outBytes, _, err := h.gemini.GenerateImageEditWithLabel(r.Context(), prompt, imgBytes, mimeType, "wardrobe_fit_touch_up")
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		http.Error(w, "Stüdyo fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
+	}
+	if h.billing != nil {
+		_ = h.billing.CommitReservation(r.Context(), res)
 	}
 
 	finalBytes, finalMime := normalizeInMemoryImage(outBytes, 1200, 85)
@@ -643,10 +659,22 @@ func (h *Handler) AIEvaluateAdditionMannequin(w http.ResponseWriter, r *http.Req
 		MimeType: mimeType,
 	}
 
+	res, ok := h.reserveCredits(w, r, 2, "wardrobe_fit_mannequin")
+	if !ok {
+		return
+	}
+	defer res.Release()
+
 	outBytes, _, err := h.generateMannequinBytes(r.Context(), owner, pieceUids, candidate, "wardrobe_fit_mannequin")
 	if err != nil {
+		if h.billing != nil {
+			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
+		}
 		http.Error(w, "Manken fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
+	}
+	if h.billing != nil {
+		_ = h.billing.CommitReservation(r.Context(), res)
 	}
 
 	finalBytes, finalMime := normalizeInMemoryImage(outBytes, 1200, 85)
