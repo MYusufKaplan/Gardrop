@@ -131,6 +131,16 @@ class BillingProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshOfferings() async {
+    try {
+      final fetched = await BillingSdk.fetchOfferings();
+      if (fetched.isNotEmpty) {
+        _packages = fetched;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
   Future<void> syncUser(String uid) async {
     await load();
     if (uid.trim().isNotEmpty) {
@@ -141,13 +151,7 @@ class BillingProvider extends ChangeNotifier {
         );
       } catch (_) {}
     }
-    try {
-      final fetched = await BillingSdk.fetchOfferings();
-      if (fetched.isNotEmpty) {
-        _packages = fetched;
-        notifyListeners();
-      }
-    } catch (_) {}
+    await refreshOfferings();
   }
 
   Future<BillingSdkResult> purchasePackage(String productId) async {

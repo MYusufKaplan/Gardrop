@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../firebase_options.dart';
+import '../services/ai_consent_service.dart';
 import '../services/api_service.dart';
 import '../services/web_nav_helper.dart';
 
@@ -359,9 +360,37 @@ class AuthProvider extends ChangeNotifier {
   Future<void> deleteAccount() async {
     if (_onDeleteAccount != null) {
       await _onDeleteAccount();
+      AiConsentService.clearLocal();
       _resetLocalState();
       notifyListeners();
       return;
+    }
+
+    // Apple Guideline 5.1.1(v): revoke Sign in with Apple token on account deletion.
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        _provider == 'apple.com' &&
+        _firebaseReady) {
+      AuthorizationCredentialAppleID appleCred;
+      try {
+        appleCred = await SignInWithApple.getAppleIDCredential(
+          scopes: const [],
+        );
+      } on SignInWithAppleAuthorizationException catch (e) {
+        if (e.code == AuthorizationErrorCode.canceled) {
+          throw Exception('Apple doğrulaması iptal edildi; hesap silinmedi.');
+        }
+        rethrow;
+      }
+      final authCode = appleCred.authorizationCode.trim();
+      if (authCode.isNotEmpty) {
+        try {
+          await FirebaseAuth.instance
+              .revokeTokenWithAuthorizationCode(authCode);
+        } catch (e) {
+          debugPrint('Apple token revocation warning: $e');
+        }
+      }
     }
 
     await ApiService.deleteAccount();
@@ -375,6 +404,7 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
+    AiConsentService.clearLocal();
     await _clearStoredMetadata();
     _resetLocalState();
     notifyListeners();
@@ -410,6 +440,7 @@ class AuthProvider extends ChangeNotifier {
         await FirebaseAuth.instance.signOut();
       } catch (_) {}
     }
+    AiConsentService.clearLocal();
     await _clearStoredMetadata();
     _resetLocalState();
     notifyListeners();

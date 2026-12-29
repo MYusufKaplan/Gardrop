@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -75,6 +76,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context.read<CustomTagsProvider>().reset();
     } catch (_) {}
     try {
+      context.read<ProfileProvider>().reset();
+    } catch (_) {}
+    try {
       context.read<BillingProvider>().reset();
     } catch (_) {}
   }
@@ -89,12 +93,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _confirmAndDeleteAccount() async {
     final cs = Theme.of(context).colorScheme;
+    final hasIosSubscriptionNote =
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        (BillingProvider.maybeOf(context, listen: false)?.isPlus ?? false);
     final proceed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hesabını silmek istiyor musun?'),
-        content: const Text(
-          'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.',
+        content: Text(
+          hasIosSubscriptionNote
+              ? 'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.\n\nNot: Aktif App Store aboneliğin varsa hesabını sildikten sonra iPhone Ayarlar → Apple Hesabı → Abonelikler bölümünden aboneliğini ayrıca iptal etmen gerekir.'
+              : 'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.',
         ),
         actions: [
           TextButton(
@@ -317,6 +327,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const Divider(height: 1),
                         ListTile(
+                          leading: const Icon(LucideIcons.externalLink),
+                          title: const Text('Aboneliği Yönet'),
+                          subtitle: Text(
+                            (!kIsWeb &&
+                                    defaultTargetPlatform == TargetPlatform.iOS)
+                                ? 'App Store abonelik ayarlarına git'
+                                : 'Google Play abonelik ayarlarına git',
+                          ),
+                          trailing: const Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                          ),
+                          onTap: () => _openLegalUrl(
+                            (!kIsWeb &&
+                                    defaultTargetPlatform == TargetPlatform.iOS)
+                                ? 'https://apps.apple.com/account/subscriptions'
+                                : 'https://play.google.com/store/account/subscriptions?package=app.ruella.mobile',
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
                           leading: const Icon(LucideIcons.rotateCcw),
                           title: const Text('Satın Alımları Geri Yükle'),
                           onTap: () async {
@@ -324,11 +355,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               context,
                               listen: false,
                             );
-                            if (b == null || !b.isStoreConfigured) {
+                            if (b == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'Mağaza abonelikleri mağaza yayınıyla aktif olacak.',
+                                    'Mağaza bağlantısı şu anda kurulamadı. Lütfen tekrar dene.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            if (!b.isStoreConfigured) {
+                              await b.refreshOfferings();
+                              if (!context.mounted) return;
+                            }
+                            if (!b.isStoreConfigured) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Mağaza bağlantısı şu anda kurulamadı. Lütfen tekrar dene.',
                                   ),
                                 ),
                               );
@@ -737,11 +782,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => context.push('/welcome'),
                 ),
                 const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
+                    return SwitchListTile(
+                      secondary: Icon(LucideIcons.sparkles, color: cs.secondary),
+                      title: const Text('Yapay Zeka Veri İzni'),
+                      subtitle: const Text(
+                        'Kıyafet görselleri ve stil istekleri Google Vertex AI (Gemini) ile işlenir',
+                      ),
+                      value: profile.aiConsentGranted,
+                      onChanged: (v) => profile.setAiConsent(v),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
                 const ListTile(
                   leading: Icon(LucideIcons.shieldCheck),
                   title: Text('Gizlilik'),
                   subtitle: Text(
                     'Dolabın gizli tutulur ve yalnızca sana özeldir.',
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.mail),
+                  title: const Text('Destek & İletişim'),
+                  subtitle: const Text('engineermyusuf@gmail.com'),
+                  trailing: const Icon(LucideIcons.externalLink, size: 16),
+                  onTap: () => _openLegalUrl(
+                    'mailto:engineermyusuf@gmail.com?subject=Ruella%20Destek',
                   ),
                 ),
                 const Divider(height: 1),

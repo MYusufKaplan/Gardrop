@@ -16,6 +16,7 @@ import '../../services/color_harmony_service.dart';
 import '../../utils/currency_format.dart';
 import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/billing/credit_badge.dart';
+import '../../widgets/report_ai_content_button.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/share_cards/atelier_share_cards.dart';
 import '../../widgets/share_cards/atelier_share_sheet.dart';
@@ -885,6 +886,14 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   );
                 })),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ReportAiContentButton(
+                feature: 'wardrobe_gaps',
+                contentSnippet: _gapAnalysis!['summary'] as String?,
+              ),
+            ),
           ],
         ],
       ),
@@ -1028,6 +1037,15 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ReportAiContentButton(
+                    feature: 'style_dna',
+                    contentSnippet: _styleDna!['summary'] as String?,
+                    onDark: true,
+                  ),
+                ),
               ],
             ),
     );

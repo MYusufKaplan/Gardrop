@@ -6,3 +6,4 @@ Future<void> initLocalStorage() => impl.initLocalStorage();
 String? readLocalValue(String key) => impl.readLocalValue(key);
 void writeLocalValue(String key, String value) =>
     impl.writeLocalValue(key, value);
+void removeLocalValue(String key) => impl.removeLocalValue(key);

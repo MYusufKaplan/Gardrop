@@ -46,6 +46,19 @@ class TouchUpResult {
   const TouchUpResult({required this.imagePath, this.touchUpToken});
 }
 
+/// Thrown when third-party AI data-sharing consent has not been granted or was withdrawn.
+class AiConsentDeclinedException implements Exception {
+  final String message;
+
+  const AiConsentDeclinedException([
+    this.message =
+        'Yapay zeka veri izni kapalı — Ayarlar ekranından dilediğin zaman açabilirsin.',
+  ]);
+
+  @override
+  String toString() => message;
+}
+
 /// Central API client for communicating with the Go backend.
 class ApiService {
   static const _envApiUrl = String.fromEnvironment('API_URL');
@@ -56,6 +69,7 @@ class ApiService {
   static String? _authToken;
   static VoidCallback? onUnauthorized;
   static Future<String?> Function({bool forceRefresh})? tokenProvider;
+  static Future<bool> Function({required bool isBackground})? aiConsentGate;
 
   @visibleForTesting
   static http.Client? httpClient;
@@ -552,15 +566,54 @@ class ApiService {
     throw Exception('Failed to load profile: ${response.statusCode}');
   }
 
-  static Future<Map<String, dynamic>> updateProfile(String gender) async {
+  static Future<Map<String, dynamic>> updateProfile({
+    String? gender,
+    String? aiConsent,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (gender != null && gender.trim().isNotEmpty) {
+      payload['gender'] = gender.trim();
+    }
+    if (aiConsent != null && aiConsent.trim().isNotEmpty) {
+      payload['aiConsent'] = aiConsent.trim();
+    }
     final response = await _put(
       '/api/profile',
-      body: json.encode({'gender': gender}),
+      body: json.encode(payload),
     );
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
     throw Exception('Failed to update profile: ${response.statusCode}');
+  }
+
+  static Future<void> _ensureAiConsent({bool isBackground = false}) async {
+    final gate = aiConsentGate;
+    if (gate == null) return;
+    final granted = await gate(isBackground: isBackground);
+    if (!granted) {
+      throw const AiConsentDeclinedException();
+    }
+  }
+
+  static Future<void> reportAiContent({
+    required String feature,
+    required String reason,
+    String? details,
+    String? contentSnippet,
+  }) async {
+    final response = await _post(
+      '/api/ai/report',
+      body: json.encode({
+        'feature': feature,
+        'reason': reason,
+        'details': details ?? '',
+        'contentSnippet': contentSnippet ?? '',
+      }),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception('Bildirim gönderilemedi (${response.statusCode})');
+    }
   }
 
   static BillingException? parseBillingException(int statusCode, String body) {
@@ -615,6 +668,17 @@ class ApiService {
   }
 
   static void _throwIfBillingError(http.Response response) {
+    if (response.statusCode == 403) {
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['code'] == 'ai_consent_required') {
+          throw const AiConsentDeclinedException();
+        }
+      } catch (e) {
+        if (e is AiConsentDeclinedException) rethrow;
+      }
+    }
     final ex = parseBillingException(response.statusCode, response.body);
     if (ex != null) throw ex;
   }
@@ -681,6 +745,7 @@ class ApiService {
     required String imagePath,
     required bool hijabiMode,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/recreate-outfit',
       body: json.encode({
@@ -704,6 +769,7 @@ class ApiService {
     String imagePath, {
     String? touchUpToken,
   }) async {
+    await _ensureAiConsent();
     final payload = <String, dynamic>{'imagePath': imagePath};
     if (touchUpToken != null && touchUpToken.trim().isNotEmpty) {
       payload['touchUpToken'] = touchUpToken.trim();
@@ -724,6 +790,7 @@ class ApiService {
   }
 
   static Future<TouchUpResult> touchUpImageDetailed(String imagePath) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/touch-up',
       body: json.encode({'imagePath': imagePath}),
@@ -754,6 +821,7 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/mannequin',
       body: json.encode({
@@ -780,6 +848,7 @@ class ApiService {
     String? name,
     String? category,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/extract-colors',
       body: json.encode({
@@ -806,6 +875,7 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/critique-outfit',
       body: json.encode({
@@ -830,6 +900,7 @@ class ApiService {
     required bool hijabiMode,
     Map<String, dynamic>? weather,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/outfit-chat',
       body: json.encode({
@@ -853,6 +924,7 @@ class ApiService {
     String? url,
     String? imagePath,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/scrape-wishlist',
       body: json.encode({
@@ -872,6 +944,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> analyzeWardrobeGaps() async {
+    await _ensureAiConsent();
     final response = await _post('/api/ai/wardrobe-gaps', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
@@ -888,6 +961,7 @@ class ApiService {
     int limit = 10,
     List<String> skipUids = const [],
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/backfill-missing',
       body: json.encode({'limit': limit, 'skipUids': skipUids}),
@@ -908,6 +982,7 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
+    await _ensureAiConsent(isBackground: true);
     final response = await _post(
       '/api/ai/name-outfit',
       body: json.encode({
@@ -931,6 +1006,7 @@ class ApiService {
     required bool hijabiMode,
     Map<String, dynamic>? weather,
   }) async {
+    await _ensureAiConsent();
     final response = await _post(
       '/api/ai/voice-session',
       body: json.encode({
@@ -953,6 +1029,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> getStyleDna() async {
+    await _ensureAiConsent();
     final response = await _post('/api/ai/style-dna', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
@@ -966,6 +1043,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> auditWardrobe() async {
+    await _ensureAiConsent();
     final response = await _post('/api/ai/audit-wardrobe', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
@@ -979,6 +1057,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> organizeFolders() async {
+    await _ensureAiConsent();
     final response = await _post('/api/ai/organize-folders', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
@@ -999,6 +1078,7 @@ class ApiService {
     String? note,
     String? season,
   }) async {
+    await _ensureAiConsent();
     final response = await _runWithAuthRetry(() async {
       final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition');
       final request = http.MultipartRequest('POST', uri)
@@ -1039,6 +1119,7 @@ class ApiService {
     String? subCategory,
     String? name,
   }) async {
+    await _ensureAiConsent();
     final response = await _runWithAuthRetry(() async {
       final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/touch-up');
       final request = http.MultipartRequest('POST', uri)
@@ -1084,6 +1165,7 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
+    await _ensureAiConsent();
     final response = await _runWithAuthRetry(() async {
       final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/mannequin');
       final request = http.MultipartRequest('POST', uri)

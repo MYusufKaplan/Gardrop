@@ -24,6 +24,7 @@ import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
+import '../../widgets/report_ai_content_button.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/share_cards/atelier_share_cards.dart';
 import '../../widgets/share_cards/atelier_share_sheet.dart';
@@ -1089,6 +1090,14 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ReportAiContentButton(
+                        feature: 'evaluate_addition',
+                        contentSnippet: _summary,
+                      ),
+                    ),
                   ],
                 ),
               ),

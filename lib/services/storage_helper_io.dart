@@ -23,3 +23,8 @@ void writeLocalValue(String key, String value) {
   _cache[key] = value;
   _prefs?.setString(key, value);
 }
+
+void removeLocalValue(String key) {
+  _cache.remove(key);
+  _prefs?.remove(key);
+}

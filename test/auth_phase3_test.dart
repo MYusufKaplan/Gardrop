@@ -296,17 +296,21 @@ void main() {
       expect(find.text('Yüsra'), findsOneWidget);
       // Verify Hesabımı Sil is tucked at the very bottom (below Hakkında).
       await tester.scrollUntilVisible(
-        find.text('Hesabımı Sil'),
+        find.text('Hakkında'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
       expect(find.text('Hakkında'), findsOneWidget);
-      expect(find.text('Hesabımı Sil'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Hesabımı Sil')).dy,
-        greaterThan(tester.getTopLeft(find.text('Hakkında')).dy),
+      expect(find.text('Hesabımı Sil'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Hesabımı Sil'),
+        250,
+        scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
+      expect(find.text('Hesabımı Sil'), findsOneWidget);
 
       await tester.tap(find.text('Hesabımı Sil'));
       await tester.pumpAndSettle();

@@ -36,9 +36,16 @@ Future<bool> confirmCreditAction(
   return result == true;
 }
 
-/// Handles structured billing errors (402/403/429/503) using Quiet-Luxury sheets.
-/// Returns true if [error] was handled as a [BillingException].
+/// Handles structured billing errors (402/403/429/503) and AI consent denials
+/// using Quiet-Luxury sheets/snackbars.
+/// Returns true if [error] was handled.
 bool handleBillingException(BuildContext context, Object error) {
+  if (error is AiConsentDeclinedException) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.message)),
+    );
+    return true;
+  }
   if (error is! BillingException) return false;
   switch (error.kind) {
     case BillingErrorKind.insufficientCredits:

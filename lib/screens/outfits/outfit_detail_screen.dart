@@ -15,10 +15,12 @@ import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/outfit_scoring_service.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/piece_swap_sheet.dart';
+import '../../widgets/report_ai_content_button.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/share_cards/atelier_share_cards.dart';
 import '../../widgets/share_cards/atelier_share_sheet.dart';
@@ -766,6 +768,14 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: ReportAiContentButton(
+              feature: 'critique_outfit',
+              contentSnippet: verdict,
+            ),
+          ),
         ],
       ),
     );
@@ -781,7 +791,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
       );
       if (mounted) setState(() => _critique = res);
     } catch (e) {
-      if (mounted) {
+      if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('AI yorumu alınamadı: $e')),
         );

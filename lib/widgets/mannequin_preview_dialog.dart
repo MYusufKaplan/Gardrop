@@ -7,6 +7,7 @@ import '../models/clothing_item.dart';
 import '../providers/billing_provider.dart';
 import '../services/api_service.dart';
 import 'billing/billing_prompt_helper.dart';
+import 'report_ai_content_button.dart';
 import 'server_image.dart';
 
 /// Kullanıcı onayladığında üretilen `imagePath` değerini döndürür;
@@ -94,7 +95,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
       });
     } catch (e) {
       if (!mounted) return;
-      if (e is BillingException) {
+      if (e is BillingException || e is AiConsentDeclinedException) {
         Navigator.of(context).pop(null);
         handleBillingException(context, e);
         return;
@@ -192,6 +193,13 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
                 context,
               ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
+            if (!_loading && _imagePath != null) ...[
+              const SizedBox(height: 6),
+              ReportAiContentButton(
+                feature: 'mannequin',
+                contentSnippet: _imagePath,
+              ),
+            ],
           ],
         ),
       ),
@@ -296,7 +304,7 @@ class _EphemeralMannequinPreviewDialogState
       });
     } catch (e) {
       if (!mounted) return;
-      if (e is BillingException) {
+      if (e is BillingException || e is AiConsentDeclinedException) {
         Navigator.of(context).pop(null);
         handleBillingException(context, e);
         return;
@@ -391,6 +399,13 @@ class _EphemeralMannequinPreviewDialogState
                 context,
               ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
+            if (!_loading && _imageBytes != null) ...[
+              const SizedBox(height: 6),
+              ReportAiContentButton(
+                feature: 'evaluate_addition_mannequin',
+                contentSnippet: widget.candidateItem.name,
+              ),
+            ],
           ],
         ),
       ),

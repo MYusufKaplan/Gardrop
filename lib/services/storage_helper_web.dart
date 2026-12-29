@@ -15,3 +15,9 @@ void writeLocalValue(String key, String value) {
     web.window.localStorage.setItem(key, value);
   } catch (_) {}
 }
+
+void removeLocalValue(String key) {
+  try {
+    web.window.localStorage.removeItem(key);
+  } catch (_) {}
+}

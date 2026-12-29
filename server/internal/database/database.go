@@ -216,6 +216,16 @@ func createTables(db *sql.DB) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_store_purchases_owner ON store_purchases(owner, store, purchase_type)`,
 		`CREATE INDEX IF NOT EXISTS idx_store_purchases_tx ON store_purchases(store, latest_tx_id)`,
+		`CREATE TABLE IF NOT EXISTS ai_content_reports (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL,
+			feature TEXT NOT NULL,
+			reason TEXT NOT NULL,
+			details TEXT NOT NULL DEFAULT '',
+			content_snippet TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_ai_content_reports_time ON ai_content_reports(created_at)`,
 	}
 
 	for _, stmt := range statements {
@@ -240,6 +250,7 @@ func createTables(db *sql.DB) error {
 		`ALTER TABLE credit_balances ADD COLUMN is_unlimited INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE credit_balances ADD COLUMN billing_account_token TEXT NOT NULL DEFAULT ''`,
 		`CREATE INDEX IF NOT EXISTS idx_credit_balances_account_token ON credit_balances(billing_account_token)`,
+		`ALTER TABLE user_settings ADD COLUMN ai_consent TEXT NOT NULL DEFAULT ''`,
 	}
 	for _, m := range migrations {
 		db.Exec(m) // ignore "duplicate column" errors

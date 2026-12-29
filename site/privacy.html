@@ -26,22 +26,25 @@
   <a class="back" href="/">← Ruella</a>
   <div class="eyebrow">Privacy Policy · Gizlilik Politikası</div>
   <h1>Gizlilik Politikası</h1>
-  <p class="meta">Son güncelleme / Last updated: 29 Aralık 2026</p>
+  <p class="meta">Son güncelleme / Last updated: 29 Aralık 2026 · Geliştirici / Developer: Yusuf Kaplan (Ruella)</p>
 
   <h2>Türkçe Özet</h2>
   <h3>1. Hangi verileri topluyoruz?</h3>
   <ul>
     <li><strong>Kimlik bilgileri:</strong> Google veya Apple ile Giriş Yap kullandığında Firebase Authentication tarafından sağlanan benzersiz kullanıcı kimliği (UID), e-posta adresi (Apple Gizli E-posta desteklenir) ve isteğe bağlı adın.</li>
-    <li><strong>Gardırop verileri:</strong> Yüklediğin kıyafet ve kombin fotoğrafları, ürün notları, kategoriler, takvim kayıtları ve stil tercihleri.</li>
-    <li><strong>AI kullanım kayıtları:</strong> Hizmet maliyetini yönetmek için model, özellik adı, token/görsel sayısı ve zaman damgası tutulur.</li>
+    <li><strong>Gardırop verileri:</strong> Yüklediğin kıyafet ve kombin fotoğrafları, ürün notları, kategoriler, takvim kayıtları, stil tercihleri ve ürün bağlantısından içe aktarmak istediğin herkese açık URL içerikleri.</li>
+    <li><strong>Sesli stilist (cihaz içi konuşma tanıma):</strong> Sesli stilist özelliğini başlattığında konuşman işletim sisteminin konuşma tanıma servisi üzerinden metne dönüştürülür. Ham ses kaydın sunucularımıza yüklenmez veya saklanmaz; yalnızca oluşan metin isteği işlenir.</li>
+    <li><strong>Hava durumu şehir tercihi:</strong> GPS konumu toplamayız. Günlük kombin önerileri için yalnızca elle seçtiğin şehir adı (varsayılan İstanbul) Open-Meteo hava durumu servisine iletilir.</li>
+    <li><strong>Abonelik ve kredi kayıtları:</strong> Ruella Plus aboneliğini veya Kredi paketlerini doğrulamak için Apple App Store ve Google Play işlem kimlikleri / satın alma belirteçleri ve abonelik durumu saklanır. Kart bilgilerin hiçbir zaman Ruella sunucularına ulaşmaz.</li>
+    <li><strong>AI kullanım ve bildirim kayıtları:</strong> Hizmet güvenilirliği ve maliyet takibi için model, özellik adı, token/görsel sayısı ve zaman damgası; ayrıca bir AI çıktısını bildirdiğinde seçtiğin neden, isteğe bağlı not ve kısa içerik özeti kaydedilir.</li>
   </ul>
-  <h3>2. Veriler nerede saklanır ve nasıl kullanılır?</h3>
-  <p>Fotoğrafların ve verilerin Google Cloud Avrupa (<code>europe-west1</code>) bölgesinde, herkese açık erişime kapalı özel depolama alanında tutulur. Yalnızca talep ettiğin etiketleme, stüdyo düzenleme, manken görseli ve kombin önerisi özellikleri için Google Vertex AI (Gemini) üzerinden işlenir.</p>
+  <h3>2. Veriler nerede saklanır ve üçüncü taraf AI işleme</h3>
+  <p>Fotoğrafların ve verilerin Google Cloud Avrupa (<code>europe-west1</code>) bölgesinde, herkese açık erişime kapalı özel depolama alanında ve şifreli bağlantı (HTTPS) üzerinden işlenir. Yalnızca açık onay verdiğinde ve talep ettiğin özelliklerde kıyafet görselleri, stil notları ve kombin istekleri <strong>Google Cloud Vertex AI (Gemini)</strong> servisine iletilir. Bu izni istediğin zaman uygulama içinden <strong>Ayarlar → Yapay Zeka Veri İzni</strong> anahtarıyla kapatabilirsin; izin kapalıyken manuel gardırop ve takvim özellikleri çalışmaya devam eder.</p>
   <h3>3. Reklam, takip veya veri satışı</h3>
-  <p>Ruella kişisel verilerini satmaz, üçüncü taraf reklam ağlarıyla paylaşmaz ve uygulama içi reklam takibi yapmaz.</p>
-  <h3>4. Verilerini silme hakkı</h3>
-  <p>Uygulama içinden <strong>Ayarlar → Hesabımı Sil</strong> adımını kullanarak tüm dolap verilerini, yüklediğin fotoğrafları ve kimlik hesabını kalıcı olarak silebilirsin. Ayrıntılar için <a href="/delete-account">Hesap Silme</a> sayfasına göz atabilirsin.</p>
-  <p><strong>İletişim:</strong> engineermyusuf@gmail.com</p>
+  <p>Ruella kişisel verilerini satmaz, üçüncü taraf reklam ağlarıyla paylaşmaz, reklam kimliği (IDFA/AAID) toplamaz ve uygulama içi reklam takibi yapmaz.</p>
+  <h3>4. Veri saklama ve silme hakkı</h3>
+  <p>Uygulama içinden <strong>Ayarlar → Hesabımı Sil</strong> adımını kullanarak tüm dolap verilerini, yüklediğin fotoğrafları, abonelik eşleştirme kayıtlarını ve Firebase Authentication hesabını anında ve kalıcı olarak silebilirsin. Ayrıntılar için <a href="/delete-account">Hesap Silme</a> sayfasına göz atabilirsin. Yalnızca kişisel kimlik bilgisi içermeyen anonim AI kullanım/bildirim toplamları (geri döndürülemez özet kimlik ile) muhasebe ve güvenlik amacıyla saklanabilir.</p>
+  <p><strong>Geliştirici &amp; Gizlilik İletişimi:</strong> Yusuf Kaplan — engineermyusuf@gmail.com</p>
 
   <div class="rule"></div>
 
@@ -49,16 +52,19 @@
   <h3>1. Data We Collect</h3>
   <ul>
     <li><strong>Account information:</strong> When you sign in with Google or Apple, Firebase Authentication provides an immutable user ID (UID), email address (Apple Hide My Email supported), and optional display name.</li>
-    <li><strong>Wardrobe content:</strong> Garment and outfit photos you upload, metadata (colors, category, season, price, notes), calendar logs, and style preferences.</li>
-    <li><strong>Operational telemetry:</strong> Aggregate AI usage metadata (feature name, model, token/image counts, timestamp) used strictly for reliability and cost accounting.</li>
+    <li><strong>Wardrobe content:</strong> Garment and outfit photos you upload, metadata (colors, category, season, price, notes), calendar logs, style preferences, and public product URLs you explicitly submit for wishlist import.</li>
+    <li><strong>Voice stylist (speech-to-text):</strong> When you use Voice Stylist, your OS speech recognition converts speech to text. Ruella does <strong>not</strong> upload or store raw voice audio recordings—only the resulting text prompt is sent for styling.</li>
+    <li><strong>Weather city preference:</strong> Ruella does not collect GPS device location. Only the city name you enter (default Istanbul) is sent to Open-Meteo to show weather-aware suggestions.</li>
+    <li><strong>Subscription &amp; Credit records:</strong> Store transaction IDs / purchase tokens and entitlement state from Apple App Store and Google Play are stored to verify Ruella Plus subscriptions and Credit packs. Payment card details never touch Ruella servers.</li>
+    <li><strong>Operational telemetry &amp; AI reports:</strong> Feature name, model, token/image counts, and timestamps for reliability and cost accounting; plus user-submitted AI content report reasons, optional notes, and short snippets when you flag an AI output.</li>
   </ul>
-  <h3>2. Storage &amp; Processing</h3>
-  <p>Your wardrobe data and uploaded images are stored in private, access-controlled Google Cloud storage in the EU (<code>europe-west1</code>). Images are sent to Google Vertex AI (Gemini) solely to fulfill AI styling, tagging, studio touch-up, or mannequin features you explicitly request.</p>
+  <h3>2. Storage &amp; Third-Party AI Processing</h3>
+  <p>Your wardrobe data and uploaded images are encrypted in transit (HTTPS) and stored in private, access-controlled Google Cloud storage in the EU (<code>europe-west1</code>). Only after your explicit in-app consent and strictly to fulfill features you request, garment images and styling prompts are processed by <strong>Google Cloud Vertex AI (Gemini)</strong>. They are not used for ads or public model training. You can withdraw consent at any time via <strong>Settings → Yapay Zeka Veri İzni</strong> and keep using manual closet and calendar features.</p>
   <h3>3. No Data Sales or Ad Tracking</h3>
-  <p>We do not sell your personal data, run third-party advertising SDKs, or share your wardrobe photos with other users or advertisers.</p>
+  <p>We do not sell your personal data, run third-party advertising SDKs, collect advertising identifiers (IDFA/AAID), or share your wardrobe photos with advertisers or other users.</p>
   <h3>4. Retention &amp; Deletion</h3>
-  <p>You can permanently delete your account, wardrobe records, and uploaded photos at any time via <strong>Settings → Hesabımı Sil</strong> inside the app. See <a href="/delete-account">Account &amp; Data Deletion</a> for full details. Non-personal, anonymized AI usage totals (with no email, name, or UID) may be retained solely for accounting.</p>
-  <p><strong>Contact:</strong> engineermyusuf@gmail.com</p>
+  <p>You can permanently delete your account, wardrobe records, billing links, uploaded photos, and Firebase Authentication account at any time via <strong>Settings → Hesabımı Sil</strong> inside the app. See <a href="/delete-account">Account &amp; Data Deletion</a> for full details. Non-personal, anonymized AI usage and safety report totals (with your UID replaced by an irreversible hash and no name or email) may be retained solely for accounting and safety.</p>
+  <p><strong>Developer &amp; Privacy Contact:</strong> Yusuf Kaplan — engineermyusuf@gmail.com</p>
 </main>
 </body>
 </html>

@@ -25,6 +25,8 @@ import 'screens/stats/stats_screen.dart';
 import 'screens/stylist/stylist_hub_screen.dart';
 import 'screens/wardrobe/evaluate_addition_screen.dart';
 import 'screens/wardrobe/wardrobe_screen.dart';
+import 'services/ai_consent_service.dart';
+import 'services/api_service.dart';
 import 'services/database_service.dart';
 import 'services/share_intent_service.dart';
 import 'services/storage_helper.dart';
@@ -163,6 +165,17 @@ class _GardropAppState extends State<GardropApp> {
       ],
     );
     widget.authProvider.addListener(_onAuthChanged);
+    ApiService.aiConsentGate = ({required bool isBackground}) =>
+        AiConsentService.ensureConsent(
+          navigatorKey: _rootNavigatorKey,
+          isBackground: isBackground,
+          onDecision: (granted) async {
+            final ctx = _rootNavigatorKey.currentContext;
+            if (ctx != null) {
+              await ctx.read<ProfileProvider>().setAiConsent(granted);
+            }
+          },
+        );
     ShareIntentService.initialize(_openSharedImage);
     if (widget.authProvider.isAuthenticated) {
       widget.authProvider.refreshSessionRole();
@@ -174,6 +187,7 @@ class _GardropAppState extends State<GardropApp> {
 
   @override
   void dispose() {
+    ApiService.aiConsentGate = null;
     widget.authProvider.removeListener(_onAuthChanged);
     _router.dispose();
     super.dispose();

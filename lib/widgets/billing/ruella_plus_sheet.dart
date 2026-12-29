@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -33,9 +34,28 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
   bool _annual = true;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final billing = BillingProvider.maybeOf(context, listen: false);
+      if (billing != null && billing.packages.isEmpty) {
+        billing.refreshOfferings();
+      }
+    });
+  }
+
   bool _isTurkishLocale(BuildContext context) {
     final code = Localizations.localeOf(context).languageCode.toLowerCase();
     return code == 'tr';
+  }
+
+  String get _storeName {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return 'App Store';
+    }
+    return 'Google Play';
   }
 
   String _featureHeadline(String? key) {
@@ -69,10 +89,26 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
 
   Future<void> _subscribe() async {
     final billing = BillingProvider.maybeOf(context, listen: false);
-    if (billing == null || !billing.isStoreConfigured) {
+    if (billing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mağaza abonelikleri mağaza yayınıyla aktif olacak.'),
+          content: Text(
+            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!billing.isStoreConfigured) {
+      await billing.refreshOfferings();
+      if (!mounted) return;
+    }
+    if (!billing.isStoreConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
+          ),
         ),
       );
       return;
@@ -96,10 +132,26 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
 
   Future<void> _restore() async {
     final billing = BillingProvider.maybeOf(context, listen: false);
-    if (billing == null || !billing.isStoreConfigured) {
+    if (billing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mağaza abonelikleri mağaza yayınıyla aktif olacak.'),
+          content: Text(
+            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!billing.isStoreConfigured) {
+      await billing.refreshOfferings();
+      if (!mounted) return;
+    }
+    if (!billing.isStoreConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
+          ),
         ),
       );
       return;
@@ -126,12 +178,12 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     final billing = BillingProvider.maybeOf(context);
     final isTr = _isTurkishLocale(context);
 
+    final annualPkg = billing?.packageForProduct('ruella_plus_annual');
     final monthlyPrice =
         billing?.packageForProduct('ruella_plus_monthly')?.priceString ??
         (isTr ? '₺179,99' : '\$5.99');
     final annualPrice =
-        billing?.packageForProduct('ruella_plus_annual')?.priceString ??
-        (isTr ? '₺1.599,99' : '\$49.99');
+        annualPkg?.priceString ?? (isTr ? '₺1.599,99' : '\$49.99');
     final annualSavings = isTr ? '%26 avantaj' : '%30 avantaj';
 
     final perks = <(IconData, String, String)>[
@@ -147,10 +199,22 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Ruella Plus',
-            style: GardropTypography.editorial(context, fontSize: 28),
-            textAlign: TextAlign.center,
+          Row(
+            children: [
+              const SizedBox(width: 40),
+              Expanded(
+                child: Text(
+                  'Ruella Plus',
+                  style: GardropTypography.editorial(context, fontSize: 28),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Kapat',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(LucideIcons.x, size: 20),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -185,9 +249,11 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
                 const SizedBox(height: 4),
                 Text(
                   _annual
-                      ? (isTr
-                          ? 'Aylık yaklaşık ₺133,33 · İstediğin zaman iptal et'
-                          : 'Aylık yaklaşık \$4.17 · İstediğin zaman iptal et')
+                      ? (annualPkg != null
+                          ? 'Yıllık faturalandırılır · İstediğin zaman iptal et'
+                          : (isTr
+                              ? 'Aylık yaklaşık ₺133,33 · İstediğin zaman iptal et'
+                              : 'Aylık yaklaşık \$4.17 · İstediğin zaman iptal et'))
                       : 'Taahhütsüz · İstediğin zaman iptal et',
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
@@ -260,7 +326,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
           const SizedBox(height: 4),
           Text(
             'Abonelik, dönem bitiminden en az 24 saat önce iptal edilmediği sürece otomatik yenilenir. '
-            'Yenileme ve iptal işlemleri App Store / Google Play hesap ayarlarından yönetilir.',
+            'Yenileme ve iptal işlemleri $_storeName hesap ayarlarından yönetilir.',
             style: tt.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
               fontSize: 11,

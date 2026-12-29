@@ -82,5 +82,6 @@ windows/
 web/
 
 # Scripts / temp
+.firebase/
 scripts/
 /tmp/

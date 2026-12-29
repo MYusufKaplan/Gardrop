@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
+import '../services/ai_consent_service.dart';
 import '../services/api_service.dart';
 import '../services/storage_helper.dart';
 
 enum PaperToneMode { auto, daylight, candlelight }
 
-/// Kullanıcının stil profilini (`women` / `men`), varsayılan tesettür tercihini
-/// ve açık tema kağıt tonunu (Gün Işığı / Akşam Işığı) yönetir.
+/// Kullanıcının stil profilini (`women` / `men`), varsayılan tesettür tercihini,
+/// AI veri paylaşım iznini ve açık tema kağıt tonunu (Gün Işığı / Akşam Işığı) yönetir.
 class ProfileProvider extends ChangeNotifier {
   static const _hijabiKey = 'ruella_hijabi_mode';
   static const _paperToneKey = 'ruella_paper_tone';
@@ -14,11 +15,13 @@ class ProfileProvider extends ChangeNotifier {
   String _username = '';
   String _gender = 'women';
   bool _hijabiMode = false;
+  bool _aiConsentGranted = false;
   PaperToneMode _paperToneMode = PaperToneMode.auto;
   bool _loaded = false;
 
   ProfileProvider() {
     _hijabiMode = readLocalValue(_hijabiKey) == 'true';
+    _aiConsentGranted = AiConsentService.isGranted;
     final savedTone = readLocalValue(_paperToneKey);
     _paperToneMode = switch (savedTone) {
       'daylight' => PaperToneMode.daylight,
@@ -31,6 +34,7 @@ class ProfileProvider extends ChangeNotifier {
   String get gender => _gender;
   bool get isMen => _gender == 'men';
   bool get hijabiMode => !isMen && _hijabiMode;
+  bool get aiConsentGranted => _aiConsentGranted;
   PaperToneMode get paperToneMode => _paperToneMode;
   bool get loaded => _loaded;
 
@@ -67,6 +71,11 @@ class ProfileProvider extends ChangeNotifier {
       if (g == 'men' || g == 'women') {
         _gender = g;
       }
+      final consent = (data['aiConsent'] as String? ?? '').trim().toLowerCase();
+      if (consent == 'granted' || consent == 'declined') {
+        AiConsentService.syncFromServer(consent);
+        _aiConsentGranted = consent == 'granted';
+      }
       _loaded = true;
       notifyListeners();
     } catch (_) {
@@ -81,7 +90,7 @@ class ProfileProvider extends ChangeNotifier {
     _gender = newGender;
     notifyListeners();
     try {
-      final data = await ApiService.updateProfile(newGender);
+      final data = await ApiService.updateProfile(gender: newGender);
       final g = (data['gender'] as String? ?? newGender).trim().toLowerCase();
       _gender = (g == 'men' || g == 'women') ? g : newGender;
       notifyListeners();
@@ -90,5 +99,28 @@ class ProfileProvider extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  Future<void> setAiConsent(bool granted) async {
+    final value = granted ? 'granted' : 'declined';
+    AiConsentService.setLocalStatus(value);
+    if (_aiConsentGranted != granted) {
+      _aiConsentGranted = granted;
+      notifyListeners();
+    }
+    try {
+      await ApiService.updateProfile(aiConsent: value);
+    } catch (_) {
+      // Keep local decision active; server will sync on next update.
+    }
+  }
+
+  void reset() {
+    _username = '';
+    _gender = 'women';
+    _aiConsentGranted = false;
+    _loaded = false;
+    AiConsentService.clearLocal();
+    notifyListeners();
   }
 }

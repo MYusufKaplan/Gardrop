@@ -14,7 +14,9 @@ import '../../services/outfit_scoring_service.dart';
 import '../../services/preference_learning_service.dart';
 import '../../services/speech_service.dart';
 import '../../services/weather_service.dart';
+import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/outfit_collage.dart';
+import '../../widgets/report_ai_content_button.dart';
 import '../../widgets/server_image.dart';
 import '../wardrobe/clothing_detail_screen.dart';
 import 'smart_suggest_screen.dart';
@@ -275,6 +277,16 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                         ),
                       ],
                     ),
+                    if (_outfits.isNotEmpty || _items.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ReportAiContentButton(
+                          feature: 'voice_session',
+                          contentSnippet: _summary,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     TextField(
                       controller: _textController,
@@ -756,9 +768,11 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _processing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sesli stilist hatası: $e')),
-      );
+      if (!handleBillingException(context, e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Sesli stilist hatası: $e')),
+        );
+      }
     }
   }
 

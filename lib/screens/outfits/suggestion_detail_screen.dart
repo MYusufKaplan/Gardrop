@@ -531,7 +531,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
       );
       if (mounted) setState(() => _critique = res);
     } catch (e) {
-      if (mounted) {
+      if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('AI yorumu alınamadı: $e')),
         );
