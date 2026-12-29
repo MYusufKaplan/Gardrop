@@ -15,6 +15,7 @@ import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/backup_service.dart';
+import '../../services/file_share_helper.dart';
 import '../../services/legal_urls.dart';
 import '../../services/reminder_service.dart';
 import '../../services/weather_service.dart';
@@ -148,7 +149,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           const _SectionHeader(title: 'Hesap'),
           GardropSectionCard(
@@ -366,8 +372,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   value: _reminderEnabled,
                   onChanged: (v) async {
-                    await ReminderService.setEnabled(v);
-                    if (mounted) setState(() => _reminderEnabled = v);
+                    final ok = await ReminderService.setEnabled(v);
+                    if (!mounted) return;
+                    setState(() => _reminderEnabled = v && ok);
+                    if (v && !ok) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Bildirim izni kapalı — Ayarlar uygulamasından Ruella bildirimlerini açabilirsin',
+                          ),
+                        ),
+                      );
+                    }
                   },
                 ),
                 if (_reminderEnabled) ...[
@@ -502,11 +518,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(LucideIcons.upload),
-                  title: const Text('Yedeği Dışa Aktar'),
-                  subtitle: const Text('Tüm verileri JSON dosyası olarak kaydet'),
-                  onTap: _exportBackup,
+                Builder(
+                  builder: (tileCtx) => ListTile(
+                    leading: const Icon(LucideIcons.upload),
+                    title: const Text('Yedeği Dışa Aktar'),
+                    subtitle: const Text(
+                      'Tüm verileri JSON dosyası olarak kaydet',
+                    ),
+                    onTap: () => _exportBackup(tileCtx),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -557,9 +577,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _exportBackup() async {
+  Future<void> _exportBackup(BuildContext originContext) async {
     try {
-      await BackupService.exportBackup();
+      await BackupService.exportBackup(
+        sharePositionOrigin: FileShareHelper.originFromContext(originContext),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

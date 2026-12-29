@@ -202,7 +202,12 @@ class _StatsScreenState extends State<StatsScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 920),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 108),
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    6,
+                    0,
+                    96 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     // 1) Almanac Valuation Header
                     Padding(

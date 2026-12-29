@@ -1,6 +1,6 @@
 import 'dart:convert';
-
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -15,7 +15,7 @@ class BackupService {
   static final _db = DatabaseService();
 
   /// Tüm verileri JSON olarak dışa aktar — web'de indirme, mobilde paylaşım olarak çalışır
-  static Future<void> exportBackup() async {
+  static Future<void> exportBackup({Rect? sharePositionOrigin}) async {
     final clothes = await _db.getAllClothingItems();
     final outfits = await _db.getAllOutfits();
 
@@ -36,6 +36,7 @@ class BackupService {
       bytes: bytes,
       filename: 'ruella_yedek_$dateStr.json',
       mimeType: 'application/json',
+      sharePositionOrigin: sharePositionOrigin,
     );
   }
 

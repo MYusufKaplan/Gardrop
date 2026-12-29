@@ -168,7 +168,12 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
           if (mounted && w != null) setState(() => _weather = w);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 104),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            6,
+            16,
+            96 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             // Borderless Editorial Masthead
             Text(_eyebrowText(), style: GardropTypography.eyebrow(context)),

@@ -12,6 +12,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/camera_picker.dart';
+import '../../services/image_service.dart';
 import '../../widgets/server_image.dart';
 
 enum _QueueStatus { pending, uploading, touchUp, tagging, ready, saved, error }
@@ -86,10 +87,10 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
 
       try {
         setState(() => entry.status = _QueueStatus.uploading);
-        final dot = entry.file.filename.lastIndexOf('.');
-        final ext = (dot >= 0 && dot < entry.file.filename.length - 1)
-            ? entry.file.filename.substring(dot + 1).toLowerCase()
-            : 'jpg';
+        final ext = ImageService.resolveUploadExtension(
+          entry.file.bytes,
+          entry.file.filename,
+        );
         final uploadedPath = await ApiService.uploadImage(
           entry.file.bytes,
           '${_uuid.v4()}.$ext',

@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../design_system/gardrop_theme.dart';
 import '../../services/export_service.dart';
+import '../../services/file_share_helper.dart';
 
 enum AtelierPosterTheme { parchment, espresso }
 
@@ -233,6 +234,7 @@ class _AtelierShareSheet extends StatefulWidget {
 
 class _AtelierShareSheetState extends State<_AtelierShareSheet> {
   final _boundaryKey = GlobalKey();
+  final _shareButtonKey = GlobalKey();
   late AtelierPosterTheme _theme;
   late Map<String, bool> _options;
   bool _exporting = false;
@@ -248,12 +250,18 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
     if (_exporting) return;
     setState(() => _exporting = true);
     HapticFeedback.lightImpact();
+    final fallbackOrigin = FileShareHelper.originFromContext(context);
     try {
       await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final origin =
+          FileShareHelper.originFromContext(_shareButtonKey.currentContext) ??
+          fallbackOrigin;
       await ExportService.exportAndShare(
         _boundaryKey,
         filePrefix: widget.filePrefix,
         pixelRatio: 3.0,
+        sharePositionOrigin: origin,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -270,7 +278,12 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final maxHeight = MediaQuery.of(context).size.height * 0.88;
+    final screenSize = MediaQuery.sizeOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+    final maxHeight = (screenSize.height - topInset - 56).clamp(
+      360.0,
+      screenSize.height * 0.86,
+    );
 
     return SizedBox(
       height: maxHeight,
@@ -329,7 +342,7 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -400,9 +413,11 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
                 const SizedBox(height: 14),
                 SafeArea(
                   top: false,
+                  minimum: const EdgeInsets.only(bottom: 12),
                   child: SizedBox(
                     height: 48,
                     child: FilledButton.icon(
+                      key: _shareButtonKey,
                       style: FilledButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(

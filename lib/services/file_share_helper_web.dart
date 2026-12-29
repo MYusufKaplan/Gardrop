@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:web/web.dart' as web;
 
@@ -7,6 +8,7 @@ Future<void> shareBytesImpl({
   required Uint8List bytes,
   required String filename,
   required String mimeType,
+  Rect? sharePositionOrigin,
 }) async {
   final blob = web.Blob(
     [bytes.toJS].toJS,

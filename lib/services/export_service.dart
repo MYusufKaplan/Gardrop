@@ -11,6 +11,7 @@ class ExportService {
     GlobalKey repaintKey, {
     String filePrefix = 'ruella',
     double pixelRatio = 3.0,
+    Rect? sharePositionOrigin,
   }) async {
     final boundary =
         repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
@@ -30,6 +31,9 @@ class ExportService {
       bytes: bytes,
       filename: '${filePrefix}_${DateTime.now().millisecondsSinceEpoch}.png',
       mimeType: 'image/png',
+      sharePositionOrigin:
+          sharePositionOrigin ??
+          FileShareHelper.originFromContext(repaintKey.currentContext),
     );
   }
 }

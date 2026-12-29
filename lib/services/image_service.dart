@@ -12,6 +12,41 @@ import 'camera_picker.dart';
 class ImageService {
   static const _uuid = Uuid();
 
+  /// Resolves the true upload file extension from magic bytes first so
+  /// iOS HEIC photos converted to JPEG never carry a `.heic` extension.
+  static String resolveUploadExtension(Uint8List bytes, String filename) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    final dotIdx = filename.lastIndexOf('.');
+    if (dotIdx >= 0 && dotIdx < filename.length - 1) {
+      final ext = filename.substring(dotIdx + 1).toLowerCase();
+      if (ext.isNotEmpty) return ext;
+    }
+    return 'jpg';
+  }
+
   /// Pick image bytes with Camera or Gallery WITHOUT uploading to the server.
   /// Starts `<input type="file">` synchronously inside `onTap` for mobile browsers.
   static Future<PickedCameraFile?> pickImageBytesWithSource(
@@ -120,10 +155,7 @@ class ImageService {
     final picked = await pickFuture;
     if (picked == null) return null;
 
-    final dotIdx = picked.filename.lastIndexOf('.');
-    final ext = (dotIdx >= 0 && dotIdx < picked.filename.length - 1)
-        ? picked.filename.substring(dotIdx + 1).toLowerCase()
-        : 'jpg';
+    final ext = resolveUploadExtension(picked.bytes, picked.filename);
     final filename = '${_uuid.v4()}.$ext';
     return ApiService.uploadImage(picked.bytes, filename);
   }

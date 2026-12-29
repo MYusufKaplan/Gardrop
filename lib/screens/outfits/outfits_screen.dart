@@ -435,7 +435,12 @@ class _OutfitList extends StatelessWidget {
               ? 3
               : 2;
           return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              96 + MediaQuery.paddingOf(context).bottom,
+            ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
               childAspectRatio: 0.56,
