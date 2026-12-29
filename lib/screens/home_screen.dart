@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../providers/billing_provider.dart';
 import '../widgets/billing/credit_badge.dart';
 import '../widgets/billing/ruella_plus_sheet.dart';
@@ -158,20 +159,20 @@ Future<void> showQuickCreateSheet(BuildContext context) {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
                 child: Text(
-                  'Ne eklemek istersin?',
+                  sheetCtx.l10n.quickAddTitle,
                   style: GardropTypography.editorial(sheetCtx, fontSize: 21),
                 ),
               ),
               actionTile(
                 icon: LucideIcons.camera,
-                title: 'Kıyafet Ekle',
-                subtitle: 'Fotoğraf yükle veya ürün linkinden çek',
+                title: sheetCtx.l10n.quickAddItemTitle,
+                subtitle: sheetCtx.l10n.quickAddItemSub,
                 onTap: () => context.push('/add'),
               ),
               actionTile(
                 icon: LucideIcons.layers,
-                title: 'Toplu Fotoğraf Ekle',
-                subtitle: 'Birden fazla parçayı sırayla AI ile etiketle',
+                title: sheetCtx.l10n.quickAddBulkTitle,
+                subtitle: sheetCtx.l10n.quickAddBulkSub,
                 trailingBadge: () {
                   final b = BillingProvider.maybeOf(context, listen: false);
                   return (b != null && !b.isPlus) ? const PlusPill() : null;
@@ -194,8 +195,8 @@ Future<void> showQuickCreateSheet(BuildContext context) {
               ),
               actionTile(
                 icon: LucideIcons.searchCheck,
-                title: 'Dolabıma Yakışır mı?',
-                subtitle: 'Almadan önce fotoğrafını at, birlikte bakalım',
+                title: sheetCtx.l10n.quickAddEvaluateTitle,
+                subtitle: sheetCtx.l10n.quickAddEvaluateSub,
                 isAi: true,
                 onTap: () => Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
@@ -205,16 +206,16 @@ Future<void> showQuickCreateSheet(BuildContext context) {
               ),
               actionTile(
                 icon: LucideIcons.sparkles,
-                title: 'Yeni Kombin Oluştur',
-                subtitle: 'Parçalarını baştan ayağa bir araya getir',
+                title: sheetCtx.l10n.quickAddOutfitTitle,
+                subtitle: sheetCtx.l10n.quickAddOutfitSub,
                 onTap: () => Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(builder: (_) => const CreateOutfitScreen()),
                 ),
               ),
               actionTile(
                 icon: LucideIcons.calendarCheck,
-                title: 'Bugün Giydim',
-                subtitle: 'Günün kombinini hızlıca takvimine kaydet',
+                title: sheetCtx.l10n.quickAddWearTodayTitle,
+                subtitle: sheetCtx.l10n.quickAddWearTodaySub,
                 onTap: () => showQuickWearLogSheet(context),
               ),
             ],
@@ -317,14 +318,14 @@ class HomeShell extends StatelessWidget {
                             child: FilledButton.icon(
                               onPressed: () => showQuickCreateSheet(context),
                               icon: const Icon(LucideIcons.plus, size: 18),
-                              label: const Text('Ekle'),
+                              label: Text(context.l10n.commonAdd),
                             ),
                           )
                         else
                           FloatingActionButton.small(
                             elevation: 0,
                             onPressed: () => showQuickCreateSheet(context),
-                            tooltip: 'Ekle',
+                            tooltip: context.l10n.commonAdd,
                             child: const Icon(LucideIcons.plus),
                           ),
                       ],
@@ -339,32 +340,32 @@ class HomeShell extends StatelessWidget {
                             ? TextButton.icon(
                                 onPressed: () => context.push('/settings'),
                                 icon: const Icon(LucideIcons.settings, size: 18),
-                                label: const Text('Ayarlar'),
+                                label: Text(context.l10n.commonSettings),
                               )
                             : IconButton(
                                 onPressed: () => context.push('/settings'),
-                                tooltip: 'Ayarlar',
+                                tooltip: context.l10n.commonSettings,
                                 icon: const Icon(LucideIcons.settings),
                               ),
                       ),
                     ),
                   ),
-                  destinations: const [
+                  destinations: [
                     NavigationRailDestination(
-                      icon: Icon(LucideIcons.shirt),
-                      label: Text('Dolap'),
+                      icon: const Icon(LucideIcons.shirt),
+                      label: Text(context.l10n.navWardrobe),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(LucideIcons.layers),
-                      label: Text('Kombinler'),
+                      icon: const Icon(LucideIcons.layers),
+                      label: Text(context.l10n.navOutfits),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(LucideIcons.sparkles),
-                      label: Text('Stilist'),
+                      icon: const Icon(LucideIcons.sparkles),
+                      label: Text(context.l10n.navStylist),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(LucideIcons.barChart2),
-                      label: Text('Analiz'),
+                      icon: const Icon(LucideIcons.barChart2),
+                      label: Text(context.l10n.navStats),
                     ),
                   ],
                 ),
@@ -491,13 +492,13 @@ class _FloatingAtelierDock extends StatelessWidget {
                   navItem(
                     index: 0,
                     icon: LucideIcons.shirt,
-                    label: 'Dolap',
+                    label: context.l10n.navWardrobe,
                     route: '/wardrobe',
                   ),
                   navItem(
                     index: 1,
                     icon: LucideIcons.layers,
-                    label: 'Kombin',
+                    label: context.l10n.navOutfitShort,
                     route: '/outfits',
                   ),
                   SizedBox(
@@ -525,14 +526,14 @@ class _FloatingAtelierDock extends StatelessWidget {
                   navItem(
                     index: 3,
                     icon: LucideIcons.sparkles,
-                    label: 'Stilist',
+                    label: context.l10n.navStylist,
                     route: '/stylist',
                     isAi: true,
                   ),
                   navItem(
                     index: 4,
                     icon: LucideIcons.barChart2,
-                    label: 'Analiz',
+                    label: context.l10n.navStats,
                     route: '/stats',
                   ),
                 ],

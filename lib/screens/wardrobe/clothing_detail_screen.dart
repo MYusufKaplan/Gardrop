@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -196,7 +197,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                     children: [
                       GardropFrostedIconButton(
                         icon: LucideIcons.x,
-                        tooltip: 'Kapat',
+                        tooltip: ctx.l10n.commonClose,
                         onPressed: () => Navigator.pop(ctx),
                       ),
                       const SizedBox(width: 12),
@@ -234,7 +235,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
       appBar: AppBar(
         leadingWidth: 56,
         leading: IconButton(
-          tooltip: 'Geri',
+          tooltip: context.l10n.commonBack,
           icon: const Icon(LucideIcons.arrowLeft, size: 20),
           onPressed: () => Navigator.maybePop(context),
         ),
@@ -245,7 +246,10 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'ASKI ${'${_currentIndex + 1}'.padLeft(2, '0')} / ${'${_railUids.length}'.padLeft(2, '0')}',
+                    context.l10n.detailRailLabel(
+                      '${_currentIndex + 1}'.padLeft(2, '0'),
+                      '${_railUids.length}'.padLeft(2, '0'),
+                    ),
                     style: GardropTypography.eyebrow(
                       context,
                       fontSize: 10,
@@ -255,26 +259,26 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                   const SizedBox(width: 8),
                   _RailNavButton(
                     icon: LucideIcons.arrowLeft,
-                    tooltip: 'Önceki parça',
+                    tooltip: context.l10n.detailPrevPiece,
                     enabled: _currentIndex > 0,
                     onTap: () => _goToPage(_currentIndex - 1),
                   ),
                   const SizedBox(width: 4),
                   _RailNavButton(
                     icon: LucideIcons.arrowRight,
-                    tooltip: 'Sonraki parça',
+                    tooltip: context.l10n.detailNextPiece,
                     enabled: _currentIndex < _railUids.length - 1,
                     onTap: () => _goToPage(_currentIndex + 1),
                   ),
                 ],
               )
             : Text(
-                'PARÇA DETAYI',
+                context.l10n.detailHeader,
                 style: GardropTypography.eyebrow(context, fontSize: 10),
               ),
         actions: [
           IconButton(
-            tooltip: 'Düzenle',
+            tooltip: context.l10n.commonEdit,
             icon: const Icon(LucideIcons.pencil, size: 18),
             onPressed: () {
               Navigator.of(context).push(
@@ -285,7 +289,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
             },
           ),
           IconButton(
-            tooltip: 'Favori',
+            tooltip: context.l10n.commonFavorite,
             icon: Icon(
               activeItem.isFavorite
                   ? Icons.favorite_rounded
@@ -301,19 +305,24 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
             },
           ),
           PopupMenuButton<String>(
-            tooltip: 'Daha fazla',
+            tooltip: context.l10n.commonMore,
             icon: const Icon(LucideIcons.moreVertical, size: 18),
             onSelected: (value) => _handleMenuAction(context, value, activeItem),
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'archive',
                 child: Text(
-                  activeItem.isArchived ? 'Arşivden Çıkar' : 'Arşivle',
+                  activeItem.isArchived
+                      ? context.l10n.commonUnarchive
+                      : context.l10n.commonArchive,
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'delete',
-                child: Text('Sil', style: TextStyle(color: Colors.red)),
+                child: Text(
+                  context.l10n.commonDelete,
+                  style: const TextStyle(color: Colors.red),
+                ),
               ),
             ],
           ),
@@ -371,8 +380,8 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                 onPressed: () =>
                     _showPurchaseDialog(context, activeItem, provider),
                 icon: const Icon(LucideIcons.checkCircle, size: 16),
-                label: const Text(
-                  'Satın Aldım',
+                label: Text(
+                  context.l10n.detailPurchased,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -393,7 +402,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                   );
                 },
                 icon: const Icon(LucideIcons.sparkles, size: 17),
-                label: const Text('Kombinleri Dene'),
+                label: Text(context.l10n.detailTryOutfits),
               ),
             )
           : GardropBottomActionBar(
@@ -412,8 +421,8 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                   );
                 },
                 icon: Icon(LucideIcons.sparkles, size: 16, color: cs.secondary),
-                label: const Text(
-                  'Kombin Öner',
+                label: Text(
+                  context.l10n.statsSuggestOutfit,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -421,7 +430,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
               primary: FilledButton.icon(
                 onPressed: () => _triggerWornStamp(activeItem, provider),
                 icon: const Icon(LucideIcons.shirt, size: 17),
-                label: const Text('Bugün Giydim'),
+                label: Text(context.l10n.commonLogWornToday),
               ),
             ),
     );
@@ -442,10 +451,12 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              archivedNow ? 'Arşive taşındı' : 'Arşivden çıkarıldı',
+              archivedNow
+                  ? context.l10n.detailArchived
+                  : context.l10n.detailUnarchived,
             ),
             action: SnackBarAction(
-              label: 'Geri Al',
+              label: context.l10n.commonUndo,
               onPressed: () => provider.toggleArchive(item),
             ),
           ),
@@ -454,14 +465,16 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
       case 'delete':
         HapticFeedback.mediumImpact();
         final messenger = ScaffoldMessenger.of(context);
+        final deletedMsg = context.l10n.commonDeletedItem(item.name);
+        final undoLabel = context.l10n.commonUndo;
         provider.deleteItemWithUndo(item);
         Navigator.pop(context);
         messenger.showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 5),
-            content: Text('"${item.name}" silindi'),
+            content: Text(deletedMsg),
             action: SnackBarAction(
-              label: 'Geri Al',
+              label: undoLabel,
               onPressed: () => provider.restorePendingItem(item.uid),
             ),
           ),
@@ -484,23 +497,25 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Gardıroba Taşı'),
+          title: Text(ctx.l10n.detailMoveToClosetTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: priceCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Satın Alma Fiyatı (₺)',
-                  prefixText: '₺ ',
+                decoration: InputDecoration(
+                  labelText: ctx.l10n.detailPurchasePriceLabel(
+                    ctx.isEn ? '\$' : '₺',
+                  ),
+                  prefixText: ctx.isEn ? '\$ ' : '₺ ',
                 ),
               ),
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(LucideIcons.calendar),
-                title: const Text('Satın Alma Tarihi'),
+                title: Text(ctx.l10n.addItemPurchaseDate),
                 subtitle: Text(
                   '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
                 ),
@@ -519,11 +534,11 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('İptal'),
+              child: Text(ctx.l10n.commonCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Taşı'),
+              child: Text(ctx.l10n.detailMoveBtn),
             ),
           ],
         ),
@@ -541,11 +556,7 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Gardırobuna eklendi — puanladığın kombinler artık Kombinler sekmesinde',
-            ),
-          ),
+          SnackBar(content: Text(context.l10n.detailMovedSnack)),
         );
       }
     }
@@ -642,13 +653,14 @@ class _HangtagPassportBody extends StatelessWidget {
         : 0.0;
     final amortiPct = (amortiProgress * 100).round();
 
-    final categoryEyebrow = GardropTypography.toUpperTr(
-      [
-        item.category,
-        if (item.subCategory != null && item.subCategory!.isNotEmpty)
-          item.subCategory!,
-      ].join('  ·  '),
-    );
+    final rawEyebrow = [
+      context.locTaxonomy(item.category),
+      if (item.subCategory != null && item.subCategory!.isNotEmpty)
+        context.locTaxonomy(item.subCategory!),
+    ].join('  ·  ');
+    final categoryEyebrow = context.isEn
+        ? rawEyebrow.toUpperCase()
+        : GardropTypography.toUpperTr(rawEyebrow);
 
     final hasAttributes = item.patterns.isNotEmpty ||
         (item.fit?.isNotEmpty ?? false) ||
@@ -735,7 +747,7 @@ class _HangtagPassportBody extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'YAKINLAŞTIR',
+                            context.l10n.detailZoom,
                             style: GardropTypography.eyebrow(
                               context,
                               fontSize: 8.5,
@@ -834,7 +846,7 @@ class _HangtagPassportBody extends StatelessWidget {
                   Expanded(
                     child: _LedgerMetric(
                       value: '${item.timesWorn}',
-                      label: 'GİYİLME',
+                      label: context.l10n.detailWearsUpper,
                     ),
                   ),
                   Container(width: 1, height: 34, color: cs.outlineVariant),
@@ -842,8 +854,13 @@ class _HangtagPassportBody extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 12),
                       child: _LedgerMetric(
-                        value: hasPrice ? formatTry(item.price!) : '—',
-                        label: 'FİYAT',
+                        value: hasPrice
+                            ? formatCurrency(
+                                item.price!,
+                                isEnglish: context.isEn,
+                              )
+                            : '—',
+                        label: context.l10n.detailPriceUpper,
                       ),
                     ),
                   ),
@@ -852,8 +869,10 @@ class _HangtagPassportBody extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 12),
                       child: _LedgerMetric(
-                        value: cpw != null ? formatTry(cpw) : '—',
-                        label: 'GİYİM BAŞI',
+                        value: cpw != null
+                            ? formatCurrency(cpw, isEnglish: context.isEn)
+                            : '—',
+                        label: context.l10n.detailPerWearUpper,
                         valueColor: cpw != null
                             ? GardropColors.success(context)
                             : null,
@@ -869,16 +888,16 @@ class _HangtagPassportBody extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'AMORTİ İLERLEMESİ',
+                      context.l10n.detailAmortiUpper,
                       style: GardropTypography.eyebrow(context, fontSize: 9),
                     ),
                   ),
                   Text(
                     item.timesWorn == 0
-                        ? 'İlk giyimle hesaplanır'
+                        ? context.l10n.detailAmortiZero
                         : amortiPct >= 100
-                        ? 'Amorti Oldu'
-                        : '%$amortiPct Amorti',
+                        ? context.l10n.detailAmortiDone
+                        : context.l10n.detailAmortiPct(amortiPct),
                     style: tt.labelSmall?.copyWith(
                       color: item.timesWorn == 0
                           ? cs.onSurfaceVariant
@@ -905,7 +924,7 @@ class _HangtagPassportBody extends StatelessWidget {
           // Best Local Matches Strip
           if (!item.isWishlist && bestMatches.isNotEmpty) ...[
             Text(
-              'EN İYİ EŞLEŞMELER',
+              context.l10n.detailBestMatchesUpper,
               style: GardropTypography.eyebrow(context, fontSize: 10),
             ),
             const SizedBox(height: 10),
@@ -935,25 +954,38 @@ class _HangtagPassportBody extends StatelessWidget {
             const AtelierHairlineRule(),
             const SizedBox(height: 14),
             Text(
-              'DETAYLAR',
+              context.l10n.detailDetailsUpper,
               style: GardropTypography.eyebrow(context, fontSize: 10),
             ),
             const SizedBox(height: 10),
-            _LedgerRow(label: 'MARKA', value: item.brand),
-            _LedgerRow(label: 'KESİM', value: item.fit),
-            _LedgerRow(label: 'KUMAŞ', value: item.fabric),
+            _LedgerRow(label: context.l10n.detailBrandUpper, value: item.brand),
             _LedgerRow(
-              label: 'DESEN',
-              value: item.patterns.isNotEmpty ? item.patterns.join(', ') : null,
+              label: context.l10n.detailFitUpper,
+              value: item.fit != null ? context.locTaxonomy(item.fit!) : null,
             ),
             _LedgerRow(
-              label: 'MEVSİM',
-              value: item.seasons.isNotEmpty ? item.seasons.join(', ') : null,
+              label: context.l10n.detailFabricUpper,
+              value: item.fabric != null
+                  ? context.locTaxonomy(item.fabric!)
+                  : null,
             ),
             _LedgerRow(
-              label: 'ORTAM',
-              value:
-                  item.occasions.isNotEmpty ? item.occasions.join(', ') : null,
+              label: context.l10n.detailPatternUpper,
+              value: item.patterns.isNotEmpty
+                  ? item.patterns.map(context.locTaxonomy).join(', ')
+                  : null,
+            ),
+            _LedgerRow(
+              label: context.l10n.detailSeasonUpper,
+              value: item.seasons.isNotEmpty
+                  ? item.seasons.map(context.locTaxonomy).join(', ')
+                  : null,
+            ),
+            _LedgerRow(
+              label: context.l10n.detailOccasionUpper,
+              value: item.occasions.isNotEmpty
+                  ? item.occasions.map(context.locTaxonomy).join(', ')
+                  : null,
             ),
             const SizedBox(height: 14),
           ],
@@ -962,7 +994,7 @@ class _HangtagPassportBody extends StatelessWidget {
             const AtelierHairlineRule(),
             const SizedBox(height: 14),
             Text(
-              'NOTLAR',
+              context.l10n.detailNotesUpper,
               style: GardropTypography.eyebrow(context, fontSize: 10),
             ),
             const SizedBox(height: 8),
@@ -983,7 +1015,7 @@ class _HangtagPassportBody extends StatelessWidget {
             const AtelierHairlineRule(),
             const SizedBox(height: 14),
             Text(
-              'BU PARÇANIN GEÇTİĞİ KOMBİNLER (${matchingOutfits.length})',
+              context.l10n.detailOutfitsWithPiece(matchingOutfits.length),
               style: GardropTypography.eyebrow(context, fontSize: 10),
             ),
             const SizedBox(height: 10),
@@ -1141,7 +1173,7 @@ class _ColorProportionStrip extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        '$pct% ${GardropTypography.toUpperTr(c.name)}',
+                        '$pct% ${context.isEn ? context.locColor(c.name).toUpperCase() : GardropTypography.toUpperTr(c.name)}',
                         style: GardropTypography.eyebrow(context, fontSize: 9),
                       ),
                     ],
@@ -1434,11 +1466,11 @@ class _WishlistSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$highScoreUnlocked+ yüksek puanlı kombin açıyor',
+                          context.l10n.detailWishlistUnlocks(highScoreUnlocked),
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         Text(
-                          'Dolabınla uyumlu eşleşmeleri puanlamaya hazır',
+                          context.l10n.detailWishlistUnlocksSub,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -1463,7 +1495,7 @@ class _WishlistSection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'ALINMAYA DEĞER Mİ?',
+                context.l10n.detailWorthBuyingUpper,
                 style: GardropTypography.eyebrow(context, fontSize: 10),
               ),
             ),
@@ -1500,14 +1532,14 @@ class _WishlistSection extends StatelessWidget {
           children: [
             Expanded(
               child: _MetricTile(
-                label: 'Giyilebilir Kombin',
+                label: context.l10n.detailWearableOutfits,
                 value: '${scorecard.ratedCount}',
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _MetricTile(
-                label: 'Ort. Puan',
+                label: context.l10n.detailAvgRating,
                 value: scorecard.ratedCount > 0
                     ? '${scorecard.averageRating.toStringAsFixed(1)}/5'
                     : '—',
@@ -1516,9 +1548,12 @@ class _WishlistSection extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _MetricTile(
-                label: 'Kombin Başı',
+                label: context.l10n.detailCostPerOutfit,
                 value: scorecard.costPerOutfit != null
-                    ? formatTry(scorecard.costPerOutfit!)
+                    ? formatCurrency(
+                        scorecard.costPerOutfit!,
+                        isEnglish: context.isEn,
+                      )
                     : '—',
               ),
             ),
@@ -1527,19 +1562,19 @@ class _WishlistSection extends StatelessWidget {
         if (scorecard.ratedCount > 0) ...[
           const SizedBox(height: 14),
           _ProgressMetric(
-            label: 'Kombin Çeşitliliği & Kalite (%60)',
+            label: context.l10n.detailVarietyScore,
             value: scorecard.outfitPowerScore / 100.0,
           ),
           if (scorecard.costEfficiencyScore != null) ...[
             const SizedBox(height: 8),
             _ProgressMetric(
-              label: 'Fiyat Verimi (%40)',
+              label: context.l10n.detailPriceScore,
               value: scorecard.costEfficiencyScore! / 100.0,
             ),
           ] else ...[
             const SizedBox(height: 8),
             Text(
-              'Fiyat eklersen kombin başına maliyet verimi de hesaplanır.',
+              context.l10n.detailAddPriceHint,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
               ),
@@ -1559,12 +1594,12 @@ class _WishlistSection extends StatelessWidget {
             );
           },
           icon: const Icon(LucideIcons.plus, size: 16),
-          label: const Text('Manuel Deneme Kombini Oluştur'),
+          label: Text(context.l10n.detailManualTryBtn),
         ),
         if (ratedOutfits.isNotEmpty) ...[
           const SizedBox(height: 20),
           Text(
-            'PUANLANAN DENEME KOMBİNLERİ (${ratedOutfits.length})',
+            context.l10n.detailRatedTryOutfits(ratedOutfits.length),
             style: GardropTypography.eyebrow(context, fontSize: 10),
           ),
           const SizedBox(height: 8),

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
@@ -183,7 +184,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final extraCount = _filledExtraDetailsCount;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Parça Ekle')),
+      appBar: AppBar(title: Text(context.l10n.addItemTitle)),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -193,15 +194,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               selected: _isWishlist,
               onChanged: (v) => setState(() => _isWishlist = v),
-              segments: const [
+              segments: [
                 (
                   value: false,
-                  label: 'Dolabıma Ekle',
+                  label: context.l10n.addItemToCloset,
                   icon: LucideIcons.shirt,
                 ),
                 (
                   value: true,
-                  label: 'Wishlist',
+                  label: context.l10n.wardrobeWishlist,
                   icon: LucideIcons.shoppingBag,
                 ),
               ],
@@ -209,7 +210,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
             GardropSectionCard(
               margin: const EdgeInsets.only(bottom: 12),
-              title: 'Linkten Otomatik Çek',
+              title: context.l10n.addItemLinkTitle,
               child: Row(
                 children: [
                   Expanded(
@@ -218,8 +219,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.go,
                       onSubmitted: aiBusy ? null : (_) => _runFetchFromLink(),
-                      decoration: const InputDecoration(
-                        hintText: 'https://... ürün linki yapıştır',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.addItemLinkHint,
                         isDense: true,
                       ),
                     ),
@@ -234,7 +235,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(LucideIcons.link, size: 15),
-                    label: Text(_isFetchingUrl ? 'Çekiliyor...' : 'Çek'),
+                    label: Text(
+                      _isFetchingUrl
+                          ? context.l10n.addItemFetching
+                          : context.l10n.addItemFetch,
+                    ),
                   ),
                 ],
               ),
@@ -274,12 +279,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         children: [
                           Text(
                             _isFetchingUrl
-                                ? 'Linkten çekiliyor...'
+                                ? context.l10n.addItemFetching
                                 : _isTouchingUp
-                                ? 'Stüdyo fotoğrafı hazırlanıyor...'
+                                ? context.l10n.addItemStudioPreparing
                                 : _isAiAnalyzing
-                                ? 'Alanlar dolduruluyor...'
-                                : 'Stüdyo + AI Doldur',
+                                ? context.l10n.addItemFilling
+                                : context.l10n.addItemStudioAndAi,
                           ),
                           if (!aiBusy &&
                               !(BillingProvider.maybeOf(context)?.isUnlimited ??
@@ -301,7 +306,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             size: 13,
                             color: cs.secondary,
                           ),
-                          label: const Text('Sadece Doldur'),
+                          label: Text(context.l10n.addItemFillOnly),
                           visualDensity: VisualDensity.compact,
                           onPressed: aiBusy ? null : () => _runAutoTag(),
                         ),
@@ -310,7 +315,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('Sadece Stüdyo'),
+                              Text(context.l10n.addItemStudioOnly),
                               if (!(BillingProvider.maybeOf(
                                     context,
                                   )?.isUnlimited ??
@@ -327,7 +332,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             _originalImagePath != _imagePath)
                           ActionChip(
                             avatar: const Icon(LucideIcons.undo2, size: 13),
-                            label: const Text('Orijinal'),
+                            label: Text(context.l10n.commonOriginal),
                             visualDensity: VisualDensity.compact,
                             onPressed: aiBusy
                                 ? null
@@ -349,8 +354,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             billing.autoFillRemaining > 0
-                                ? 'Bu ay ${billing.autoFillRemaining} ücretsiz AI doldurma hakkın kaldı · Manuel ekleme sınırsız'
-                                : 'Ücretsiz AI doldurma hakkın doldu · Manuel ekleme her zaman sınırsız',
+                                ? context.l10n.addItemAutoFillLeft(
+                                    billing.autoFillRemaining,
+                                  )
+                                : context.l10n.addItemAutoFillNone,
                             style: tt.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                               fontSize: 11.5,
@@ -368,19 +375,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
             // Essential Info Card
             GardropSectionCard(
-              title: 'Temel Bilgiler',
+              title: context.l10n.addItemEssentials,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Kıyafet Adı *',
-                      hintText: 'ör. Ekru Keten Gömlek',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.addItemNameLabel,
+                      hintText: context.l10n.addItemNameHint,
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Lütfen bir isim gir';
+                        return context.l10n.commonNameReq;
                       }
                       return null;
                     },
@@ -419,21 +426,23 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         children: [
                           DropdownButtonFormField<String>(
                             initialValue: _selectedCategory,
-                            decoration: const InputDecoration(
-                              labelText: 'Kategori *',
+                            decoration: InputDecoration(
+                              labelText: context.l10n.commonCategoryReq,
                             ),
                             items: [
                               ...catItems.map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
+                                (c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text(context.locTaxonomy(c)),
+                                ),
                               ),
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: '__add_new__',
                                 child: Row(
                                   children: [
-                                    Icon(LucideIcons.plus, size: 16),
-                                    SizedBox(width: 8),
-                                    Text('Yeni Kategori Ekle'),
+                                    const Icon(LucideIcons.plus, size: 16),
+                                    const SizedBox(width: 8),
+                                    Text(context.l10n.commonAddCategory),
                                   ],
                                 ),
                               ),
@@ -453,18 +462,18 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                               initialValue: _selectedSubCategory,
-                              decoration: const InputDecoration(
-                                labelText: 'Alt Kategori',
+                              decoration: InputDecoration(
+                                labelText: context.l10n.commonSubCategory,
                               ),
                               items: [
-                                const DropdownMenuItem(
+                                DropdownMenuItem(
                                   value: null,
-                                  child: Text('Seçilmedi'),
+                                  child: Text(context.l10n.commonUnselected),
                                 ),
                                 ...effectiveSubs.map(
                                   (c) => DropdownMenuItem(
                                     value: c,
-                                    child: Text(c),
+                                    child: Text(context.locTaxonomy(c)),
                                   ),
                                 ),
                               ],
@@ -505,7 +514,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                   title: Row(
                     children: [
-                      Text('Daha Fazla Detay', style: tt.titleSmall),
+                      Text(context.l10n.addItemMoreDetails, style: tt.titleSmall),
                       if (extraCount > 0) ...[
                         const SizedBox(width: 8),
                         Container(
@@ -518,7 +527,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '$extraCount detay dolu',
+                            context.l10n.addItemDetailsFilled(extraCount),
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
@@ -530,7 +539,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     ],
                   ),
                   subtitle: Text(
-                    'Desen, kesim, kumaş, mevsim, marka ve fiyat',
+                    context.l10n.addItemMoreDetailsSub,
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   children: [
@@ -544,44 +553,48 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     ),
                     const SizedBox(height: 14),
                     _buildSingleChoiceSection(
-                      title: 'Kesim / Kalıp',
+                      title: context.l10n.commonFit,
                       options: Fits.all,
                       selected: _selectedFit,
                       onSelected: (v) => setState(() => _selectedFit = v),
                     ),
                     const SizedBox(height: 14),
                     _buildSingleChoiceSection(
-                      title: 'Kumaş / Doku',
+                      title: context.l10n.commonFabric,
                       options: Fabrics.all,
                       selected: _selectedFabric,
                       onSelected: (v) => setState(() => _selectedFabric = v),
                     ),
                     const SizedBox(height: 14),
                     _buildChipSection(
-                      title: 'Mevsim',
+                      title: context.l10n.commonSeason,
                       options: Seasons.all,
                       selected: _selectedSeasons,
                     ),
                     const SizedBox(height: 14),
                     _buildChipSection(
-                      title: 'Kullanım',
+                      title: context.l10n.commonOccasion,
                       options: Occasions.all,
                       selected: _selectedOccasions,
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _brandController,
-                      decoration: const InputDecoration(labelText: 'Marka'),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.commonBrand,
+                      ),
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _priceController,
                       decoration: InputDecoration(
-                        labelText: 'Fiyat (₺)',
-                        prefixText: '₺ ',
+                        labelText: context.l10n.commonPrice(
+                          context.isEn ? '\$' : '₺',
+                        ),
+                        prefixText: context.isEn ? '\$ ' : '₺ ',
                         helperText: _isWishlist
-                            ? 'Değer karnesi için fiyat girmen önerilir'
+                            ? context.l10n.addItemPriceHelperWishlist
                             : null,
                       ),
                       keyboardType: TextInputType.number,
@@ -595,12 +608,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         title: Text(
                           _purchaseDate != null
                               ? '${_purchaseDate!.day}/${_purchaseDate!.month}/${_purchaseDate!.year}'
-                              : 'Satın Alma Tarihi',
+                              : context.l10n.addItemPurchaseDate,
                         ),
                         subtitle: Text(
                           _purchaseDate != null
-                              ? 'Değiştirmek için dokun'
-                              : 'Opsiyonel',
+                              ? context.l10n.addItemTapToChange
+                              : context.l10n.addItemOptional,
                         ),
                         trailing: _purchaseDate != null
                             ? IconButton(
@@ -615,7 +628,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             initialDate: _purchaseDate ?? DateTime.now(),
                             firstDate: DateTime(2000),
                             lastDate: DateTime.now(),
-                            locale: const Locale('tr'),
+                            locale: Locale(context.isEn ? 'en' : 'tr'),
                           );
                           if (date != null) {
                             setState(() => _purchaseDate = date);
@@ -626,9 +639,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: _notesController,
-                      decoration: const InputDecoration(
-                        labelText: 'Notlar',
-                        hintText: 'Bakım notları, nereden alındığı vb.',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.commonNotes,
+                        hintText: context.l10n.commonNotesHint,
                       ),
                       maxLines: 3,
                       onChanged: (_) => setState(() {}),
@@ -650,7 +663,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(LucideIcons.check, size: 17),
-          label: Text(_isWishlist ? 'Wishlist\'e Ekle' : 'Dolaba Ekle'),
+          label: Text(
+            _isWishlist
+                ? context.l10n.wardrobeAddToWishlist
+                : context.l10n.addItemSaveToCloset,
+          ),
         ),
       ),
     );
@@ -673,7 +690,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           children: options.map((opt) {
             final isSelected = selected == opt;
             return ChoiceChip(
-              label: Text(opt),
+              label: Text(context.locTaxonomy(opt)),
               showCheckmark: false,
               selected: isSelected,
               onSelected: (v) => onSelected(v ? opt : null),
@@ -700,7 +717,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           children: options.map((option) {
             final isSelected = selected.contains(option);
             return FilterChip(
-              label: Text(option),
+              label: Text(context.locTaxonomy(option)),
               showCheckmark: false,
               selected: isSelected,
               onSelected: (value) {
@@ -769,7 +786,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               right: 10,
               child: GardropFrostedIconButton(
                 icon: LucideIcons.camera,
-                tooltip: 'Fotoğrafı Değiştir',
+                tooltip: context.l10n.commonPhotoChange,
                 onPressed: _pickImage,
               ),
             ),
@@ -803,12 +820,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Fotoğraf Çek veya Seç',
+                context.l10n.addItemPickPhotoTitle,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
               Text(
-                'Ardından tek dokunuşla stüdyo temizliği ve AI etiketleme yapabilirsin',
+                context.l10n.addItemPickPhotoSub,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
@@ -853,14 +870,14 @@ class _AddItemScreenState extends State<AddItemScreen> {
       });
       BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stüdyo fotoğrafı hazır')),
+        SnackBar(content: Text(context.l10n.commonStudioReady)),
       );
       return result.touchUpToken;
     } catch (e) {
       if (!mounted) return null;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+          SnackBar(content: Text(context.l10n.commonStudioError('$e'))),
         );
       }
       return null;
@@ -874,23 +891,23 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Kategori Ekle'),
+        title: Text(ctx.l10n.commonAddCategory),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Kategori Adı',
-            hintText: 'ör. Plaj Giyim',
+          decoration: InputDecoration(
+            labelText: ctx.l10n.commonCategoryName,
+            hintText: ctx.l10n.commonCategoryHint,
           ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Ekle'),
+            child: Text(ctx.l10n.commonAdd),
           ),
         ],
       ),
@@ -910,9 +927,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   Future<void> _saveItem() async {
     if (_imagePath == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Lütfen bir fotoğraf ekle')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.addItemNeedPhoto)),
+      );
       return;
     }
 
@@ -956,8 +973,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
           SnackBar(
             content: Text(
               bonusUnlocked
-                  ? '3. parçanı ekledin — +4 Hoş Geldin Kredisi açıldı!'
-                  : (_isWishlist ? 'Wishlist\'e eklendi' : 'Dolabına eklendi'),
+                  ? context.l10n.addItemBonusUnlocked
+                  : (_isWishlist
+                        ? context.l10n.addItemAddedWishlist
+                        : context.l10n.addItemAddedCloset),
             ),
           ),
         );
@@ -965,9 +984,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Hata: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.commonErrorPrefix('$e'))),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -992,13 +1011,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _applyAiFields(data, includeBrandAndPrice: false);
       BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('AI alanları doldurdu')),
+        SnackBar(content: Text(context.l10n.addItemAiFilled)),
       );
     } catch (e) {
       if (!mounted) return;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI analiz hatası: $e')),
+          SnackBar(content: Text(context.l10n.addItemAiError('$e'))),
         );
       }
     } finally {
@@ -1010,7 +1029,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final url = _scrapeUrlController.text.trim();
     if (url.isEmpty && _imagePath == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen bir ürün linki gir')),
+        SnackBar(content: Text(context.l10n.addItemNeedLink)),
       );
       return;
     }
@@ -1035,8 +1054,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
         SnackBar(
           content: Text(
             url.isNotEmpty && _imagePath == null
-                ? 'Bilgiler çekildi — fotoğrafı manuel ekleyebilirsin'
-                : 'Ürün bilgileri çekildi',
+                ? context.l10n.addItemFetchedNoPhoto
+                : context.l10n.addItemFetched,
           ),
         ),
       );
@@ -1044,7 +1063,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       if (!mounted) return;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ürün çekme hatası: $e')),
+          SnackBar(content: Text(context.l10n.addItemFetchError('$e'))),
         );
       }
     } finally {

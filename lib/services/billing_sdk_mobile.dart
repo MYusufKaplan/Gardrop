@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
 
+import '../l10n/l10n_helper.dart';
 import 'api_service.dart';
 import 'billing_sdk_types.dart';
 
@@ -80,7 +81,11 @@ Future<void> _onPurchaseUpdates(List<PurchaseDetails> updates) async {
         _resolvePending(
           BillingSdkResult(
             ok: false,
-            message: details.error?.message ?? 'Satın alma tamamlanamadı.',
+            message: details.error?.message ??
+                AppLocale.pick(
+                  'Satın alma tamamlanamadı.',
+                  'Purchase could not be completed.',
+                ),
           ),
           matchProductId: pid,
         );
@@ -100,7 +105,10 @@ Future<void> _onPurchaseUpdates(List<PurchaseDetails> updates) async {
               );
               verified = true;
             } else {
-              errMsg = 'Google Play doğrulama anahtarı alınamadı.';
+              errMsg = AppLocale.pick(
+                'Google Play doğrulama anahtarı alınamadı.',
+                'Could not retrieve Google Play verification token.',
+              );
             }
           } else if (Platform.isIOS) {
             final txId = (details.purchaseID ?? '').trim();
@@ -111,7 +119,10 @@ Future<void> _onPurchaseUpdates(List<PurchaseDetails> updates) async {
               );
               verified = true;
             } else {
-              errMsg = 'App Store işlem numarası alınamadı.';
+              errMsg = AppLocale.pick(
+                'App Store işlem numarası alınamadı.',
+                'Could not retrieve App Store transaction ID.',
+              );
             }
           }
         } catch (e) {
@@ -136,7 +147,11 @@ Future<void> _onPurchaseUpdates(List<PurchaseDetails> updates) async {
           _resolvePending(
             BillingSdkResult(
               ok: false,
-              message: errMsg ?? 'Satın alma doğrulanamadı.',
+              message: errMsg ??
+                  AppLocale.pick(
+                    'Satın alma doğrulanamadı.',
+                    'Purchase could not be verified.',
+                  ),
             ),
             matchProductId: pid,
           );
@@ -220,9 +235,12 @@ Future<List<BillingPackageInfo>> billingSdkFetchOfferings() async {
 
 Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
   if (!Platform.isAndroid && !Platform.isIOS) {
-    return const BillingSdkResult(
+    return BillingSdkResult(
       ok: false,
-      message: 'Satın alımlar yalnızca mobil uygulamada kullanılabilir.',
+      message: AppLocale.pick(
+        'Satın alımlar yalnızca mobil uygulamada kullanılabilir.',
+        'Purchases are only available in the mobile app.',
+      ),
     );
   }
   final canon = _canonicalProductId(productId);
@@ -232,15 +250,21 @@ Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
     details = _productsById[productId] ?? _productsById[canon];
   }
   if (details == null) {
-    return const BillingSdkResult(
+    return BillingSdkResult(
       ok: false,
-      message: 'Seçilen paket şu anda mağazada bulunamadı.',
+      message: AppLocale.pick(
+        'Seçilen paket şu anda mağazada bulunamadı.',
+        'Selected product is currently unavailable in the store.',
+      ),
     );
   }
   if (_pendingAction != null && !_pendingAction!.isCompleted) {
-    return const BillingSdkResult(
+    return BillingSdkResult(
       ok: false,
-      message: 'Devam eden bir satın alma işlemi var.',
+      message: AppLocale.pick(
+        'Devam eden bir satın alma işlemi var.',
+        'A purchase is already in progress.',
+      ),
     );
   }
 
@@ -261,9 +285,12 @@ Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
         : await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
     if (!launched) {
       _resolvePending(
-        const BillingSdkResult(
+        BillingSdkResult(
           ok: false,
-          message: 'Mağaza satın alma ekranı açılamadı.',
+          message: AppLocale.pick(
+            'Mağaza satın alma ekranı açılamadı.',
+            'Could not open the store purchase sheet.',
+          ),
         ),
       );
     }
@@ -272,9 +299,12 @@ Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
       onTimeout: () {
         _pendingAction = null;
         _pendingProductId = null;
-        return const BillingSdkResult(
+        return BillingSdkResult(
           ok: false,
-          message: 'İşlem zaman aşımına uğradı. Satın alımın birkaç dakika içinde hesabına yansıyabilir.',
+          message: AppLocale.pick(
+            'İşlem zaman aşımına uğradı. Satın alımın birkaç dakika içinde hesabına yansıyabilir.',
+            'Request timed out. Your purchase may appear in your account in a few minutes.',
+          ),
         );
       },
     );
@@ -290,15 +320,21 @@ Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async {
 
 Future<BillingSdkResult> billingSdkRestorePurchases() async {
   if (!Platform.isAndroid && !Platform.isIOS) {
-    return const BillingSdkResult(
+    return BillingSdkResult(
       ok: false,
-      message: 'Satın alımları geri yükleme yalnızca mobil uygulamada kullanılabilir.',
+      message: AppLocale.pick(
+        'Satın alımları geri yükleme yalnızca mobil uygulamada kullanılabilir.',
+        'Restoring purchases is only available in the mobile app.',
+      ),
     );
   }
   if (!_available) {
-    return const BillingSdkResult(
+    return BillingSdkResult(
       ok: false,
-      message: 'Mağaza bağlantısı kurulamadı.',
+      message: AppLocale.pick(
+        'Mağaza bağlantısı kurulamadı.',
+        'Could not connect to the store.',
+      ),
     );
   }
   try {
@@ -310,8 +346,14 @@ Future<BillingSdkResult> billingSdkRestorePurchases() async {
     return BillingSdkResult(
       ok: true,
       message: _restoredCount > 0
-          ? 'Satın alımlar başarıyla geri yüklendi.'
-          : 'Geri yüklenecek aktif satın alım bulunamadı.',
+          ? AppLocale.pick(
+              'Satın alımlar başarıyla geri yüklendi.',
+              'Purchases restored successfully.',
+            )
+          : AppLocale.pick(
+              'Geri yüklenecek aktif satın alım bulunamadı.',
+              'No active purchases found to restore.',
+            ),
     );
   } catch (e) {
     return BillingSdkResult(

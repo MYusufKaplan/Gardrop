@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/outfit.dart';
 import '../providers/calendar_provider.dart';
 import '../providers/outfit_provider.dart';
@@ -54,9 +55,10 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
     }
 
     if (!mounted) return;
+    final msg = context.l10n.commonSavedNamed(outfit.name);
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${outfit.name}" kaydedildi ✓')),
+      SnackBar(content: Text(msg)),
     );
   }
 
@@ -70,8 +72,10 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
     final wardrobe = context.read<WardrobeProvider>();
     final d = widget.targetDate;
 
+    final outfitName = context.l10n.wearLogOutfitName(d.day, d.month);
+    final savedMsg = context.l10n.wearLogDailySaved;
     final created = await outfitProvider.createOutfit(
-      name: '${d.day}/${d.month} Kombini',
+      name: outfitName,
       clothingItemUids: _pickedUids.toList(),
     );
     outfitProvider.autoNameIfDefault(created, userProvidedName: false);
@@ -85,7 +89,7 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
     if (!mounted) return;
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Günlük kombin kaydedildi ✓')),
+      SnackBar(content: Text(savedMsg)),
     );
   }
 
@@ -115,23 +119,23 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                     Icon(LucideIcons.calendarCheck, color: cs.primary, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      'Bugün Ne Giydim?',
+                      context.l10n.wearLogTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ],
                 ),
               ),
-              const TabBar(
+              TabBar(
                 tabs: [
-                  Tab(text: 'Kayıtlı Kombinler'),
-                  Tab(text: 'Hızlı Parça Seç'),
+                  Tab(text: context.l10n.wearLogSavedTab),
+                  Tab(text: context.l10n.wearLogQuickTab),
                 ],
               ),
               Expanded(
                 child: TabBarView(
                   children: [
                     savedOutfits.isEmpty
-                        ? const Center(child: Text('Henüz kayıtlı kombin yok'))
+                        ? Center(child: Text(context.l10n.wearLogNoSaved))
                         : ListView.builder(
                             controller: scrollController,
                             padding: const EdgeInsets.all(12),
@@ -177,7 +181,10 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                                   ),
                                   subtitle: repeated.isNotEmpty
                                       ? Text(
-                                          'Son ${calendar.noRepeatDays} günde giyildi (${repeated.first.name})',
+                                          context.l10n.calWornInDays(
+                                            calendar.noRepeatDays,
+                                            repeated.first.name,
+                                          ),
                                           style: TextStyle(
                                             color: GardropColors.warning(context),
                                             fontSize: 11,
@@ -186,7 +193,9 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                                           overflow: TextOverflow.ellipsis,
                                         )
                                       : Text(
-                                          '${pieces.length} parça',
+                                          context.l10n.commonPiecesCount(
+                                            pieces.length,
+                                          ),
                                           style: TextStyle(
                                             color: cs.onSurfaceVariant,
                                             fontSize: 12,
@@ -196,7 +205,7 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                                     onPressed: _saving
                                         ? null
                                         : () => _logSavedOutfit(o),
-                                    child: const Text('Giydim'),
+                                    child: Text(context.l10n.stylistWoreToday),
                                   ),
                                 ),
                               );
@@ -301,8 +310,10 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                               icon: const Icon(LucideIcons.check, size: 18),
                               label: Text(
                                 _pickedUids.isEmpty
-                                    ? 'Parça seç'
-                                    : '${_pickedUids.length} parçayı bugün olarak kaydet',
+                                    ? context.l10n.wearLogPickPrompt
+                                    : context.l10n.wearLogSavePieces(
+                                        _pickedUids.length,
+                                      ),
                               ),
                             ),
                           ),

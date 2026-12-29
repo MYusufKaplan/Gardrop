@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../providers/custom_tags_provider.dart';
 
 /// Desen seçim chip'leri + özel desen ekleme butonu
@@ -33,7 +34,7 @@ class _PatternChipsState extends State<PatternChips> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Desen', style: Theme.of(context).textTheme.titleSmall),
+        Text(context.l10n.commonPattern, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -42,7 +43,7 @@ class _PatternChipsState extends State<PatternChips> {
             ..._allPatterns.map((pattern) {
               final isSelected = widget.selected.contains(pattern);
               return FilterChip(
-                label: Text(pattern),
+                label: Text(context.locTaxonomy(pattern)),
                 selected: isSelected,
                 onSelected: (value) {
                   final updated = List<String>.from(widget.selected);
@@ -57,7 +58,7 @@ class _PatternChipsState extends State<PatternChips> {
             }),
             ActionChip(
               avatar: const Icon(LucideIcons.plus, size: 18),
-              label: const Text('Ekle'),
+              label: Text(context.l10n.commonAdd),
               onPressed: _showAddPatternDialog,
             ),
           ],
@@ -72,13 +73,13 @@ class _PatternChipsState extends State<PatternChips> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Desen Ekle'),
+        title: Text(ctx.l10n.patternAddNewDialog),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Desen Adı',
-            hintText: 'ör. Paisley',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.l10n.patternNameLabel,
+            hintText: ctx.l10n.patternNameHint,
+            border: const OutlineInputBorder(),
           ),
           autofocus: true,
           onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
@@ -86,11 +87,11 @@ class _PatternChipsState extends State<PatternChips> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Ekle'),
+            child: Text(ctx.l10n.commonAdd),
           ),
         ],
       ),

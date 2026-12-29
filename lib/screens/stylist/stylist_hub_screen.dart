@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/calendar_provider.dart';
@@ -36,10 +37,8 @@ void showSurpriseOutfitSheet(BuildContext context) {
 
   if (randomOutfit == null) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Sürpriz kombin için en az bir üst ve bir alt giyim gerekli',
-        ),
+      SnackBar(
+        content: Text(context.l10n.stylistSurpriseNeedPieces),
       ),
     );
     return;
@@ -56,13 +55,13 @@ void showSurpriseOutfitSheet(BuildContext context) {
       items: items,
       onSave: () async {
         await outfitProvider.createOutfit(
-          name: 'Sürpriz Kombin',
+          name: context.l10n.stylistSurpriseTitle,
           clothingItemUids: randomOutfit.clothingItemUids,
         );
         if (context.mounted) {
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Kombin kaydedildi')),
+            SnackBar(content: Text(context.l10n.stylistOutfitSaved)),
           );
         }
       },
@@ -82,7 +81,7 @@ class StylistHubScreen extends StatefulWidget {
 }
 
 class _StylistHubScreenState extends State<StylistHubScreen> {
-  static const _monthsUpper = [
+  static const _monthsUpperTr = [
     'OCAK',
     'ŞUBAT',
     'MART',
@@ -97,6 +96,21 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
     'ARALIK',
   ];
 
+  static const _monthsUpperEn = [
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MAY',
+    'JUN',
+    'JUL',
+    'AUG',
+    'SEP',
+    'OCT',
+    'NOV',
+    'DEC',
+  ];
+
   WeatherSnapshot? _weather;
   bool _forceRefreshDaily = false;
 
@@ -108,18 +122,22 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
     });
   }
 
-  String _greeting() {
+  String _greeting(BuildContext context) {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Günaydın';
-    if (hour < 18) return 'İyi günler';
-    return 'İyi akşamlar';
+    if (hour < 12) return context.l10n.stylistGreetingMorning;
+    if (hour < 18) return context.l10n.stylistGreetingAfternoon;
+    return context.l10n.stylistGreetingEvening;
   }
 
-  String _eyebrowText() {
+  String _eyebrowText(BuildContext context) {
     final now = DateTime.now();
-    final datePart = '${now.day} ${_monthsUpper[now.month - 1]}';
+    final datePart = context.isEn
+        ? '${_monthsUpperEn[now.month - 1]} ${now.day}'
+        : '${now.day} ${_monthsUpperTr[now.month - 1]}';
     if (_weather == null) return datePart;
-    final city = GardropTypography.toUpperTr(_weather!.city);
+    final city = context.isEn
+        ? _weather!.city.toUpperCase()
+        : GardropTypography.toUpperTr(_weather!.city);
     final temp = '${_weather!.tempC.toStringAsFixed(0)}°C';
     return '$datePart  ·  $city  ·  $temp';
   }
@@ -153,7 +171,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Stilist',
+          context.l10n.navStylist,
           style: GardropTypography.editorial(
             context,
             fontSize: 24,
@@ -176,10 +194,10 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
           ),
           children: [
             // Borderless Editorial Masthead
-            Text(_eyebrowText(), style: GardropTypography.eyebrow(context)),
+            Text(_eyebrowText(context), style: GardropTypography.eyebrow(context)),
             const SizedBox(height: 6),
             Text(
-              _greeting(),
+              _greeting(context),
               style: GardropTypography.italicEditorial(
                 context,
                 fontSize: 40,
@@ -188,8 +206,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              _weather?.stylistNote ??
-                  'Bugün ne giyeceğine birlikte karar verelim',
+              _weather?.stylistNote ?? context.l10n.stylistDefaultSub,
               style: tt.bodyMedium?.copyWith(
                 color: cs.onSurfaceVariant,
                 height: 1.42,
@@ -220,8 +237,8 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                       );
                     },
                     icon: const Icon(LucideIcons.sparkles, size: 16),
-                    label: const Text(
-                      'Bugün Ne Giysem?',
+                    label: Text(
+                      context.l10n.stylistWhatToWear,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -241,8 +258,8 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                     ),
                     onPressed: () => showQuickWearLogSheet(context),
                     icon: const Icon(LucideIcons.calendarCheck, size: 15),
-                    label: const Text(
-                      'Giydim',
+                    label: Text(
+                      context.l10n.stylistWoreToday,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -259,7 +276,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'BUGÜN İÇİN ${dailyLooks.length} KOMBİN',
+                      context.l10n.stylistDailyHeader(dailyLooks.length),
                       style: GardropTypography.eyebrow(context),
                     ),
                   ),
@@ -274,7 +291,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Text(
-                        'Yenile →',
+                        context.l10n.stylistRefresh,
                         style: tt.labelSmall?.copyWith(
                           color: cs.secondary,
                           fontWeight: FontWeight.w600,
@@ -438,7 +455,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Sesli Stilist',
+                          context.l10n.stylistVoiceTitle,
                           style: GardropTypography.italicEditorial(
                             context,
                             fontSize: 21,
@@ -448,7 +465,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Konuşarak kombin kuralım, dolabını anlık filtrele',
+                          context.l10n.stylistVoiceSub,
                           style: tt.bodySmall?.copyWith(
                             color: GardropColors.espressoMuted,
                           ),
@@ -469,12 +486,12 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             const SizedBox(height: 26),
 
             // Numbered Editorial Atelier Index
-            Text('STİL ARAÇLARI', style: GardropTypography.eyebrow(context)),
+            Text(context.l10n.stylistToolsEyebrow, style: GardropTypography.eyebrow(context)),
             const SizedBox(height: 4),
             AtelierIndexRow(
               number: '01',
-              title: 'Almadan Kontrol Et',
-              subtitle: 'Benzeri dolabında var mı, dürüstçe bakalım',
+              title: context.l10n.stylistToolEvalTitle,
+              subtitle: context.l10n.stylistToolEvalSub,
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(
                   builder: (_) => const EvaluateAdditionScreen(),
@@ -483,16 +500,16 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             ),
             AtelierIndexRow(
               number: '02',
-              title: 'Kombin Karıştırıcı',
-              subtitle: 'Parçaları kaydır, kilitle, eşleştir',
+              title: context.l10n.stylistToolMixTitle,
+              subtitle: context.l10n.stylistToolMixSub,
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(builder: (_) => const OutfitReelScreen()),
               ),
             ),
             AtelierIndexRow(
               number: '03',
-              title: 'Fotoğraftan Kombin',
-              subtitle: 'İlham görselini kendi dolabınla kur',
+              title: context.l10n.stylistToolRecreateTitle,
+              subtitle: context.l10n.stylistToolRecreateSub,
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(
                   builder: (_) => const RecreateOutfitScreen(),
@@ -501,14 +518,14 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             ),
             AtelierIndexRow(
               number: '04',
-              title: 'Stil DNA & Eksikler',
-              subtitle: 'Gardırop dengeni ve renk ritmini gör',
+              title: context.l10n.stylistToolDnaTitle,
+              subtitle: context.l10n.stylistToolDnaSub,
               onTap: () => context.go('/stats'),
             ),
             AtelierIndexRow(
               number: '05',
-              title: 'Valiz Kapsülü',
-              subtitle: 'Az parçayla seyahat boyu hazır kombinler',
+              title: context.l10n.stylistToolTripTitle,
+              subtitle: context.l10n.stylistToolTripSub,
               showDivider: false,
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(builder: (_) => const TripCapsuleScreen()),
@@ -519,12 +536,12 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
             if (unworn.isNotEmpty) ...[
               const AtelierHairlineRule(margin: EdgeInsets.only(top: 16, bottom: 20)),
               Text(
-                'SIRASINI BEKLEYENLER',
+                context.l10n.stylistUnwornEyebrow,
                 style: GardropTypography.eyebrow(context),
               ),
               const SizedBox(height: 4),
               Text(
-                'Henüz hiç giyilmemiş — birine şans verelim mi?',
+                context.l10n.stylistUnwornSub,
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
@@ -616,7 +633,7 @@ class _SurpriseOutfitSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(
-                'Sürpriz Kombin',
+                context.l10n.stylistSurpriseTitle,
                 style: GardropTypography.editorial(context, fontSize: 22),
               ),
             ),
@@ -665,12 +682,12 @@ class _SurpriseOutfitSheet extends StatelessWidget {
               secondary: OutlinedButton.icon(
                 onPressed: onShuffle,
                 icon: const Icon(LucideIcons.shuffle, size: 16),
-                label: const Text('Karıştır'),
+                label: Text(context.l10n.commonShuffle),
               ),
               primary: FilledButton.icon(
                 onPressed: onSave,
                 icon: const Icon(LucideIcons.save, size: 16),
-                label: const Text('Kaydet'),
+                label: Text(context.l10n.commonSave),
               ),
             ),
           ],

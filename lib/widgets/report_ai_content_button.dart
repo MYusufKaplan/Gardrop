@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../services/api_service.dart';
 
 /// Compact in-app reporting trigger for AI-generated outputs.
@@ -8,7 +9,7 @@ import '../services/api_service.dart';
 class ReportAiContentButton extends StatelessWidget {
   final String feature;
   final String? contentSnippet;
-  final String label;
+  final String? label;
   final bool compact;
   final bool onDark;
 
@@ -16,7 +17,7 @@ class ReportAiContentButton extends StatelessWidget {
     super.key,
     required this.feature,
     this.contentSnippet,
-    this.label = 'Sonucu Bildir',
+    this.label,
     this.compact = true,
     this.onDark = false,
   });
@@ -34,9 +35,7 @@ class ReportAiContentButton extends StatelessWidget {
     );
     if (submitted == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Geri bildirimin iletildi, teşekkürler.'),
-        ),
+        SnackBar(content: Text(context.l10n.reportSubmitted)),
       );
     }
   }
@@ -59,7 +58,7 @@ class ReportAiContentButton extends StatelessWidget {
       onPressed: () => _openReportSheet(context),
       icon: Icon(LucideIcons.flag, size: compact ? 13 : 15),
       label: Text(
-        label,
+        label ?? context.l10n.reportButton,
         style: TextStyle(fontSize: compact ? 11.5 : 13),
       ),
     );
@@ -80,6 +79,7 @@ class _ReportAiContentSheet extends StatefulWidget {
 }
 
 class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
+  // Canonical Turkish keys sent to the server report table; localized for UI.
   static const _reasons = <String>[
     'Uygunsuz veya rahatsız edici içerik',
     'Görsel bozuk / gerçeğe aykırı',
@@ -91,6 +91,19 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
   final _detailsController = TextEditingController();
   bool _submitting = false;
   String? _error;
+
+  String _reasonLabel(BuildContext context, String canonical) {
+    switch (canonical) {
+      case 'Uygunsuz veya rahatsız edici içerik':
+        return context.l10n.reportReason1;
+      case 'Görsel bozuk / gerçeğe aykırı':
+        return context.l10n.reportReason2;
+      case 'Yanlış stil veya kategori bilgisi':
+        return context.l10n.reportReason3;
+      default:
+        return context.l10n.reportReason4;
+    }
+  }
 
   @override
   void dispose() {
@@ -117,7 +130,7 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'Bildirim gönderilemedi. Lütfen tekrar dene.';
+        _error = context.l10n.reportFailed;
       });
     }
   }
@@ -138,10 +151,13 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text('AI Sonucunu Bildir', style: tt.titleMedium),
+                  child: Text(
+                    context.l10n.reportSheetTitle,
+                    style: tt.titleMedium,
+                  ),
                 ),
                 IconButton(
-                  tooltip: 'Kapat',
+                  tooltip: context.l10n.commonClose,
                   onPressed: () => Navigator.of(context).pop(false),
                   icon: const Icon(LucideIcons.x, size: 18),
                 ),
@@ -149,7 +165,7 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Bu çıktıyı inceleyip AI kalitesini ve güvenliğini iyileştirmek için kullanacağız.',
+              context.l10n.reportSheetSub,
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
@@ -164,7 +180,10 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
                       (r) => RadioListTile<String>(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: Text(r, style: tt.bodyMedium),
+                        title: Text(
+                          _reasonLabel(context, r),
+                          style: tt.bodyMedium,
+                        ),
                         value: r,
                       ),
                     )
@@ -176,10 +195,10 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
               controller: _detailsController,
               maxLines: 2,
               maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Ek açıklama (isteğe bağlı)',
-                hintText: 'Sorunu kısaca anlatabilirsin...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.l10n.reportDetailsLabel,
+                hintText: context.l10n.reportDetailsHint,
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -199,7 +218,7 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Bildir'),
+                  : Text(context.l10n.reportSubmit),
             ),
           ],
         ),

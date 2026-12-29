@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../design_system/gardrop_components.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../utils/currency_format.dart';
@@ -41,7 +42,7 @@ class FittingRoomVoteShareCard extends StatelessWidget {
 
     return AtelierPosterCanvas(
       theme: theme,
-      eyebrow: 'ALAYIM MI?  ·  KABİN KARARI',
+      eyebrow: context.l10n.shareVoteEyebrow,
       stamp: '$fitScore/100',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,7 +87,7 @@ class FittingRoomVoteShareCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    '+$outfitCount KOMBİN',
+                    context.l10n.shareVotePlusOutfits(outfitCount),
                     style: GoogleFonts.dmMono(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w500,
@@ -109,7 +110,7 @@ class FittingRoomVoteShareCard extends StatelessWidget {
           Text(
             quote.isNotEmpty
                 ? quote
-                : '$itemName dolabındaki parçalarla nasıl durur, karar senin.',
+                : context.l10n.shareVoteFallbackQuote(itemName),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.plusJakartaSans(
@@ -121,7 +122,7 @@ class FittingRoomVoteShareCard extends StatelessWidget {
           const Spacer(),
           if (comps.isNotEmpty) ...[
             Text(
-              'DOLABIMDAN EŞLEŞMELER',
+              context.l10n.shareVoteMatchesEyebrow,
               style: GoogleFonts.dmMono(
                 fontSize: 8.5,
                 letterSpacing: 1.2,
@@ -178,8 +179,9 @@ class EditorialOotdShareCard extends StatelessWidget {
     final p = AtelierPosterPalette.of(theme);
     final meta = [
       if (outfit.occasion != null && outfit.occasion!.isNotEmpty)
-        outfit.occasion!,
-      if (outfit.season != null && outfit.season!.isNotEmpty) outfit.season!,
+        context.locTaxonomy(outfit.occasion!),
+      if (outfit.season != null && outfit.season!.isNotEmpty)
+        context.locTaxonomy(outfit.season!),
     ].join('  ·  ');
     final canShowMannequin =
         showMannequin &&
@@ -189,8 +191,8 @@ class EditorialOotdShareCard extends StatelessWidget {
 
     return AtelierPosterCanvas(
       theme: theme,
-      eyebrow: meta.isNotEmpty ? meta : 'GÜNÜN KOMBİNİ',
-      stamp: '${items.length} PARÇA',
+      eyebrow: meta.isNotEmpty ? meta : context.l10n.shareOotdEyebrow,
+      stamp: context.l10n.commonPiecesUpper(items.length),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -233,7 +235,7 @@ class EditorialOotdShareCard extends StatelessWidget {
               Container(width: 26, height: 1.5, color: p.accent),
               const SizedBox(width: 10),
               Text(
-                '${items.length} PARÇA  ·  LOOKBOOK',
+                context.l10n.shareOotdMeta(items.length),
                 style: GoogleFonts.dmMono(
                   fontSize: 8.5,
                   letterSpacing: 1.2,
@@ -300,7 +302,9 @@ class ClosetWrappedShareCard extends StatelessWidget {
     }
     final sortedCats = catCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final topCategory = sortedCats.isEmpty ? '—' : sortedCats.first.key;
+    final topCategory = sortedCats.isEmpty
+        ? '—'
+        : context.locTaxonomy(sortedCats.first.key);
     final top3Cats = sortedCats.take(3).toList();
     final totalOwned = ownedItems.isEmpty ? 1 : ownedItems.length;
     final barColors = [p.accent, p.gold, p.muted];
@@ -313,14 +317,14 @@ class ClosetWrappedShareCard extends StatelessWidget {
 
     return AtelierPosterCanvas(
       theme: theme,
-      eyebrow: 'DOLAP ÖZETİM  ·  ${DateTime.now().year}',
+      eyebrow: context.l10n.shareWrappedEyebrow(DateTime.now().year),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             (archetype != null && archetype!.trim().isNotEmpty)
                 ? archetype!
-                : 'Kişisel Stil Özetim',
+                : context.l10n.shareWrappedFallbackTitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.playfairDisplay(
@@ -348,7 +352,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
                 Expanded(
                   child: _PosterMetric(
                     value: '${ownedItems.length}',
-                    label: 'PARÇA',
+                    label: context.l10n.commonPieceUpper,
                     palette: p,
                   ),
                 ),
@@ -358,7 +362,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 10),
                     child: _PosterMetric(
                       value: '$outfitCount',
-                      label: 'KOMBİN',
+                      label: context.l10n.commonOutfitUpper,
                       palette: p,
                     ),
                   ),
@@ -369,8 +373,12 @@ class ClosetWrappedShareCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(left: 10),
                     child: _PosterMetric(
-                      value: hidePrice ? topCategory : formatTry(totalValue),
-                      label: hidePrice ? 'ANA KATEGORİ' : 'DEĞER',
+                      value: hidePrice
+                          ? topCategory
+                          : formatCurrency(totalValue, isEnglish: context.isEn),
+                      label: hidePrice
+                          ? context.l10n.shareWrappedTopCategory
+                          : context.l10n.shareWrappedValue,
                       palette: p,
                     ),
                   ),
@@ -384,7 +392,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'RENK DNA ŞERİDİ',
+                  context.l10n.shareWrappedColorDna,
                   style: GoogleFonts.dmMono(
                     fontSize: 8.5,
                     letterSpacing: 1.2,
@@ -394,7 +402,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
               ),
               if (colorAnalysis.length > 0)
                 Text(
-                  '${colorAnalysis.length} TON',
+                  context.l10n.statsTonesUpper(colorAnalysis.length),
                   style: GoogleFonts.dmMono(
                     fontSize: 8.0,
                     letterSpacing: 1.0,
@@ -409,7 +417,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
           if (top3Cats.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              'KATEGORİ DAĞILIMI',
+              context.l10n.statsCategoriesEyebrow,
               style: GoogleFonts.dmMono(
                 fontSize: 8.5,
                 letterSpacing: 1.2,
@@ -428,7 +436,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            top3Cats[i].key,
+                            context.locTaxonomy(top3Cats[i].key),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
@@ -440,7 +448,10 @@ class ClosetWrappedShareCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${top3Cats[i].value} parça · ${((top3Cats[i].value / totalOwned) * 100).round()}%',
+                          context.l10n.shareWrappedCategoryRow(
+                            top3Cats[i].value,
+                            ((top3Cats[i].value / totalOwned) * 100).round(),
+                          ),
                           style: GoogleFonts.dmMono(
                             fontSize: 8,
                             color: p.muted,
@@ -486,7 +497,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
 
           const Spacer(),
           Text(
-            'EN ÇOK GİYİLENLER',
+            context.l10n.statsMostWornEyebrow,
             style: GoogleFonts.dmMono(
               fontSize: 8.5,
               letterSpacing: 1.2,
@@ -545,7 +556,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${top3[i].timesWorn} kez',
+                          context.l10n.commonWornTimesShort(top3[i].timesWorn),
                           style: GoogleFonts.dmMono(
                             fontSize: 8,
                             color: p.muted,
@@ -583,7 +594,7 @@ class MonthlyOotdShareCard extends StatelessWidget {
 
     return AtelierPosterCanvas(
       theme: theme,
-      eyebrow: 'OOTD GÜNLÜĞÜ  ·  ${entries.length} GÜN',
+      eyebrow: context.l10n.shareMonthlyEyebrow(entries.length),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

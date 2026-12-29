@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/billing_provider.dart';
@@ -105,7 +106,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
               child: Center(
                 child: GardropFrostedIconButton(
                   icon: LucideIcons.arrowLeft,
-                  tooltip: 'Geri',
+                  tooltip: context.l10n.commonBack,
                   onPressed: () => Navigator.maybePop(context),
                 ),
               ),
@@ -114,7 +115,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
               Center(
                 child: GardropFrostedIconButton(
                   icon: LucideIcons.share2,
-                  tooltip: 'Paylaş',
+                  tooltip: context.l10n.commonShare,
                   onPressed: _exportCollage,
                 ),
               ),
@@ -127,7 +128,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   iconColor: currentOutfit.isFavorite
                       ? const Color(0xFFE06C6C)
                       : Colors.white,
-                  tooltip: 'Favori',
+                  tooltip: context.l10n.commonFavorite,
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     outfitProvider.toggleFavorite(currentOutfit);
@@ -137,7 +138,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
               const SizedBox(width: 8),
               Center(
                 child: PopupMenuButton<String>(
-                  tooltip: 'Daha fazla',
+                  tooltip: context.l10n.commonMore,
                   onSelected: (v) {
                     if (v == 'edit') {
                       Navigator.of(context).push(
@@ -155,13 +156,13 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                     }
                   },
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
-                      child: Text('Düzenle'),
+                      child: Text(context.l10n.commonEdit),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'calendar',
-                      child: Text('Takvime Planla'),
+                      child: Text(context.l10n.outfitScheduleCalendar),
                     ),
                     if (hasMannequin)
                       PopupMenuItem(
@@ -169,7 +170,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('Mankeni Yeniden Oluştur'),
+                            Text(context.l10n.outfitsRegenMannequin),
                             if (!(BillingProvider.maybeOf(
                                   context,
                                 )?.isUnlimited ??
@@ -180,9 +181,12 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                           ],
                         ),
                       ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
-                      child: Text('Sil', style: TextStyle(color: Colors.red)),
+                      child: Text(
+                        context.l10n.commonDelete,
+                        style: const TextStyle(color: Colors.red),
+                      ),
                     ),
                   ],
                   child: Container(
@@ -291,7 +295,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                           children: [
                             if (hasMannequin)
                               _HeroTogglePill(
-                                label: 'Manken',
+                                label: context.l10n.commonMannequin,
                                 active: showingMannequin,
                                 onTap: () =>
                                     setState(() => _preferLayout = false),
@@ -303,15 +307,17 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                                               context,
                                             )?.isUnlimited ==
                                             true
-                                        ? 'Mankende Gör'
-                                        : 'Mankende Gör · 2 Kredi',
+                                        ? context.l10n.commonMannequinView
+                                        : context
+                                              .l10n
+                                              .commonMannequinViewCredits,
                                 icon: LucideIcons.shirt,
                                 active: false,
                                 onTap: () =>
                                     _openMannequinDialog(currentOutfit, items),
                               ),
                             _HeroTogglePill(
-                              label: 'Baştan Ayağa',
+                              label: context.l10n.commonHeadToToe,
                               active: !showingMannequin &&
                                   _collageLayout ==
                                       OutfitCollageLayout.headToToe,
@@ -321,7 +327,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                               }),
                             ),
                             _HeroTogglePill(
-                              label: 'Izgara',
+                              label: context.l10n.commonGrid,
                               active: !showingMannequin &&
                                   _collageLayout == OutfitCollageLayout.grid,
                               onTap: () => setState(() {
@@ -379,7 +385,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                       }),
                       const SizedBox(width: 10),
                       Text(
-                        '${currentOutfit.timesWorn} kez giyildi',
+                        context.l10n.commonWornTimes(currentOutfit.timesWorn),
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -398,27 +404,31 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                             size: 14,
                             color: cs.secondary,
                           ),
-                          label: const Text('Wishlist içeriyor'),
+                          label: Text(context.l10n.outfitContainsWishlist),
                           visualDensity: VisualDensity.compact,
                         ),
                       if (currentOutfit.occasion != null)
                         Chip(
                           avatar: const Icon(LucideIcons.calendar, size: 14),
-                          label: Text(currentOutfit.occasion!),
+                          label: Text(
+                            context.locTaxonomy(currentOutfit.occasion!),
+                          ),
                           visualDensity: VisualDensity.compact,
                         ),
                       if (currentOutfit.season != null)
                         Chip(
                           avatar: const Icon(LucideIcons.sun, size: 14),
-                          label: Text(currentOutfit.season!),
+                          label: Text(
+                            context.locTaxonomy(currentOutfit.season!),
+                          ),
                           visualDensity: VisualDensity.compact,
                         ),
                       ActionChip(
                         avatar: const Icon(LucideIcons.folder, size: 14),
                         label: Text(
                           currentOutfit.folder?.isNotEmpty == true
-                              ? currentOutfit.folder!
-                              : 'Klasör Seç',
+                              ? context.locTaxonomy(currentOutfit.folder!)
+                              : context.l10n.outfitPickFolder,
                         ),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _pickFolder(currentOutfit),
@@ -453,7 +463,10 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Son ${cal.noRepeatDays} günde giyildi: ${repeated.map((e) => e.name).take(2).join(', ')}',
+                              context.l10n.outfitRepeatAlert(
+                                cal.noRepeatDays,
+                                repeated.map((e) => e.name).take(2).join(', '),
+                              ),
                               style: tt.bodySmall?.copyWith(
                                 color: cs.onSurface,
                                 fontWeight: FontWeight.w500,
@@ -469,7 +482,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                       currentOutfit.notes!.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     GardropSectionCard(
-                      title: 'Notlar',
+                      title: context.l10n.commonNotes,
                       child: Text(
                         currentOutfit.notes!,
                         style: tt.bodyMedium?.copyWith(height: 1.45),
@@ -487,7 +500,10 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   // Unified Interactive Pieces List
                   Row(
                     children: [
-                      Text('Parçalar (${items.length})', style: tt.titleMedium),
+                      Text(
+                        context.l10n.outfitPiecesHeader(items.length),
+                        style: tt.titleMedium,
+                      ),
                       const Spacer(),
                       FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
@@ -500,9 +516,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                         onPressed: () =>
                             _shuffleVariation(currentOutfit, items),
                         icon: const Icon(LucideIcons.dices, size: 15),
-                        label: const Text(
-                          'Kilitsizleri Karıştır',
-                          style: TextStyle(fontSize: 12),
+                        label: Text(
+                          context.l10n.outfitShuffleUnlocked,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ],
@@ -579,7 +595,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                                   ],
                                 ),
                                 Text(
-                                  item.subCategory ?? item.category,
+                                  context.locTaxonomy(
+                                    item.subCategory ?? item.category,
+                                  ),
                                   style: tt.bodySmall?.copyWith(
                                     color: cs.onSurfaceVariant,
                                   ),
@@ -588,7 +606,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                             ),
                           ),
                           IconButton(
-                            tooltip: locked ? 'Kilidi aç' : 'Parçayı kilitle',
+                            tooltip: locked
+                                ? context.l10n.commonUnlock
+                                : context.l10n.outfitLockPiece,
                             visualDensity: VisualDensity.compact,
                             icon: Icon(
                               locked ? LucideIcons.lock : LucideIcons.unlock,
@@ -610,7 +630,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                           ),
                           if (!item.isWishlist)
                             IconButton(
-                              tooltip: 'Parçayı değiştir',
+                              tooltip: context.l10n.outfitSwapPiece,
                               visualDensity: VisualDensity.compact,
                               icon: Icon(
                                 LucideIcons.repeat,
@@ -648,7 +668,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                 )
               : Icon(LucideIcons.sparkles, size: 16, color: cs.secondary),
           label: Text(
-            _isCritiquing ? 'İnceliyor' : 'AI Stilist',
+            _isCritiquing
+                ? context.l10n.commonReviewing
+                : context.l10n.commonAiStylist,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -667,14 +689,14 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
             if (!context.mounted) return;
             HapticFeedback.mediumImpact();
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Giyilme sayısı ve takvim güncellendi'),
-                duration: Duration(seconds: 2),
+              SnackBar(
+                content: Text(context.l10n.outfitWearLogged),
+                duration: const Duration(seconds: 2),
               ),
             );
           },
           icon: const Icon(LucideIcons.shirt, size: 17),
-          label: const Text('Bugün Giydim'),
+          label: Text(context.l10n.commonLogWornToday),
         ),
       ),
     );
@@ -712,7 +734,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
       color: cs.secondaryContainer.withValues(alpha: 0.35),
       borderColor: cs.secondary.withValues(alpha: 0.30),
       leading: Icon(LucideIcons.sparkles, size: 18, color: cs.secondary),
-      title: 'AI Stilist Yorumu',
+      title: context.l10n.outfitCritiqueTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -754,7 +776,10 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        '${replaceItem!.name} → ${withItem!.name} değiştirildi',
+                        context.l10n.outfitSwappedPair(
+                          replaceItem!.name,
+                          withItem!.name,
+                        ),
                       ),
                     ),
                   );
@@ -793,7 +818,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
     } catch (e) {
       if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI yorumu alınamadı: $e')),
+          SnackBar(content: Text(context.l10n.outfitCritiqueError('$e'))),
         );
       }
     } finally {
@@ -821,7 +846,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
       if (mounted) {
         setState(() => _critique = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${replacement.name} ile değiştirildi')),
+          SnackBar(
+            content: Text(context.l10n.outfitSwappedWith(replacement.name)),
+          ),
         );
       }
     }
@@ -840,7 +867,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${date.day}/${date.month}/${date.year} tarihine planlandı',
+              context.l10n.outfitScheduledDate(
+                '${date.day}/${date.month}/${date.year}',
+              ),
             ),
           ),
         );
@@ -871,7 +900,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Klasöre Taşı',
+                ctx.l10n.outfitMoveFolderTitle,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -880,8 +909,8 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   Expanded(
                     child: TextField(
                       controller: controller,
-                      decoration: const InputDecoration(
-                        hintText: 'Yeni klasör adı...',
+                      decoration: InputDecoration(
+                        hintText: ctx.l10n.outfitFolderHint,
                         isDense: true,
                       ),
                     ),
@@ -894,7 +923,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                         Navigator.pop(ctx, name);
                       }
                     },
-                    child: const Text('Oluştur'),
+                    child: Text(ctx.l10n.commonCreate),
                   ),
                 ],
               ),
@@ -906,12 +935,12 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                   if (outfit.folder != null)
                     ActionChip(
                       avatar: const Icon(LucideIcons.x, size: 14),
-                      label: const Text('Klasörden Çıkar'),
+                      label: Text(ctx.l10n.outfitRemoveFolder),
                       onPressed: () => Navigator.pop(ctx, ''),
                     ),
                   ...existingFolders.map(
                     (f) => ChoiceChip(
-                      label: Text(f),
+                      label: Text(ctx.locTaxonomy(f)),
                       showCheckmark: false,
                       selected: outfit.folder == f,
                       onSelected: (_) => Navigator.pop(ctx, f),
@@ -947,12 +976,16 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
 
     showAtelierShareSheet(
       context,
-      title: 'Kombin Posterini Paylaş',
+      title: context.l10n.outfitSharePoster,
       filePrefix: 'ruella_ootd',
       initialTheme: AtelierPosterTheme.parchment,
       toggles: [
         if (hasMannequin)
-          (key: 'showCollage', label: 'Kolaj Göster', initial: _preferLayout),
+          (
+            key: 'showCollage',
+            label: context.l10n.outfitShowCollageToggle,
+            initial: _preferLayout,
+          ),
       ],
       cardBuilder: (theme, options) => EditorialOotdShareCard(
         outfit: currentOutfit,
@@ -970,9 +1003,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
         .toList();
     if (unlocked.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Karıştırmak için en az 1 kilitsiz parça bırak'),
-        ),
+        SnackBar(content: Text(context.l10n.outfitNeedUnlocked)),
       );
       return;
     }
@@ -1020,14 +1051,16 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
     HapticFeedback.mediumImpact();
     final outfitProvider = context.read<OutfitProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    final deletedMsg = context.l10n.commonDeletedItem(outfit.name);
+    final undoLabel = context.l10n.commonUndo;
     outfitProvider.deleteOutfitWithUndo(outfit);
     Navigator.pop(context);
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 5),
-        content: Text('"${outfit.name}" silindi'),
+        content: Text(deletedMsg),
         action: SnackBarAction(
-          label: 'Geri Al',
+          label: undoLabel,
           onPressed: () => outfitProvider.restorePendingOutfit(outfit.uid),
         ),
       ),

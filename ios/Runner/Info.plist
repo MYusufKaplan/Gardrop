@@ -40,15 +40,15 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Kıyafetlerini dolabına eklemek ve kombin değerlendirmesi yapmak için kamera erişimi gerekiyor.</string>
+	<string>Camera access is needed to add pieces to your wardrobe and evaluate potential purchases.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Galerinden kıyafet ve kombin fotoğrafları seçebilmek için fotoğraf arşivi erişimi gerekiyor.</string>
+	<string>Photo library access is needed to pick garment and outfit photos from your gallery.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Paylaştığın kombin kartlarını fotoğraf arşivine kaydedebilmek için izin gerekiyor.</string>
+	<string>Photo library permission is needed to save shared outfit cards to your gallery.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Sesli stil asistanı ile konuşabilmek için mikrofon erişimi gerekiyor.</string>
+	<string>Microphone access is needed to talk with the voice stylist assistant.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Sesli isteklerini yazıya dönüştürüp kombin önerebilmek için konuşma tanıma izni gerekiyor.</string>
+	<string>Speech recognition is needed to transcribe your voice requests and suggest outfits.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

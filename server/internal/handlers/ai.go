@@ -29,6 +29,58 @@ const gardropVoicePrompt = `Ruella üslup ve ses tonu ("samimi, şık ve dürüs
 - Alışveriş kontrollerinde dürüst ol: iyi parçayı destekle ama benzeri dolapta varsa veya kullanım alanı darsa çekinmeden söyle.
 - Varsayılan dil cinsiyet açısından doğal olsun; erkek gardırobu veya farklı tarzlarda da tamamen doğal duyulsun.`
 
+const gardropVoicePromptEn = `Ruella voice and tone ("stylish, warm, honest best friend"):
+- Write in crisp, natural English and speak warmly to the user ("you").
+- Be warm, observant, and genuinely candid — never robotic, stiff, or overly formal.
+- Avoid excessive exclamation marks, teenage slang, fake flattery, or emoji spam.
+- Zero guilt: never judge unworn pieces or wardrobe gaps; stay encouraging and light.
+- Be honest on shopping checks: celebrate great additions, and candidly flag duplicates or narrow versatility.
+- Keep default phrasing gender-natural so it feels effortless for men's wardrobes and broader styles too.`
+
+func requestLang(r *http.Request) string {
+	if q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang"))); q != "" {
+		if strings.HasPrefix(q, "en") {
+			return "en"
+		}
+		if strings.HasPrefix(q, "tr") {
+			return "tr"
+		}
+	}
+	header := strings.ToLower(strings.TrimSpace(r.Header.Get("Accept-Language")))
+	if header != "" {
+		first := strings.TrimSpace(strings.Split(header, ",")[0])
+		first = strings.TrimSpace(strings.Split(first, ";")[0])
+		if strings.HasPrefix(first, "en") {
+			return "en"
+		}
+		if strings.HasPrefix(first, "tr") {
+			return "tr"
+		}
+	}
+	return "tr"
+}
+
+func gardropVoiceFor(lang string) string {
+	if lang == "en" {
+		return gardropVoicePromptEn
+	}
+	return gardropVoicePrompt
+}
+
+func aiOutputLangRule(lang string) string {
+	if lang == "en" {
+		return "\nOUTPUT LANGUAGE REQUIREMENT: Write ALL user-facing prose fields (name, notes, verdict, summary, strengths, suggestion, reason, reply, title, followUpChips, pros, cons, duplicateWarning, warning, archetype, styleTips, folder, activeChips, colors[].name, signatureColors[].name) in crisp, natural ENGLISH. IMPORTANT: Keep canonical taxonomy enum fields (category, subCategory, patterns, fit, fabric, seasons, occasions, occasion, season, suggestedValue) STRICTLY as the exact Turkish taxonomy strings listed above so the app's database and filters remain consistent."
+	}
+	return ""
+}
+
+func aiMsg(lang, tr, en string) string {
+	if lang == "en" {
+		return en
+	}
+	return tr
+}
+
 const gardropTaxonomyPrompt = `Ruella uygulaması sabit Türkçe taksonomisi:
 - category: ["Üst Giyim", "Alt Giyim", "Elbise", "Dış Giyim", "Ayakkabı", "Çanta", "Aksesuar", "Eşarp", "Spor Giyim", "Diğer"]
 - subCategory örnekleri:
@@ -267,15 +319,16 @@ func (h *Handler) AIAutoTag(w http.ResponseWriter, r *http.Request) {
 		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
 	}
 
+	lang := requestLang(r)
 	sysPrompt := `Sen bir moda ve gardırop katalog uzmanısın. Verilen kıyafet fotoğrafını analiz edip sadece JSON döndür.
-` + gardropTaxonomyPrompt + genderNote + `
+` + gardropTaxonomyPrompt + genderNote + aiOutputLangRule(lang) + `
 Renk analizi kuralları:
 - Sadece kıyafetin kendisine ait renkleri çıkar (arka plan, zemin, yatak, manken, ten rengi veya diğer kıyafetleri YOK SAY).
 - En fazla 3 renk ver: "primary" (ana renk), varsa "secondary" (ikincil renk), varsa "accent" (vurgu/baskı/dikiş/astar rengi).
-- Gerçek gözlenen tonun # olmadan 6 haneli büyük harf hex kodunu (ör. "26324A"), Türkçe adını (ör. "Lacivert") ve yüzde oranını (toplam 100 olacak şekilde tamsayı) döndür.
+- Gerçek gözlenen tonun # olmadan 6 haneli büyük harf hex kodunu (ör. "26324A"), renk adını (aktif çıktı dilinde) ve yüzde oranını (toplam 100 olacak şekilde tamsayı) döndür.
 Marka, fiyat veya satın alma tarihini ASLA tahmin etme veya döndürme.
 JSON şeması:
-{"name":"kısa Türkçe ad (ör. Bej Keten Blazer)","category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":82,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":12,"role":"secondary"},{"name":"Beyaz","hex":"F5F5F5","percentage":6,"role":"accent"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa 1 cümlelik görsel detay notu (yaka, baskı, astar, dikiş vb.)"}`
+{"name":"kısa ad (ör. Bej Keten Blazer / Beige Linen Blazer)","category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":82,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":12,"role":"secondary"},{"name":"Beyaz","hex":"F5F5F5","percentage":6,"role":"accent"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa 1 cümlelik görsel detay notu (yaka, baskı, astar, dikiş vb.)"}`
 
 	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "auto_tag"), sysPrompt, "Bu kıyafeti etiketle.", imgBytes, mimeType, 0.2)
 	if err != nil {
@@ -370,8 +423,9 @@ func (h *Handler) AICritiqueOutfit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sysPrompt := `Sen zarif, destekleyici ve detaycı bir kişisel moda stilistisin. Türkçe konuş ve sadece JSON döndür.
-` + gardropVoicePrompt + `
+	lang := requestLang(r)
+	sysPrompt := `Sen zarif, destekleyici ve detaycı bir kişisel moda stilistisin. Sadece JSON döndür.
+` + gardropVoiceFor(lang) + aiOutputLangRule(lang) + `
 ÖNEMLİ STİL KURALI: Sandviç kuralını (üst/eşarp ile ayakkabıyı aynı renk yapma) ÖNERME; bunun yerine boyu uzun gösteren dikey renk geçişlerini ve kumaş/silüet dengesini dikkate al.
 Eğer kombin zaten çok iyiyse swapRecommendation alanını null yap. Değişim önerirsen replaceUid mutlaka mevcut kombinden, withUid ise mutlaka gardıroptaki mevcut parçalardan gerçek bir uid olmalı.`
 
@@ -456,10 +510,15 @@ func (h *Handler) AIOutfitChat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	lang := requestLang(r)
 	if len(owned) < 2 {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(outfitChatResponse{
-			Reply:         "Gardırobunda henüz yeterli parça yok. Önce birkaç üst, alt veya elbise eklediğinde sana özel kombinler hazırlayabilirim!",
+			Reply: aiMsg(
+				lang,
+				"Gardırobunda henüz yeterli parça yok. Önce birkaç üst, alt veya elbise eklediğinde sana özel kombinler hazırlayabilirim!",
+				"Your wardrobe doesn't have enough pieces yet. Add a few tops, bottoms, or a dress and I'll put together outfits tailored to you.",
+			),
 			FollowUpChips: []string{},
 		})
 		return
@@ -545,8 +604,8 @@ func (h *Handler) AIOutfitChat(w http.ResponseWriter, r *http.Request) {
 		hijabiRule = "Tesettür Modu AÇIK: Önerilen HER kombinde mutlaka gardıroptan bir Eşarp (category=Eşarp) parçası yer almalı; açık/mini parçalar yerine tesettüre uygun üst+alt/elbise+dış giyim seçilmeli."
 	}
 
-	sysPrompt := `Sen kullanıcının kişisel gardırobunu ezbere bilen üst düzey bir Türkçe moda stilistisin.
-` + gardropVoicePrompt + `
+	sysPrompt := `Sen kullanıcının kişisel gardırobunu ezbere bilen üst düzey bir moda stilistisin.
+` + gardropVoiceFor(lang) + aiOutputLangRule(lang) + `
 Kurallar:
 1. Yalnızca aşağıda verilen gardırop listesinde gerçek ` + "`uid`" + ` değeri olan parçaları kullan. Asla uydurma ` + "`uid`" + ` yazma.
 2. Her kombinde mantıklı tam bir set kur: (Üst Giyim + Alt Giyim) veya (Elbise), mümkünse uygun Ayakkabı, serin/soğuk/yağışlı havada Dış Giyim, istenirse Çanta. Gardıropta uyumlu Aksesuar varsa 1-2 adet ekle (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet, ör. 2 kolye veya 2 saat koyma).
@@ -555,7 +614,7 @@ Kurallar:
 5. [SON_7_GÜNDE_GİYİLDİ] işaretli parçaları mümkünse tekrar etme.
 6. 2 veya 3 farklı, birbirinden çeşitli kombin öner.
 7. Sadece geçerli JSON döndür:
-{"reply":"sıcak, doğal ve net Türkçe stilist yanıtı","suggestedOutfits":[{"title":"Kombin başlığı","reason":"neden bu havaya/ortama ve tarza çok yakıştığı (1-2 cümle)","pieceUids":["uid1","uid2","uid3"],"occasion":"Günlük|İş|Resmi|Parti|Randevu|Spor|Tatil|Ev","season":"İlkbahar|Yaz|Sonbahar|Kış|Tüm Mevsimler"}],"followUpChips":["kısa devam sorusu 1","kısa devam sorusu 2","kısa devam sorusu 3"]}`
+{"reply":"sıcak, doğal ve net stilist yanıtı","suggestedOutfits":[{"title":"Kombin başlığı","reason":"neden bu havaya/ortama ve tarza çok yakıştığı (1-2 cümle)","pieceUids":["uid1","uid2","uid3"],"occasion":"Günlük|İş|Resmi|Parti|Randevu|Spor|Tatil|Ev","season":"İlkbahar|Yaz|Sonbahar|Kış|Tüm Mevsimler"}],"followUpChips":["kısa devam sorusu 1","kısa devam sorusu 2","kısa devam sorusu 3"]}`
 
 	userPrompt := fmt.Sprintf(
 		"Hava Durumu: %s\n\nBeğenilen Geçmiş Kombinler:\n%s\n\nGardırop Parçaları:\n%s\n\nSohbet Geçmişi:\n%s",
@@ -780,10 +839,11 @@ func (h *Handler) AIScrapeWishlist(w http.ResponseWriter, r *http.Request) {
 		genderNote = "\nBu bir ERKEK gardırobudur: Elbise, Eşarp, Bluz, Etek, Crop Top, Topuklu, Küpe, Halhal, Saç Aksesuarı gibi kadınlara özel kategori veya alt kategorileri ASLA seçme."
 	}
 
+	lang := requestLang(r)
 	sysPrompt := `Sen bir e-ticaret ürün analiz ve moda katalog uzmanısın. Verilen ürün sayfası metnini ve varsa ürün görselini analiz edip sadece JSON döndür.
-` + gardropTaxonomyPrompt + genderNote + `
+` + gardropTaxonomyPrompt + genderNote + aiOutputLangRule(lang) + `
 JSON şeması:
-{"name":"kısa Türkçe ürün adı","brand":"marka veya boş string","price":1299.90 veya null,"category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":80,"role":"primary"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa ürün notu"}`
+{"name":"kısa ürün adı","brand":"marka veya boş string","price":1299.90 veya null,"category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":80,"role":"primary"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa ürün notu"}`
 
 	userPrompt := "Ürün URL: " + pageURL + "\n" + extractedContext.String()
 
@@ -886,11 +946,16 @@ func (h *Handler) AIWardrobeGaps(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	lang := requestLang(r)
 	if len(owned) < 3 {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(wardrobeGapsResponse{
-			Summary: "Gardırop eksiği analizi için en az 3 kıyafet eklemelisin.",
-			Gaps:    []wardrobeGap{},
+			Summary: aiMsg(
+				lang,
+				"Gardırop eksiği analizi için en az 3 kıyafet eklemelisin.",
+				"Add at least 3 garments so I can analyze your wardrobe gaps.",
+			),
+			Gaps: []wardrobeGap{},
 		})
 		return
 	}
@@ -901,10 +966,10 @@ func (h *Handler) AIWardrobeGaps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen stratejik bir kapsül gardırop danışmanısın. Kullanıcının mevcut gardırobunu analiz edip en yüksek kombin çarpanını sağlayacak 3 veya 4 eksik parçayı öner. Sadece JSON döndür.
-` + gardropVoicePrompt + `
-` + gardropTaxonomyPrompt + `
+` + gardropVoiceFor(lang) + `
+` + gardropTaxonomyPrompt + aiOutputLangRule(lang) + `
 JSON şeması:
-{"summary":"2 cümlelik gardırop genel özeti","gaps":[{"title":"Eksik parça adı (ör. Ekru Bol Paça Kumaş Pantolon)","category":"...","subCategory":"...","colorName":"...","colorHex":"F5F5DC","fabric":"...","fit":"...","reason":"neden mevcut parçalarla çok kombin açtığı (1-2 cümle)","estimatedNewOutfits":12}]}`
+{"summary":"2 cümlelik gardırop genel özeti","gaps":[{"title":"Eksik parça adı (ör. Ekru Bol Paça Kumaş Pantolon / Ecru Wide-Leg Trousers)","category":"...","subCategory":"...","colorName":"...","colorHex":"F5F5DC","fabric":"...","fit":"...","reason":"neden mevcut parçalarla çok kombin açtığı (1-2 cümle)","estimatedNewOutfits":12}]}`
 
 	userPrompt := "Mevcut Gardırop:\n" + strings.Join(wardrobeLines, "\n")
 
@@ -1122,9 +1187,10 @@ func (h *Handler) AIBackfillMissing(w http.ResponseWriter, r *http.Request) {
 	batch := candidates[:batchSize]
 	remaining := totalCandidates - batchSize
 
+	lang := requestLang(r)
 	sysPrompt := `Sen bir moda ve gardırop katalog uzmanısın. Verilen kıyafet fotoğrafını ve mevcut ad/kategori bilgisini inceleyip sadece JSON döndür.
-` + gardropTaxonomyPrompt + `
-Renk analizi: Sadece kıyafetin kendisine ait 1-3 rengi (primary, secondary, accent) gerçek gözlenen 6 haneli hex (# olmadan büyük harf), Türkçe ad ve toplamı 100 olan yüzde oranlarıyla döndür. Arka plan, manken ve ten rengini YOK SAY.
+` + gardropTaxonomyPrompt + aiOutputLangRule(lang) + `
+Renk analizi: Sadece kıyafetin kendisine ait 1-3 rengi (primary, secondary, accent) gerçek gözlenen 6 haneli hex (# olmadan büyük harf), renk adı ve toplamı 100 olan yüzde oranlarıyla döndür. Arka plan, manken ve ten rengini YOK SAY.
 JSON şeması:
 {"subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":85,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":15,"role":"secondary"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."]}`
 

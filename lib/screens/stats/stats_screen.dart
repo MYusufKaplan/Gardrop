@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -150,7 +151,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Analiz',
+          context.l10n.statsTitle,
           style: GardropTypography.editorial(
             context,
             fontSize: 24,
@@ -161,15 +162,15 @@ class _StatsScreenState extends State<StatsScreen> {
           if (allItems.isNotEmpty)
             IconButton(
               icon: const Icon(LucideIcons.share2, size: 19),
-              tooltip: 'Dolap Özetini Paylaş',
+              tooltip: context.l10n.statsShareSummary,
               onPressed: () {
                 showAtelierShareSheet(
                   context,
-                  title: 'Dolap Özetini Paylaş',
+                  title: context.l10n.statsShareSummary,
                   filePrefix: 'ruella_dolap_ozeti',
                   initialTheme: AtelierPosterTheme.espresso,
-                  toggles: const [
-                    (key: 'hidePrice', label: 'Fiyatı Gizle', initial: false),
+                  toggles: [
+                    (key: 'hidePrice', label: context.l10n.statsHidePrice, initial: false),
                   ],
                   cardBuilder: (theme, options) => ClosetWrappedShareCard(
                     ownedItems: allItems,
@@ -189,9 +190,8 @@ class _StatsScreenState extends State<StatsScreen> {
           ? GardropEmptyState(
               icon: LucideIcons.barChart2,
               iconColor: cs.secondary,
-              title: 'Dolabın doldukça stil özetin burada şekillenecek',
-              message:
-                  'İlk birkaç parçanı eklediğinde renk haritan, en çok giydiklerin ve stil DNA\'n hazır olacak',
+              title: context.l10n.statsEmptyTitle,
+              message: context.l10n.statsEmptyMsg,
               primaryAction: FilledButton.icon(
                 onPressed: () {
                   Navigator.of(context, rootNavigator: true).push(
@@ -199,7 +199,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   );
                 },
                 icon: const Icon(LucideIcons.plus, size: 17),
-                label: const Text('Parça Ekle'),
+                label: Text(context.l10n.statsAddPiece),
               ),
             )
           : Center(
@@ -220,12 +220,12 @@ class _StatsScreenState extends State<StatsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'DOLAP ÖZETİ  ·  TOPLAM DEĞER',
+                            context.l10n.statsValuationEyebrow,
                             style: GardropTypography.eyebrow(context),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            formatTry(totalValue),
+                            formatCurrency(totalValue, isEnglish: context.isEn),
                             style: GardropTypography.numericEditorial(
                               context,
                               fontSize: 44,
@@ -247,7 +247,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 Expanded(
                                   child: _AlmanacMetric(
                                     value: '${allItems.length}',
-                                    label: 'PARÇA',
+                                    label: context.l10n.commonPieceUpper,
                                   ),
                                 ),
                                 Container(
@@ -260,7 +260,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     padding: const EdgeInsets.only(left: 14),
                                     child: _AlmanacMetric(
                                       value: '${allOutfits.length}',
-                                      label: 'KOMBİN',
+                                      label: context.l10n.commonOutfitUpper,
                                     ),
                                   ),
                                 ),
@@ -275,7 +275,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     child: _AlmanacMetric(
                                       value:
                                           '${wardrobe.allItems.where((i) => i.isArchived).length}',
-                                      label: 'ARŞİV',
+                                      label: context.l10n.commonArchiveUpper,
                                     ),
                                   ),
                                 ),
@@ -309,14 +309,14 @@ class _StatsScreenState extends State<StatsScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'RENK PALETİN',
+                                          context.l10n.statsPaletteEyebrow,
                                           style: GardropTypography.eyebrow(
                                             context,
                                           ),
                                         ),
                                       ),
                                       Text(
-                                        '$toneCount TON',
+                                        context.l10n.statsTonesUpper(toneCount),
                                         style: GardropTypography.eyebrow(
                                           context,
                                           fontSize: 9.5,
@@ -349,7 +349,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'EN ÇOK GİYİLENLER',
+                              context.l10n.statsMostWornEyebrow,
                               style: GardropTypography.eyebrow(context),
                             ),
                             const SizedBox(height: 4),
@@ -363,7 +363,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 return AtelierIndexRow(
                                   number: '${idx + 1}'.padLeft(2, '0'),
                                   title: item.name,
-                                  subtitle: item.category,
+                                  subtitle: context.locTaxonomy(item.category),
                                   serifTitle: false,
                                   showDivider: idx < top.length - 1,
                                   padding: const EdgeInsets.symmetric(
@@ -383,7 +383,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     ),
                                   ),
                                   trailing: Text(
-                                    '${item.timesWorn} KEZ',
+                                    context.l10n.commonWornTimesUpper(item.timesWorn),
                                     style: GardropTypography.eyebrow(
                                       context,
                                       fontSize: 9.5,
@@ -418,12 +418,14 @@ class _StatsScreenState extends State<StatsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'HENÜZ HİÇ GİYİLMEMİŞLER',
+                              context.l10n.statsUnwornEyebrow,
                               style: GardropTypography.eyebrow(context),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${leastWorn.where((i) => i.timesWorn == 0).length} parça sırasını bekliyor — birine şans vermek ister misin?',
+                              context.l10n.statsUnwornMsg(
+                                leastWorn.where((i) => i.timesWorn == 0).length,
+                              ),
                               style: tt.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
@@ -435,7 +437,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 .map(
                                   (item) => _ItemStatRow(
                                     item: item,
-                                    subtitle: item.category,
+                                    subtitle: context.locTaxonomy(item.category),
                                     trailing: TextButton(
                                       onPressed: () {
                                         Navigator.of(
@@ -449,7 +451,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                           ),
                                         );
                                       },
-                                      child: const Text('Kombin Öner'),
+                                      child: Text(context.l10n.statsSuggestOutfit),
                                     ),
                                   ),
                                 ),
@@ -472,13 +474,19 @@ class _StatsScreenState extends State<StatsScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    'GİYİM BAŞINA MALİYET',
+                                    context.l10n.statsCpwEyebrow,
                                     style: GardropTypography.eyebrow(context),
                                   ),
                                 ),
                                 if (avgCpw != null)
                                   Text(
-                                    'ORT. ${formatTry(avgCpw, decimals: 1)}',
+                                    context.l10n.statsCpwAvg(
+                                      formatCurrency(
+                                        avgCpw,
+                                        decimals: 1,
+                                        isEnglish: context.isEn,
+                                      ),
+                                    ),
                                     style: GardropTypography.eyebrow(
                                       context,
                                       fontSize: 9.5,
@@ -489,7 +497,7 @@ class _StatsScreenState extends State<StatsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'En verimli parçaların (fiyat ÷ giyilme)',
+                              context.l10n.statsCpwSub,
                               style: tt.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
@@ -513,11 +521,12 @@ class _StatsScreenState extends State<StatsScreen> {
                                     (item) => _ItemStatRow(
                                       item: item,
                                       subtitle:
-                                          '${item.timesWorn} kez • ${formatTry(item.price!)}',
+                                          '${context.l10n.commonWornTimesShort(item.timesWorn)} • ${formatCurrency(item.price!, isEnglish: context.isEn)}',
                                       trailing: Text(
-                                        formatTry(
+                                        formatCurrency(
                                           item.price! / item.timesWorn,
                                           decimals: 1,
+                                          isEnglish: context.isEn,
                                         ),
                                         style: tt.labelLarge?.copyWith(
                                           color: cs.tertiary,
@@ -542,12 +551,12 @@ class _StatsScreenState extends State<StatsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'UZUN SÜREDİR DOLAPTA BEKLEYENLER',
+                              context.l10n.statsForgottenEyebrow,
                               style: GardropTypography.eyebrow(context),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '30 günü aşkın süredir giyilmemiş — belki bugün yeniden hatırlarsın',
+                              context.l10n.statsForgottenSub,
                               style: tt.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
@@ -558,7 +567,8 @@ class _StatsScreenState extends State<StatsScreen> {
                                   now.difference(item.updatedAt).inDays;
                               return _ItemStatRow(
                                 item: item,
-                                subtitle: '${item.category} • $days gün',
+                                subtitle:
+                                    '${context.locTaxonomy(item.category)} • ${context.l10n.commonDaysCount(days)}',
                                 trailing: TextButton(
                                   onPressed: () {
                                     Navigator.of(
@@ -572,7 +582,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                       ),
                                     );
                                   },
-                                  child: const Text('Kombin Öner'),
+                                  child: Text(context.l10n.statsSuggestOutfit),
                                 ),
                               );
                             }),
@@ -590,12 +600,12 @@ class _StatsScreenState extends State<StatsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'GARDIROP RENK HARİTASI',
+                              context.l10n.statsColorMapEyebrow,
                               style: GardropTypography.eyebrow(context),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Sol şerit nötrler, sağ alan ton × açıklık dağılımı',
+                              context.l10n.statsColorMapSub,
                               style: tt.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
@@ -615,7 +625,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'KATEGORİ DAĞILIMI',
+                            context.l10n.statsCategoriesEyebrow,
                             style: GardropTypography.eyebrow(context),
                           ),
                           const SizedBox(height: 12),
@@ -626,7 +636,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 9),
                                   child: _BarRow(
-                                    label: category,
+                                    label: context.locTaxonomy(category),
                                     count: count,
                                     percentage: count / allItems.length,
                                     color: cs.primary,
@@ -646,7 +656,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'RENK DAĞILIMI',
+                              context.l10n.statsColorsEyebrow,
                               style: GardropTypography.eyebrow(context),
                             ),
                             const SizedBox(height: 12),
@@ -654,7 +664,7 @@ class _StatsScreenState extends State<StatsScreen> {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 9),
                                 child: _BarRow(
-                                  label: entry.key,
+                                  label: context.locColor(entry.key),
                                   count: entry.value,
                                   percentage: (entry.value / allItems.length)
                                       .clamp(0.0, 1.0),
@@ -685,12 +695,22 @@ class _StatsScreenState extends State<StatsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'BU MEVSİM  ·  ${GardropTypography.toUpperTr(currentSeason)}',
+                                context.l10n.statsThisSeasonEyebrow(
+                                  context.isEn
+                                      ? context
+                                            .locTaxonomy(currentSeason)
+                                            .toUpperCase()
+                                      : GardropTypography.toUpperTr(
+                                          currentSeason,
+                                        ),
+                                ),
                                 style: GardropTypography.eyebrow(context),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${seasonItems.length} parça bu mevsime uygun',
+                                context.l10n.statsSeasonCount(
+                                  seasonItems.length,
+                                ),
                                 style: tt.bodySmall?.copyWith(
                                   color: cs.onSurfaceVariant,
                                 ),
@@ -719,7 +739,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                           ),
                                         ),
                                         child: Text(
-                                          '$cat  ·  $count',
+                                          '${context.locTaxonomy(cat)}  ·  $count',
                                           style: tt.labelSmall?.copyWith(
                                             color: cs.onSurface,
                                           ),
@@ -763,7 +783,7 @@ class _StatsScreenState extends State<StatsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'DOLAP BOŞLUKLARI',
+                  context.l10n.statsGapsEyebrow,
                   style: GardropTypography.eyebrow(context),
                 ),
               ),
@@ -788,10 +808,10 @@ class _StatsScreenState extends State<StatsScreen> {
                       ),
                       Text(
                         _isAnalyzingGaps
-                            ? 'ANALİZ...'
+                            ? context.l10n.statsGapsAnalyzing
                             : _gapAnalysis == null
-                            ? 'Analiz Et →'
-                            : 'Yenile →',
+                            ? context.l10n.statsGapsAnalyze
+                            : context.l10n.stylistRefresh,
                         style: tt.labelMedium?.copyWith(
                           color: cs.secondary,
                           fontWeight: FontWeight.w600,
@@ -805,7 +825,7 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'En çok kombin açacak eksikler',
+            context.l10n.statsGapsTitle,
             style: GardropTypography.editorial(
               context,
               fontSize: 19,
@@ -815,7 +835,7 @@ class _StatsScreenState extends State<StatsScreen> {
           const SizedBox(height: 6),
           if (_gapAnalysis == null)
             Text(
-              'Gardırobundaki renk ve kategori dengesini inceleyip en yüksek etkiyi yaratacak eksik parçaları çıkaralım.',
+              context.l10n.statsGapsEmpty,
               style: tt.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
                 height: 1.4,
@@ -855,7 +875,7 @@ class _StatsScreenState extends State<StatsScreen> {
                             ),
                             if (est > 0)
                               Text(
-                                '+$est KOMBİN',
+                                context.l10n.statsGapsOutfitDelta(est),
                                 style: GardropTypography.eyebrow(
                                   context,
                                   fontSize: 9.5,
@@ -879,7 +899,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           child: OutlinedButton.icon(
                             onPressed: () => _searchGapOnGoogle(gap),
                             icon: const Icon(LucideIcons.search, size: 14),
-                            label: const Text("Google'da Ara"),
+                            label: Text(context.l10n.statsSearchGoogle),
                           ),
                         ),
                       ],
@@ -905,7 +925,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return AtelierEspressoFolio(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      eyebrow: 'STİL DNA\'M',
+      eyebrow: context.l10n.statsDnaEyebrow,
       action: InkWell(
         onTap: _isLoadingDna ? null : _loadStyleDna,
         child: Padding(
@@ -925,10 +945,10 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
               Text(
                 _isLoadingDna
-                    ? 'Çıkarılıyor...'
+                    ? context.l10n.statsDnaLoading
                     : _styleDna == null
-                    ? 'Oluştur →'
-                    : 'Yenile →',
+                    ? context.l10n.statsDnaGenerate
+                    : context.l10n.stylistRefresh,
                 style: tt.labelMedium?.copyWith(
                   color: GardropColors.darkAccent,
                   fontWeight: FontWeight.w600,
@@ -943,7 +963,7 @@ class _StatsScreenState extends State<StatsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Kişisel stil imzanı çıkaralım',
+                  context.l10n.statsDnaEmptyTitle,
                   style: GardropTypography.italicEditorial(
                     context,
                     fontSize: 22,
@@ -953,7 +973,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Favori kombinlerinden ve en sık giydiğin parçalardan renk, kesim ve doku profilin ortaya çıksın.',
+                  context.l10n.statsDnaEmptySub,
                   style: tt.bodySmall?.copyWith(
                     color: GardropColors.espressoMuted,
                     height: 1.42,
@@ -1072,7 +1092,7 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tarayıcı açılamadı')),
+        SnackBar(content: Text(context.l10n.commonBrowserOpenFailed)),
       );
     }
   }
@@ -1085,7 +1105,7 @@ class _StatsScreenState extends State<StatsScreen> {
     } catch (e) {
       if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Analiz hatası: $e')),
+          SnackBar(content: Text(context.l10n.statsAnalyzeError('$e'))),
         );
       }
     } finally {
@@ -1101,7 +1121,7 @@ class _StatsScreenState extends State<StatsScreen> {
     } catch (e) {
       if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Stil DNA hatası: $e')),
+          SnackBar(content: Text(context.l10n.statsDnaError('$e'))),
         );
       }
     } finally {
@@ -1309,6 +1329,7 @@ class _WardrobeColorMap extends StatelessWidget {
                 painter: _ColorMapBgPainter(
                   dividerColor: cs.outlineVariant,
                   labelColor: cs.onSurfaceVariant,
+                  neutralLabel: context.l10n.statsNeutralLabel,
                 ),
               ),
               ...dots.map(
@@ -1354,8 +1375,13 @@ class _WardrobeColorMap extends StatelessWidget {
 class _ColorMapBgPainter extends CustomPainter {
   final Color dividerColor;
   final Color labelColor;
+  final String neutralLabel;
 
-  _ColorMapBgPainter({required this.dividerColor, required this.labelColor});
+  _ColorMapBgPainter({
+    required this.dividerColor,
+    required this.labelColor,
+    required this.neutralLabel,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1388,7 +1414,7 @@ class _ColorMapBgPainter extends CustomPainter {
 
     final tp = TextPainter(
       text: TextSpan(
-        text: 'Nötr',
+        text: neutralLabel,
         style: TextStyle(color: labelColor, fontSize: 10),
       ),
       textDirection: TextDirection.ltr,

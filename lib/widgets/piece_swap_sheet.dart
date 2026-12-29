@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/wardrobe_provider.dart';
@@ -52,7 +53,7 @@ Future<ClothingItem?> showPieceSwapSheet(
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${pieceToReplace.name} yerine alternatif',
+                    ctx.l10n.swapTitle(pieceToReplace.name),
                     style: Theme.of(context).textTheme.titleMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -62,17 +63,17 @@ Future<ClothingItem?> showPieceSwapSheet(
             ),
             const SizedBox(height: 4),
             Text(
-              'Kategorisi (${pieceToReplace.category}) içinden en uyumlu parçalar',
+              ctx.l10n.swapSub(ctx.locTaxonomy(pieceToReplace.category)),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.outline,
               ),
             ),
             const SizedBox(height: 12),
             if (swaps.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
-                  child: Text('Bu kategoride uygun başka parça bulunamadı'),
+                  child: Text(ctx.l10n.swapEmpty),
                 ),
               )
             else
@@ -109,7 +110,11 @@ Future<ClothingItem?> showPieceSwapSheet(
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               )
-                            : Text(cand.item.subCategory ?? cand.item.category),
+                            : Text(
+                                ctx.locTaxonomy(
+                                  cand.item.subCategory ?? cand.item.category,
+                                ),
+                              ),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,

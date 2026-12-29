@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../services/ai_consent_service.dart';
 import '../services/api_service.dart';
 import '../services/storage_helper.dart';
@@ -7,16 +8,18 @@ import '../services/storage_helper.dart';
 enum PaperToneMode { auto, daylight, candlelight }
 
 /// Kullanıcının stil profilini (`women` / `men`), varsayılan tesettür tercihini,
-/// AI veri paylaşım iznini ve açık tema kağıt tonunu (Gün Işığı / Akşam Işığı) yönetir.
+/// AI veri paylaşım iznini, uygulama dilini ve açık tema kağıt tonunu yönetir.
 class ProfileProvider extends ChangeNotifier {
   static const _hijabiKey = 'ruella_hijabi_mode';
   static const _paperToneKey = 'ruella_paper_tone';
+  static const _languageKey = 'ruella_app_language';
 
   String _username = '';
   String _gender = 'women';
   bool _hijabiMode = false;
   bool _aiConsentGranted = false;
   PaperToneMode _paperToneMode = PaperToneMode.auto;
+  AppLanguageMode _languageMode = AppLanguageMode.system;
   bool _loaded = false;
 
   ProfileProvider() {
@@ -28,6 +31,15 @@ class ProfileProvider extends ChangeNotifier {
       'candlelight' => PaperToneMode.candlelight,
       _ => PaperToneMode.auto,
     };
+    final savedLang = readLocalValue(_languageKey);
+    _languageMode = switch (savedLang) {
+      'tr' => AppLanguageMode.tr,
+      'en' => AppLanguageMode.en,
+      _ => AppLanguageMode.system,
+    };
+    if (explicitLocale != null) {
+      AppLocale.syncResolved(explicitLocale!);
+    }
   }
 
   String get username => _username;
@@ -36,7 +48,23 @@ class ProfileProvider extends ChangeNotifier {
   bool get hijabiMode => !isMen && _hijabiMode;
   bool get aiConsentGranted => _aiConsentGranted;
   PaperToneMode get paperToneMode => _paperToneMode;
+  AppLanguageMode get languageMode => _languageMode;
+  Locale? get explicitLocale => switch (_languageMode) {
+    AppLanguageMode.tr => const Locale('tr'),
+    AppLanguageMode.en => const Locale('en'),
+    AppLanguageMode.system => null,
+  };
   bool get loaded => _loaded;
+
+  void setLanguageMode(AppLanguageMode mode) {
+    if (_languageMode == mode) return;
+    _languageMode = mode;
+    writeLocalValue(_languageKey, mode.name);
+    if (explicitLocale != null) {
+      AppLocale.syncResolved(explicitLocale!);
+    }
+    notifyListeners();
+  }
 
   @visibleForTesting
   bool isCandlelightAt(DateTime now) {

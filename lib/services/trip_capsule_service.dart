@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'color_harmony_service.dart';
@@ -69,10 +70,13 @@ class TripCapsuleService {
     }
 
     if (!_hasEnoughBase(eligible)) {
-      return const TripCapsulePlan(
-        packedItems: [],
-        dayLooks: [],
-        summary: 'Valiz kapsülü için yeterli temel parça bulunamadı.',
+      return TripCapsulePlan(
+        packedItems: const [],
+        dayLooks: const [],
+        summary: AppLocale.pick(
+          'Valiz kapsülü için yeterli temel parça bulunamadı.',
+          'Not enough core pieces found for a travel capsule.',
+        ),
       );
     }
 
@@ -178,7 +182,10 @@ class TripCapsuleService {
       return TripCapsulePlan(
         packedItems: packed,
         dayLooks: const [],
-        summary: '${packed.length} parça seçildi.',
+        summary: AppLocale.pick(
+          '${packed.length} parça seçildi.',
+          '${packed.length} pieces selected.',
+        ),
       );
     }
 
@@ -216,8 +223,10 @@ class TripCapsuleService {
     return TripCapsulePlan(
       packedItems: packed,
       dayLooks: dayLooks,
-      summary:
-          '${packed.length} uyumlu parça ile $safeDays günlük hazır seyahat planı.',
+      summary: AppLocale.pick(
+        '${packed.length} uyumlu parça ile $safeDays günlük hazır seyahat planı.',
+        '$safeDays-day travel plan built from ${packed.length} versatile pieces.',
+      ),
     );
   }
 

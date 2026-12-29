@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
@@ -121,12 +122,12 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
 
     showAtelierShareSheet(
       context,
-      title: 'Kabin Kararını Paylaş',
+      title: context.l10n.evalShareTitle,
       filePrefix: 'ruella_alayim_mi',
       initialTheme: AtelierPosterTheme.espresso,
       cardBuilder: (theme, _) => FittingRoomVoteShareCard(
         candidateBytes: _displayImageBytes!,
-        itemName: _candidateItem?.name ?? 'Yeni Parça',
+        itemName: _candidateItem?.name ?? context.l10n.evalNewPieceDefault,
         verdict: _verdict,
         fitScore: _fitScore,
         outfitCount: impactCount,
@@ -275,7 +276,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
             _EvaluatedOutfit(
               title: ((raw['title'] as String?)?.trim().isNotEmpty == true)
                   ? (raw['title'] as String).trim()
-                  : 'Önerilen Kombin',
+                  : context.l10n.evalSuggestedDefault,
               reason: (raw['reason'] as String?)?.trim() ?? '',
               pieces: [candidate, ...ownedPieces],
               occasion: (raw['occasion'] as String?)?.trim().isNotEmpty == true
@@ -302,7 +303,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
           final s = scored[i];
           localOutfits.add(
             _EvaluatedOutfit(
-              title: 'Kombin ${i + 1}',
+              title: context.l10n.evalOutfitIndexed(i + 1),
               reason: s.breakdown.highlights.take(2).join(' • '),
               pieces: List<ClothingItem>.from(s.pieces),
               season: candidate.seasons.length == 1
@@ -335,7 +336,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Değerlendirme hatası: $e')),
+        SnackBar(content: Text(context.l10n.evalError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -411,7 +412,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
 
     return ClothingItem(
       uid: '__ephemeral__candidate',
-      name: name.isNotEmpty ? name : 'Aday Parça',
+      name: name.isNotEmpty ? name : context.l10n.evalCandidateDefault,
       imagePath: '',
       category: category,
       subCategory: subCategory,
@@ -491,13 +492,13 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
       _applyDisplayBytes(touched);
       BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stüdyo fotoğrafı hazır ✓')),
+        SnackBar(content: Text(context.l10n.evalStudioReady)),
       );
     } catch (e) {
       if (!mounted) return;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Stüdyo temizleme hatası: $e')),
+          SnackBar(content: Text(context.l10n.evalStudioError('$e'))),
         );
       }
     } finally {
@@ -568,7 +569,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Wishlist\'e aktarılamadı: $e')),
+        SnackBar(content: Text(context.l10n.evalPromoteError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _promoting = false);
@@ -623,19 +624,19 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dolabıma Yakışır mı?'),
+        title: Text(context.l10n.evalTitle),
         actions: [
           if (_hasResult && _displayImageBytes != null)
             IconButton(
               icon: const Icon(LucideIcons.share2, size: 19),
-              tooltip: 'Arkadaşına Sor',
+              tooltip: context.l10n.evalAskFriend,
               onPressed: _openVoteShareSheet,
             ),
           if (!isMen)
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilterChip(
-                label: const Text('Tesettür'),
+                label: Text(context.l10n.commonHijabi),
                 selected: _hijabiMode,
                 onSelected: _loading
                     ? null
@@ -687,7 +688,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                         right: 10,
                         child: GardropFrostedIconButton(
                           icon: LucideIcons.camera,
-                          tooltip: 'Değiştir',
+                          tooltip: context.l10n.commonChange,
                           onPressed: (_loading || _touchingUp)
                               ? null
                               : _pickAndAnalyze,
@@ -715,7 +716,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                   right: 4,
                                   child: GardropFrostedIconButton(
                                     icon: LucideIcons.camera,
-                                    tooltip: 'Değiştir',
+                                    tooltip: context.l10n.commonChange,
                                     onPressed: (_loading || _touchingUp)
                                         ? null
                                         : _pickAndAnalyze,
@@ -741,12 +742,12 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
-                                  'Almadan önce birlikte bakalım',
+                                  context.l10n.evalEmptyTitle,
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Fotoğrafı çek ya da galeriden seç — dolabınla uyuyor mu, benzeri sende zaten var mı açıkça söyleyeyim',
+                                  context.l10n.evalEmptySub,
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: cs.onSurfaceVariant),
@@ -776,7 +777,9 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _touchingUp ? 'Temizleniyor...' : 'Stüdyo Temizle',
+                          _touchingUp
+                              ? context.l10n.evalCleaning
+                              : context.l10n.evalStudioClean,
                         ),
                         if (!_touchingUp &&
                             !(BillingProvider.maybeOf(context)?.isUnlimited ??
@@ -795,7 +798,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                         ? null
                         : () => _applyDisplayBytes(_originalImageBytes!),
                     icon: const Icon(LucideIcons.undo2, size: 16),
-                    label: const Text('Orijinale Dön'),
+                    label: Text(context.l10n.evalRevertOriginal),
                   ),
                 ],
               ],
@@ -809,7 +812,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
-              title: const Text('Fiyat veya Not Ekle (İsteğe bağlı)'),
+              title: Text(context.l10n.evalOptionalTitle),
               leading: const Icon(LucideIcons.slidersHorizontal, size: 18),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
@@ -818,10 +821,12 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Fiyat (₺)',
-                    prefixText: '₺ ',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.evalPriceLabel(
+                      context.isEn ? '\$' : '₺',
+                    ),
+                    prefixText: context.isEn ? '\$ ' : '₺ ',
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
@@ -830,10 +835,10 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                   controller: _noteController,
                   maxLength: 300,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Kısa Not / Soru',
-                    hintText: 'ör. Ofis için uygun mu? Kışlık montumla gider mi?',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.evalNoteLabel,
+                    hintText: context.l10n.evalNoteHint,
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
@@ -844,7 +849,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                     child: FilledButton.tonalIcon(
                       onPressed: _loading ? null : _analyze,
                       icon: const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Tekrar Değerlendir'),
+                      label: Text(context.l10n.evalReanalyze),
                     ),
                   ),
                 ],
@@ -856,7 +861,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
             const SizedBox(height: 28),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 10),
-            const Center(child: Text('Dolabındaki parçalarla eşleştiriyorum...')),
+            Center(child: Text(context.l10n.evalMatching)),
           ],
 
           if (!_loading && _hasResult) ...[
@@ -882,7 +887,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                         child: Text(
                           _warning.isNotEmpty
                               ? _warning
-                              : 'Bu fotoğraf bir kıyafet veya aksesuar olarak algılanamadı. Lütfen başka bir fotoğraf dene.',
+                              : context.l10n.evalNotClothing,
                           style: TextStyle(color: cs.onErrorContainer),
                         ),
                       ),
@@ -927,7 +932,8 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _candidateItem?.name ?? 'Değerlendirme',
+                                _candidateItem?.name ??
+                                    context.l10n.evalHeadingFallback,
                                 style: GardropTypography.editorial(
                                   context,
                                   fontSize: 20,
@@ -937,9 +943,11 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   [
-                                    _candidateItem!.category,
+                                    context.locTaxonomy(_candidateItem!.category),
                                     if (_candidateItem!.subCategory != null)
-                                      _candidateItem!.subCategory!,
+                                      context.locTaxonomy(
+                                        _candidateItem!.subCategory!,
+                                      ),
                                   ].join(' • '),
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: cs.onSurfaceVariant),
@@ -1001,7 +1009,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                               color: cs.secondary,
                             ),
                             label: Text(
-                              'Dolabınla ~$impactCount+ uyumlu kombin açıyor',
+                              context.l10n.evalUnlocksOutfits(impactCount),
                             ),
                             visualDensity: VisualDensity.compact,
                           ),
@@ -1037,13 +1045,13 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                       OutlinedButton.icon(
                         onPressed: _openVoteShareSheet,
                         icon: const Icon(LucideIcons.share2, size: 15),
-                        label: const Text('Arkadaşına Sor (9:16 Kart)'),
+                        label: Text(context.l10n.evalAskFriendCard),
                       ),
                     ],
                     if (_pros.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Artıları',
+                        context.l10n.evalPros,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       const SizedBox(height: 6),
@@ -1068,7 +1076,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                     if (_cons.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Dikkat / Eksileri',
+                        context.l10n.evalCons,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       const SizedBox(height: 6),
@@ -1107,7 +1115,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
             if (_similarOwned.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text(
-                'Dolabında Benzeri Var (${_similarOwned.length})',
+                context.l10n.evalSimilarTitle(_similarOwned.length),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               if (_duplicateWarning.isNotEmpty) ...[
@@ -1162,7 +1170,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                       ).textTheme.labelSmall,
                                     ),
                                     Text(
-                                      '${it.timesWorn} kez giyildi',
+                                      context.l10n.commonWornTimes(it.timesWorn),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context)
@@ -1196,7 +1204,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Önerilen Kombinler',
+                    context.l10n.evalSuggestedOutfits,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (_localOutfits.isNotEmpty && _aiOutfits.isNotEmpty)
@@ -1209,7 +1217,9 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                         ),
                         ButtonSegment(
                           value: true,
-                          label: Text('Algoritma (${_localOutfits.length})'),
+                          label: Text(
+                            context.l10n.evalAlgorithmTab(_localOutfits.length),
+                          ),
                         ),
                       ],
                       selected: {_showAlgorithmOutfits},
@@ -1248,8 +1258,9 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                       final hasMannequin = o.mannequinBytes != null;
                       final showingMannequin = hasMannequin && !o.preferLayout;
                       final meta = [
-                        if (o.occasion != null) o.occasion!,
-                        if (o.season != null) o.season!,
+                        if (o.occasion != null)
+                          context.locTaxonomy(o.occasion!),
+                        if (o.season != null) context.locTaxonomy(o.season!),
                       ].join(' • ');
 
                       return Card(
@@ -1339,8 +1350,8 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                                     BorderRadius.circular(10),
                                                 onTap: () =>
                                                     _openMannequinForOutfit(o),
-                                                child: const Padding(
-                                                  padding: EdgeInsets.symmetric(
+                                                child: Padding(
+                                                  padding: const EdgeInsets.symmetric(
                                                     horizontal: 7,
                                                     vertical: 3,
                                                   ),
@@ -1348,15 +1359,15 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                                     mainAxisSize:
                                                         MainAxisSize.min,
                                                     children: [
-                                                      Icon(
+                                                      const Icon(
                                                         LucideIcons.shirt,
                                                         size: 11,
                                                         color: Colors.white,
                                                       ),
-                                                      SizedBox(width: 4),
+                                                      const SizedBox(width: 4),
                                                       Text(
-                                                        '2 Kredi',
-                                                        style: TextStyle(
+                                                        context.l10n.commonCredits(2),
+                                                        style: const TextStyle(
                                                           color: Colors.white,
                                                           fontSize: 10,
                                                           fontWeight:
@@ -1374,9 +1385,9 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                                                   : LucideIcons.shirt,
                                               tooltip: hasMannequin
                                                   ? (showingMannequin
-                                                      ? 'Kolaj görünümüne geç'
-                                                      : 'Manken görünümüne geç')
-                                                  : 'Mankende Gör',
+                                                      ? context.l10n.outfitsToCollage
+                                                      : context.l10n.outfitsToMannequin)
+                                                  : context.l10n.evalViewOnMannequin,
                                               onPressed: () {
                                                 if (hasMannequin) {
                                                   setState(
@@ -1463,7 +1474,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
               secondary: OutlinedButton.icon(
                 onPressed: (_loading || _promoting) ? null : _pickAndAnalyze,
                 icon: const Icon(LucideIcons.camera, size: 17),
-                label: const Text('Yeni Fotoğraf'),
+                label: Text(context.l10n.evalNewPhoto),
               ),
               primary: FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -1484,7 +1495,9 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                       )
                     : const Icon(LucideIcons.shoppingBag, size: 17),
                 label: Text(
-                  _promoting ? 'Kaydediliyor...' : "Wishlist'e Kaydet",
+                  _promoting
+                      ? context.l10n.commonSaving
+                      : context.l10n.evalSaveToWishlist,
                 ),
               ),
             )

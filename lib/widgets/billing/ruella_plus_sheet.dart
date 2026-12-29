@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../providers/billing_provider.dart';
 import '../../services/legal_urls.dart';
 
@@ -46,10 +47,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     });
   }
 
-  bool _isTurkishLocale(BuildContext context) {
-    final code = Localizations.localeOf(context).languageCode.toLowerCase();
-    return code == 'tr';
-  }
+  bool _isTurkishLocale(BuildContext context) => !context.isEn;
 
   String get _storeName {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
@@ -58,24 +56,25 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     return 'Google Play';
   }
 
-  String _featureHeadline(String? key) {
+  String _featureHeadline(BuildContext context, String? key) {
+    final l = context.l10n;
     switch (key) {
       case 'bulk_upload':
-        return 'Toplu Fotoğraf Ekle özelliği Ruella Plus ile açılır.';
+        return l.plusHeadlineBulk;
       case 'style_dna':
-        return 'Stil DNA analizi Ruella Plus ile açılır.';
+        return l.plusHeadlineDna;
       case 'wardrobe_gaps':
-        return 'Gardırop eksikleri analizi Ruella Plus ile açılır.';
+        return l.plusHeadlineGaps;
       case 'audit_wardrobe':
-        return 'Etiket tutarlılık denetimi Ruella Plus ile açılır.';
+        return l.plusHeadlineAudit;
       case 'organize_folders':
-        return 'Otomatik klasörleme Ruella Plus ile açılır.';
+        return l.plusHeadlineFolders;
       case 'backfill_items':
-        return 'Eksik bilgileri toplu doldurma Ruella Plus ile açılır.';
+        return l.plusHeadlineBackfill;
       case 'batch_mannequins':
-        return 'Toplu manken oluşturma Ruella Plus ile açılır.';
+        return l.plusHeadlineMannequins;
       default:
-        return 'Dolabının tamamını sakin ve akıllı bir atölyeye dönüştür.';
+        return l.plusHeadlineDefault;
     }
   }
 
@@ -91,11 +90,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     final billing = BillingProvider.maybeOf(context, listen: false);
     if (billing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -105,11 +100,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     }
     if (!billing.isStoreConfigured) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -121,7 +112,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     if (res.ok) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ruella Plus aktif — hoş geldin.')),
+        SnackBar(content: Text(context.l10n.plusWelcomeSnack)),
       );
     } else if (!res.cancelled && res.message != null) {
       ScaffoldMessenger.of(
@@ -134,11 +125,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     final billing = BillingProvider.maybeOf(context, listen: false);
     if (billing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -148,11 +135,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     }
     if (!billing.isStoreConfigured) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -163,7 +146,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     if (res.ok) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Satın alımlar kontrol edildi.')));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.commonRestoreChecked)));
     } else if (res.message != null) {
       ScaffoldMessenger.of(
         context,
@@ -177,6 +160,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     final tt = Theme.of(context).textTheme;
     final billing = BillingProvider.maybeOf(context);
     final isTr = _isTurkishLocale(context);
+    final l = context.l10n;
 
     final annualPkg = billing?.packageForProduct('ruella_plus_annual');
     final monthlyPrice =
@@ -184,13 +168,13 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
         (isTr ? '₺179,99' : '\$5.99');
     final annualPrice =
         annualPkg?.priceString ?? (isTr ? '₺1.599,99' : '\$49.99');
-    final annualSavings = isTr ? '%26 avantaj' : '%30 avantaj';
+    final annualSavings = l.plusAnnualSave(isTr ? 26 : 30);
 
     final perks = <(IconData, String, String)>[
-      (LucideIcons.sparkles, 'Aylık 30 Kredi', 'Stüdyo ve manken görselleri için her ay yenilenir (+10 devir).'),
-      (LucideIcons.layers, 'Toplu Fotoğraf Ekle', 'Birden fazla parçayı sırayla yükleyip etiketle.'),
-      (LucideIcons.fingerprint, 'Stil DNA & Gardırop Analizi', 'Eksik parça önerileri, denetim ve otomatik klasörleme.'),
-      (LucideIcons.messageCircle, 'Sınırsız AI Stilist', 'Kombin sohbeti, sesli stilist ve alışveriş kontrolleri (adil kullanım).'),
+      (LucideIcons.sparkles, l.plusPerk1Title, l.plusPerk1Sub),
+      (LucideIcons.layers, l.plusPerk2Title, l.plusPerk2Sub),
+      (LucideIcons.fingerprint, l.plusPerk3Title, l.plusPerk3Sub),
+      (LucideIcons.messageCircle, l.plusPerk4Title, l.plusPerk4Sub),
     ];
 
     return SingleChildScrollView(
@@ -204,13 +188,13 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
               const SizedBox(width: 40),
               Expanded(
                 child: Text(
-                  'Ruella Plus',
+                  l.plusTitle,
                   style: GardropTypography.editorial(context, fontSize: 28),
                   textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
-                tooltip: 'Kapat',
+                tooltip: l.commonClose,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(LucideIcons.x, size: 20),
               ),
@@ -218,7 +202,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
           ),
           const SizedBox(height: 6),
           Text(
-            _featureHeadline(widget.highlightFeature),
+            _featureHeadline(context, widget.highlightFeature),
             style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
@@ -227,8 +211,8 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
             selected: _annual,
             onChanged: (v) => setState(() => _annual = v),
             segments: [
-              (value: true, label: 'Yıllık · $annualSavings', icon: null),
-              (value: false, label: 'Aylık', icon: null),
+              (value: true, label: l.plusAnnualSegment(annualSavings), icon: null),
+              (value: false, label: l.plusMonthlySegment, icon: null),
             ],
           ),
           const SizedBox(height: 12),
@@ -239,7 +223,9 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
             child: Column(
               children: [
                 Text(
-                  _annual ? '$annualPrice / yıl' : '$monthlyPrice / ay',
+                  _annual
+                      ? l.plusPerYear(annualPrice)
+                      : l.plusPerMonth(monthlyPrice),
                   style: GardropTypography.editorial(
                     context,
                     fontSize: 26,
@@ -250,11 +236,9 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
                 Text(
                   _annual
                       ? (annualPkg != null
-                          ? 'Yıllık faturalandırılır · İstediğin zaman iptal et'
-                          : (isTr
-                              ? 'Aylık yaklaşık ₺133,33 · İstediğin zaman iptal et'
-                              : 'Aylık yaklaşık \$4.17 · İstediğin zaman iptal et'))
-                      : 'Taahhütsüz · İstediğin zaman iptal et',
+                          ? l.plusAnnualBilled
+                          : l.plusAnnualApprox(isTr ? '₺133,33' : '\$4.17'))
+                      : l.plusMonthlyNote,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
@@ -314,19 +298,18 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
                   )
                 : Text(
                     _annual
-                        ? 'Ruella Plus Yıllık Başlat ($annualPrice)'
-                        : 'Ruella Plus Aylık Başlat ($monthlyPrice)',
+                        ? l.plusCtaAnnual(annualPrice)
+                        : l.plusCtaMonthly(monthlyPrice),
                   ),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: _busy ? null : _restore,
-            child: const Text('Satın Alımları Geri Yükle'),
+            child: Text(l.plusRestore),
           ),
           const SizedBox(height: 4),
           Text(
-            'Abonelik, dönem bitiminden en az 24 saat önce iptal edilmediği sürece otomatik yenilenir. '
-            'Yenileme ve iptal işlemleri $_storeName hesap ayarlarından yönetilir.',
+            l.plusLegalDisclaimer(_storeName),
             style: tt.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
               fontSize: 11,
@@ -339,12 +322,12 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
             children: [
               TextButton(
                 onPressed: () => _openUrl(LegalUrls.termsOfService),
-                child: const Text('Kullanım Koşulları'),
+                child: Text(l.commonTermsOfService),
               ),
               const Text('·'),
               TextButton(
                 onPressed: () => _openUrl(LegalUrls.privacyPolicy),
-                child: const Text('Gizlilik Politikası'),
+                child: Text(l.commonPrivacyPolicy),
               ),
             ],
           ),

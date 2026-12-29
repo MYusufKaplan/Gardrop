@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 
@@ -47,7 +48,7 @@ class WishlistScoreService {
         outfitPowerScore: 0.0,
         costEfficiencyScore: null,
         finalScore: 0,
-        verdictLabel: 'Henüz Puanlanmadı',
+        verdictLabel: AppLocale.pick('Henüz Puanlanmadı', 'Not Rated Yet'),
       );
     }
 
@@ -74,13 +75,13 @@ class WishlistScoreService {
 
     final String verdict;
     if (finalScore >= 80) {
-      verdict = 'Kesinlikle Al';
+      verdict = AppLocale.pick('Kesinlikle Al', 'Definitely Buy');
     } else if (finalScore >= 60) {
-      verdict = 'Almaya Değer';
+      verdict = AppLocale.pick('Almaya Değer', 'Worth Buying');
     } else if (finalScore >= 40) {
-      verdict = 'Düşünülebilir';
+      verdict = AppLocale.pick('Düşünülebilir', 'Worth Considering');
     } else {
-      verdict = 'Vazgeç';
+      verdict = AppLocale.pick('Vazgeç', 'Skip It');
     }
 
     return WishlistScorecard(

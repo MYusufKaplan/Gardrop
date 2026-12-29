@@ -27,6 +27,19 @@ class ClothingColor {
     }
   }
 
+  String? get roleLabelEn {
+    switch (role) {
+      case 'primary':
+        return 'Primary';
+      case 'secondary':
+        return 'Secondary';
+      case 'accent':
+        return 'Accent';
+      default:
+        return null;
+    }
+  }
+
   /// Serileştirme: "ad:hex" veya "ad:hex:pct:role" formatı
   String serialize() {
     if (percentage != null || (role != null && role!.isNotEmpty)) {

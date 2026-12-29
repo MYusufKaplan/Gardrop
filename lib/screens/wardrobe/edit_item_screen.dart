@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
@@ -86,7 +87,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Parçayı Düzenle')),
+      appBar: AppBar(title: Text(context.l10n.editItemTitle)),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -96,9 +97,17 @@ class _EditItemScreenState extends State<EditItemScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               selected: _isWishlist,
               onChanged: (v) => setState(() => _isWishlist = v),
-              segments: const [
-                (value: false, label: 'Dolabımda', icon: LucideIcons.shirt),
-                (value: true, label: 'Wishlist', icon: LucideIcons.shoppingBag),
+              segments: [
+                (
+                  value: false,
+                  label: context.l10n.editItemInCloset,
+                  icon: LucideIcons.shirt,
+                ),
+                (
+                  value: true,
+                  label: context.l10n.wardrobeWishlist,
+                  icon: LucideIcons.shoppingBag,
+                ),
               ],
             ),
 
@@ -158,7 +167,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                         right: 10,
                         child: GardropFrostedIconButton(
                           icon: LucideIcons.camera,
-                          tooltip: 'Fotoğrafı Değiştir',
+                          tooltip: context.l10n.commonPhotoChange,
                           onPressed: _pickImage,
                         ),
                       ),
@@ -204,8 +213,8 @@ class _EditItemScreenState extends State<EditItemScreen> {
                           children: [
                             Text(
                               _isTouchingUp
-                                  ? 'Oluşturuluyor...'
-                                  : 'Stüdyo Fotoğrafı Yap',
+                                  ? context.l10n.editItemGenerating
+                                  : context.l10n.editItemMakeStudio,
                             ),
                             if (!_isTouchingUp &&
                                 !(BillingProvider.maybeOf(
@@ -231,7 +240,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                                     _originalImagePath != widget.item.imagePath;
                               }),
                         icon: const Icon(LucideIcons.undo2, size: 15),
-                        label: const Text('Orijinal'),
+                        label: Text(context.l10n.commonOriginal),
                       ),
                     ],
                   ],
@@ -243,18 +252,18 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
             // Essential Info
             GardropSectionCard(
-              title: 'Temel Bilgiler',
+              title: context.l10n.addItemEssentials,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Kıyafet Adı *',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.addItemNameLabel,
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Lütfen bir isim gir';
+                        return context.l10n.commonNameReq;
                       }
                       return null;
                     },
@@ -293,21 +302,23 @@ class _EditItemScreenState extends State<EditItemScreen> {
                         children: [
                           DropdownButtonFormField<String>(
                             initialValue: _selectedCategory,
-                            decoration: const InputDecoration(
-                              labelText: 'Kategori *',
+                            decoration: InputDecoration(
+                              labelText: context.l10n.commonCategoryReq,
                             ),
                             items: [
                               ...catItems.map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
+                                (c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text(context.locTaxonomy(c)),
+                                ),
                               ),
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: '__add_new__',
                                 child: Row(
                                   children: [
-                                    Icon(LucideIcons.plus, size: 16),
-                                    SizedBox(width: 8),
-                                    Text('Yeni Kategori Ekle'),
+                                    const Icon(LucideIcons.plus, size: 16),
+                                    const SizedBox(width: 8),
+                                    Text(context.l10n.commonAddCategory),
                                   ],
                                 ),
                               ),
@@ -327,18 +338,18 @@ class _EditItemScreenState extends State<EditItemScreen> {
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                               initialValue: _selectedSubCategory,
-                              decoration: const InputDecoration(
-                                labelText: 'Alt Kategori',
+                              decoration: InputDecoration(
+                                labelText: context.l10n.commonSubCategory,
                               ),
                               items: [
-                                const DropdownMenuItem(
+                                DropdownMenuItem(
                                   value: null,
-                                  child: Text('Seçilmedi'),
+                                  child: Text(context.l10n.commonUnselected),
                                 ),
                                 ...effectiveSubs.map(
                                   (c) => DropdownMenuItem(
                                     value: c,
-                                    child: Text(c),
+                                    child: Text(context.locTaxonomy(c)),
                                   ),
                                 ),
                               ],
@@ -368,7 +379,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
             const SizedBox(height: 12),
 
             GardropSectionCard(
-              title: 'Detaylar',
+              title: context.l10n.editItemDetails,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -382,50 +393,54 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   ),
                   const SizedBox(height: 14),
                   _buildSingleChoiceSection(
-                    title: 'Kesim / Kalıp',
+                    title: context.l10n.commonFit,
                     options: Fits.all,
                     selected: _selectedFit,
                     onSelected: (v) => setState(() => _selectedFit = v),
                   ),
                   const SizedBox(height: 14),
                   _buildSingleChoiceSection(
-                    title: 'Kumaş / Doku',
+                    title: context.l10n.commonFabric,
                     options: Fabrics.all,
                     selected: _selectedFabric,
                     onSelected: (v) => setState(() => _selectedFabric = v),
                   ),
                   const SizedBox(height: 14),
                   _buildChipSection(
-                    title: 'Mevsim',
+                    title: context.l10n.commonSeason,
                     options: Seasons.all,
                     selected: _selectedSeasons,
                   ),
                   const SizedBox(height: 14),
                   _buildChipSection(
-                    title: 'Kullanım',
+                    title: context.l10n.commonOccasion,
                     options: Occasions.all,
                     selected: _selectedOccasions,
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _brandController,
-                    decoration: const InputDecoration(labelText: 'Marka'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.commonBrand,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _priceController,
-                    decoration: const InputDecoration(
-                      labelText: 'Fiyat (₺)',
-                      prefixText: '₺ ',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.commonPrice(
+                        context.isEn ? '\$' : '₺',
+                      ),
+                      prefixText: context.isEn ? '\$ ' : '₺ ',
                     ),
                     keyboardType: TextInputType.number,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _notesController,
-                    decoration: const InputDecoration(
-                      labelText: 'Notlar',
-                      hintText: 'Bakım notları, nereden alındığı vb.',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.commonNotes,
+                      hintText: context.l10n.commonNotesHint,
                     ),
                     maxLines: 3,
                   ),
@@ -445,7 +460,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(LucideIcons.check, size: 17),
-          label: const Text('Değişiklikleri Kaydet'),
+          label: Text(context.l10n.commonSaveChanges),
         ),
       ),
     );
@@ -468,7 +483,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
           children: options.map((opt) {
             final isSelected = selected == opt;
             return ChoiceChip(
-              label: Text(opt),
+              label: Text(context.locTaxonomy(opt)),
               showCheckmark: false,
               selected: isSelected,
               onSelected: (v) => onSelected(v ? opt : null),
@@ -495,7 +510,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
           children: options.map((option) {
             final isSelected = selected.contains(option);
             return FilterChip(
-              label: Text(option),
+              label: Text(context.locTaxonomy(option)),
               showCheckmark: false,
               selected: isSelected,
               onSelected: (value) {
@@ -540,13 +555,13 @@ class _EditItemScreenState extends State<EditItemScreen> {
       });
       BillingProvider.maybeOf(context, listen: false)?.load();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stüdyo fotoğrafı hazır')),
+        SnackBar(content: Text(context.l10n.commonStudioReady)),
       );
     } catch (e) {
       if (!mounted) return;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Stüdyo fotoğrafı hatası: $e')),
+          SnackBar(content: Text(context.l10n.commonStudioError('$e'))),
         );
       }
     } finally {
@@ -559,23 +574,23 @@ class _EditItemScreenState extends State<EditItemScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Kategori Ekle'),
+        title: Text(ctx.l10n.commonAddCategory),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Kategori Adı',
-            hintText: 'ör. Plaj Giyim',
+          decoration: InputDecoration(
+            labelText: ctx.l10n.commonCategoryName,
+            hintText: ctx.l10n.commonCategoryHint,
           ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Ekle'),
+            child: Text(ctx.l10n.commonAdd),
           ),
         ],
       ),
@@ -633,15 +648,15 @@ class _EditItemScreenState extends State<EditItemScreen> {
       if (mounted) {
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kıyafet güncellendi')),
+          SnackBar(content: Text(context.l10n.editItemUpdated)),
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Hata: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.commonErrorPrefix('$e'))),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

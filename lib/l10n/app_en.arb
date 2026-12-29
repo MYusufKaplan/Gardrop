@@ -1,0 +1,1868 @@
+{
+  "@@locale": "en",
+  "appName": "Ruella",
+  "commonAdd": "Add",
+  "commonApply": "Apply",
+  "commonAll": "All",
+  "commonAllOption": "All",
+  "commonCancel": "Cancel",
+  "commonDismiss": "Not now",
+  "commonClose": "Close",
+  "commonSave": "Save",
+  "commonSaved": "Saved",
+  "commonSaving": "Saving...",
+  "commonDelete": "Delete",
+  "commonEdit": "Edit",
+  "commonRetry": "Retry",
+  "commonClear": "Clear",
+  "commonClearFilters": "Clear Filters",
+  "commonContinue": "Continue",
+  "commonStart": "Start",
+  "commonStop": "Stop",
+  "commonDone": "Done",
+  "commonSkip": "Skip",
+  "commonFilter": "Filter",
+  "commonSearch": "Search",
+  "commonShare": "Share",
+  "commonPreparing": "Preparing...",
+  "commonErrorPrefix": "Error: {error}",
+  "@commonErrorPrefix": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "commonCredits": "{count} Credits",
+  "@commonCredits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonPlus": "Plus",
+  "commonAi": "AI",
+  "commonPiecesCount": "{count} pieces",
+  "@commonPiecesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonPiecesUpper": "{count} PIECES",
+  "@commonPiecesUpper": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonPieceUpper": "PIECES",
+  "commonOutfitUpper": "OUTFITS",
+  "commonArchiveUpper": "ARCHIVE",
+  "commonWornTimes": "Worn {count} times",
+  "@commonWornTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonWornTimesShort": "{count}×",
+  "@commonWornTimesShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonWornTimesUpper": "{count}×",
+  "@commonWornTimesUpper": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonDaysCount": "{days} days",
+  "@commonDaysCount": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "commonDaysLabel": "{days} days",
+  "@commonDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "commonOff": "Off",
+  "commonAuto": "Auto",
+  "commonChange": "Change",
+  "commonPrivacyPolicy": "Privacy Policy",
+  "commonTermsOfService": "Terms of Service",
+  "commonUnlimited": "Unlimited",
+  "commonActive": "Active",
+  "commonWomen": "Women",
+  "commonMen": "Men",
+  "commonHijabi": "Modest",
+  "commonSeason": "Season",
+  "commonOccasion": "Occasion",
+  "commonSettings": "Settings",
+  "commonShuffle": "Shuffle",
+  "commonBrowserOpenFailed": "Could not open browser",
+  "commonStoreLoadError": "Store products could not be loaded right now. Please check your connection and try again.",
+  "commonStoreConnectError": "Could not connect to the store right now. Please try again.",
+  "commonRestoreChecked": "Purchases checked.",
+  "commonRestoreFailed": "Could not restore purchases.",
+  "navWardrobe": "Closet",
+  "navOutfits": "Outfits",
+  "navOutfitShort": "Outfits",
+  "navStylist": "Stylist",
+  "navStats": "Insights",
+  "quickAddTitle": "What would you like to add?",
+  "quickAddItemTitle": "Add Piece",
+  "quickAddItemSub": "Upload a photo or import from a product link",
+  "quickAddBulkTitle": "Bulk Photo Upload",
+  "quickAddBulkSub": "Auto-tag multiple pieces in one session with AI",
+  "quickAddEvaluateTitle": "Will This Fit My Closet?",
+  "quickAddEvaluateSub": "Snap a photo before buying and let's check honestly",
+  "quickAddOutfitTitle": "Create New Outfit",
+  "quickAddOutfitSub": "Put a head-to-toe look together",
+  "quickAddWearTodayTitle": "Log Today's Look",
+  "quickAddWearTodaySub": "Quickly save today's outfit to your calendar",
+  "loginSlogan": "Rediscover your wardrobe",
+  "loginContinueApple": "Continue with Apple",
+  "loginContinueGoogle": "Continue with Google",
+  "loginLegalPrefix": "By continuing, you agree to our",
+  "loginLegalAnd": "and",
+  "loginLegalSuffix": ".",
+  "loginDebugApiTitle": "API URL (debug only)",
+  "onboardingHeroTitle": "Rediscover your wardrobe",
+  "onboardingHeroBody": "Organize what you own effortlessly, get weather-smart outfits every morning, and hear honest advice before you buy.",
+  "onboardingStartBtn": "GET STARTED",
+  "onboardingPrefEyebrow": "STYLE PREFERENCE",
+  "onboardingPrefTitle": "Let's tailor Ruella to you",
+  "onboardingWomenSub": "Everyday, work & modest friendly",
+  "onboardingMenSub": "Classic, smart & everyday style",
+  "onboardingHijabiTitle": "Modest Mode (Default)",
+  "onboardingHijabiSub": "Automatically include headscarves in outfit suggestions",
+  "onboardingContinueBtn": "CONTINUE",
+  "onboardingKickoffEyebrow": "LET'S BEGIN",
+  "onboardingKickoffTitle": "Start with the 5 pieces you wear most — the rest is easy",
+  "onboardingFeat1Title": "Daily weather-smart outfits",
+  "onboardingFeat1Sub": "3 ready-to-wear looks every morning, zero effort",
+  "onboardingFeat2Title": "Honest fitting-room checks",
+  "onboardingFeat2Sub": "See if you already own something similar before buying",
+  "onboardingFeat3Title": "Shareable 9:16 lookbooks",
+  "onboardingFeat3Sub": "OOTD posters, fitting-room polls, and yearly summaries",
+  "onboardingAddFirst": "Add First Piece",
+  "onboardingSkipToCloset": "Go to My Closet",
+  "wardrobeMyCloset": "My Closet",
+  "wardrobeWishlist": "Wishlist",
+  "wardrobeCloseSearch": "Close search",
+  "wardrobeSearchHint": "Search your closet...",
+  "wardrobeGrid2": "2-column view",
+  "wardrobeGrid3": "3-column view",
+  "wardrobeWeatherCta": "SUGGEST →",
+  "wardrobeStarterEyebrow": "FIRST STEP  ·  {count}/5 PIECES",
+  "@wardrobeStarterEyebrow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wardrobeStarterAdd": "Add →",
+  "wardrobeStarterMsg": "Add {remaining} more pieces to unlock daily outfit suggestions",
+  "@wardrobeStarterMsg": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "wardrobeNoMatchTitle": "No matching pieces",
+  "wardrobeNoMatchMsg": "Try clearing your filters or search text",
+  "wardrobeEmptyTitle": "Let's build your closet together",
+  "wardrobeEmptyMsg": "Start with the 5 pieces you wear most — the rest is easy",
+  "wardrobeWishlistEmptyTitle": "Nothing on your wishlist yet",
+  "wardrobeWishlistEmptyMsg": "Save pieces you're eyeing or snap a photo — let's check if you'll actually wear them",
+  "wardrobeEvaluateBtn": "Check Before Buying",
+  "wardrobeAddToWishlist": "Add to Wishlist",
+  "wardrobeFilterSortTitle": "Filter & Sort",
+  "wardrobeSortLabel": "Sort",
+  "wardrobeSortNewest": "Newest",
+  "wardrobeSortMostWorn": "Most Worn",
+  "wardrobeSortLeastWorn": "Least Worn",
+  "wardrobeSortName": "A–Z",
+  "wardrobeFavoritesOnly": "Favorites Only",
+  "wardrobeShowArchived": "Show Archived Pieces",
+  "stylistTitle": "Stylist",
+  "stylistGreetingMorning": "Good morning",
+  "stylistGreetingAfternoon": "Good afternoon",
+  "stylistGreetingEvening": "Good evening",
+  "stylistDefaultSub": "Let's decide what to wear today together",
+  "stylistWhatToWear": "What to Wear?",
+  "stylistWoreToday": "Wore It",
+  "stylistDailyHeader": "{count} LOOKS FOR TODAY",
+  "@stylistDailyHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stylistRefresh": "Refresh →",
+  "stylistVoiceTitle": "Voice Stylist",
+  "stylistVoiceSub": "Talk through an outfit and filter your closet live",
+  "stylistToolsEyebrow": "STYLE TOOLS",
+  "stylistToolEvalTitle": "Check Before Buying",
+  "stylistToolEvalSub": "An honest look at whether you own something similar",
+  "stylistToolMixTitle": "Outfit Mixer",
+  "stylistToolMixSub": "Swipe, lock, and match pieces effortlessly",
+  "stylistToolRecreateTitle": "Recreate a Look",
+  "stylistToolRecreateSub": "Match an inspiration photo with your own closet",
+  "stylistToolDnaTitle": "Style DNA & Gaps",
+  "stylistToolDnaSub": "See your wardrobe balance and color rhythm",
+  "stylistToolTripTitle": "Trip Capsule",
+  "stylistToolTripSub": "Pack light with ready-made travel outfits",
+  "stylistUnwornEyebrow": "WAITING FOR A TURN",
+  "stylistUnwornSub": "Never worn yet — want to give one a chance?",
+  "stylistSurpriseTitle": "Surprise Outfit",
+  "stylistSurpriseNeedPieces": "Add at least one top and one bottom for a surprise outfit",
+  "stylistOutfitSaved": "Outfit saved",
+  "outfitsTitle": "Outfits",
+  "outfitsLookbook": "Lookbook",
+  "outfitsCalendar": "Calendar",
+  "outfitsNew": "New",
+  "outfitsFilterTitle": "Outfit Filters",
+  "outfitsOrganizing": "Organizing...",
+  "outfitsAiOrganize": "AI Folders",
+  "outfitsOrganizedCount": "{count} outfits sorted into folders (long-press to rename)",
+  "@outfitsOrganizedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitsOrganizedNone": "No new outfits to organize",
+  "outfitsOrganizeError": "Folder error: {error}",
+  "@outfitsOrganizeError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitsRenameFolderTitle": "Rename Folder",
+  "outfitsRenameFolderLabel": "New folder name",
+  "outfitsNoFilterMatch": "No outfits match your filters",
+  "outfitsNoFilterMatchSub": "Try adjusting your filters",
+  "outfitsEmptyTitle": "No saved outfits yet",
+  "outfitsEmptySub": "Create your first outfit or let's pull together ideas for today's weather",
+  "outfitsCreateFirst": "Create First Outfit",
+  "outfitsRegenConfirm": "The mannequin image for this outfit will be regenerated.",
+  "outfitsToCollage": "Switch to collage view",
+  "outfitsToMannequin": "Switch to mannequin view",
+  "outfitsRegenMannequin": "Regenerate Mannequin",
+  "statsTitle": "Insights",
+  "statsShareSummary": "Share Closet Summary",
+  "statsHidePrice": "Hide Price",
+  "statsEmptyTitle": "Your style snapshot grows with your closet",
+  "statsEmptyMsg": "Once you add a few pieces, your color map, most-worn items, and Style DNA will appear here",
+  "statsAddPiece": "Add Piece",
+  "statsValuationEyebrow": "CLOSET OVERVIEW  ·  TOTAL VALUE",
+  "statsPaletteEyebrow": "YOUR COLOR PALETTE",
+  "statsTonesUpper": "{count} TONES",
+  "@statsTonesUpper": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsMostWornEyebrow": "MOST WORN",
+  "statsUnwornEyebrow": "NEVER WORN YET",
+  "statsUnwornMsg": "{count} pieces are waiting for a turn — want to style one?",
+  "@statsUnwornMsg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsSuggestOutfit": "Style It",
+  "statsCpwEyebrow": "COST PER WEAR",
+  "statsCpwAvg": "AVG. {value}",
+  "@statsCpwAvg": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCpwSub": "Your best-value pieces (price ÷ wears)",
+  "statsForgottenEyebrow": "RESTING IN YOUR CLOSET",
+  "statsForgottenSub": "Not worn in over 30 days — maybe rediscover one today",
+  "statsColorMapEyebrow": "WARDROBE COLOR MAP",
+  "statsColorMapSub": "Neutrals on the left, hue × lightness on the right",
+  "statsNeutralLabel": "Neutral",
+  "statsCategoriesEyebrow": "CATEGORY BREAKDOWN",
+  "statsColorsEyebrow": "COLOR BREAKDOWN",
+  "statsThisSeasonEyebrow": "THIS SEASON  ·  {season}",
+  "@statsThisSeasonEyebrow": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "statsSeasonCount": "{count} pieces suit this season",
+  "@statsSeasonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsGapsEyebrow": "CLOSET GAPS",
+  "statsGapsAnalyzing": "ANALYZING...",
+  "statsGapsAnalyze": "Analyze →",
+  "statsGapsTitle": "Missing pieces that unlock the most outfits",
+  "statsGapsEmpty": "We'll review your color and category balance to highlight the highest-impact gaps.",
+  "statsGapsOutfitDelta": "+{count} LOOKS",
+  "@statsGapsOutfitDelta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsSearchGoogle": "Search on Google",
+  "statsDnaEyebrow": "STYLE DNA",
+  "statsDnaLoading": "Generating...",
+  "statsDnaGenerate": "Generate →",
+  "statsDnaEmptyTitle": "Let's map your style signature",
+  "statsDnaEmptySub": "We'll distill your color, fit, and fabric signature from your favorite looks and most-worn pieces.",
+  "statsAnalyzeError": "Analysis error: {error}",
+  "@statsAnalyzeError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "statsDnaError": "Style DNA error: {error}",
+  "@statsDnaError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "evalTitle": "Will This Fit My Closet?",
+  "evalShareTitle": "Share Fitting-Room Vote",
+  "evalAskFriend": "Ask a Friend",
+  "evalAskFriendCard": "Ask a Friend (9:16 Card)",
+  "evalNewPieceDefault": "New Piece",
+  "evalCandidateDefault": "Candidate Piece",
+  "evalSuggestedDefault": "Suggested Outfit",
+  "evalOutfitIndexed": "Outfit {index}",
+  "@evalOutfitIndexed": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "evalError": "Evaluation error: {error}",
+  "@evalError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "evalStudioReady": "Studio photo ready ✓",
+  "evalStudioError": "Studio touch-up error: {error}",
+  "@evalStudioError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "evalPromoteError": "Could not move to wishlist: {error}",
+  "@evalPromoteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "evalEmptyTitle": "Let's check before you buy",
+  "evalEmptySub": "Snap or pick a photo — I'll honestly tell you how it pairs with your closet and if you own something similar",
+  "evalCleaning": "Cleaning up...",
+  "evalStudioClean": "Studio Clean",
+  "evalRevertOriginal": "Original",
+  "evalOptionalTitle": "Add Price or Note (Optional)",
+  "evalPriceLabel": "Price ({symbol})",
+  "@evalPriceLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "evalNoteLabel": "Quick Note / Question",
+  "evalNoteHint": "e.g. Good for work? Does it match my wool coat?",
+  "evalReanalyze": "Re-evaluate",
+  "evalMatching": "Matching with pieces in your closet...",
+  "evalNotClothing": "This photo doesn't appear to show a garment or accessory. Please try another photo.",
+  "evalHeadingFallback": "Evaluation",
+  "evalUnlocksOutfits": "Unlocks ~{count}+ looks with your closet",
+  "@evalUnlocksOutfits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "evalPros": "Why it works",
+  "evalCons": "Worth noting",
+  "evalSimilarTitle": "Similar in Your Closet ({count})",
+  "@evalSimilarTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "evalSuggestedOutfits": "Suggested Outfits",
+  "evalAlgorithmTab": "Algorithm ({count})",
+  "@evalAlgorithmTab": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "evalViewOnMannequin": "Try on Mannequin",
+  "evalNewPhoto": "New Photo",
+  "evalSaveToWishlist": "Save to Wishlist",
+  "plusTitle": "Ruella Plus",
+  "plusHeadlineBulk": "Bulk Photo Upload unlocks with Ruella Plus.",
+  "plusHeadlineDna": "Style DNA analysis unlocks with Ruella Plus.",
+  "plusHeadlineGaps": "Closet Gap Analysis unlocks with Ruella Plus.",
+  "plusHeadlineAudit": "Tag consistency audit unlocks with Ruella Plus.",
+  "plusHeadlineFolders": "Smart auto-folders unlock with Ruella Plus.",
+  "plusHeadlineBackfill": "Bulk AI auto-fill unlocks with Ruella Plus.",
+  "plusHeadlineMannequins": "Batch mannequin looks unlock with Ruella Plus.",
+  "plusHeadlineDefault": "Turn your entire wardrobe into a calm, intelligent atelier.",
+  "plusWelcomeSnack": "Ruella Plus is active — welcome.",
+  "plusAnnualSave": "Save {pct}%",
+  "@plusAnnualSave": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "plusAnnualSegment": "Annual · {savings}",
+  "@plusAnnualSegment": {
+    "placeholders": {
+      "savings": {
+        "type": "String"
+      }
+    }
+  },
+  "plusMonthlySegment": "Monthly",
+  "plusPerYear": "{price} / year",
+  "@plusPerYear": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "plusPerMonth": "{price} / month",
+  "@plusPerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "plusAnnualBilled": "Billed annually · Cancel anytime",
+  "plusAnnualApprox": "About {price}/month · Cancel anytime",
+  "@plusAnnualApprox": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "plusMonthlyNote": "No commitment · Cancel anytime",
+  "plusPerk1Title": "30 Monthly Credits",
+  "plusPerk1Sub": "Refreshes every month for studio & mannequin visuals (+10 rollover).",
+  "plusPerk2Title": "Bulk Photo Upload",
+  "plusPerk2Sub": "Upload and auto-tag multiple pieces back-to-back.",
+  "plusPerk3Title": "Style DNA & Closet Insights",
+  "plusPerk3Sub": "Gap suggestions, tag audits, and automatic folders.",
+  "plusPerk4Title": "Unlimited AI Stylist",
+  "plusPerk4Sub": "Outfit chat, voice stylist, and shopping checks (fair use).",
+  "plusCtaAnnual": "Start Ruella Plus Annual ({price})",
+  "@plusCtaAnnual": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "plusCtaMonthly": "Start Ruella Plus Monthly ({price})",
+  "@plusCtaMonthly": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "plusRestore": "Restore Purchases",
+  "plusLegalDisclaimer": "Subscription renews automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in {store} account settings.",
+  "@plusLegalDisclaimer": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "creditsTitle": "Credit Packs",
+  "creditsAddedSnack": "Credits added to your account.",
+  "creditsPackMini": "Mini Pack",
+  "creditsPackMiniSub": "20 studio cleans or 10 mannequin looks",
+  "creditsPackAtelier": "Atelier Pack",
+  "creditsPackAtelierSub": "60 studio cleans or 30 mannequin looks",
+  "creditsPackCloset": "Closet Pack",
+  "creditsPackClosetSub": "Digitize your entire wardrobe",
+  "creditsPackTitleRow": "{name} · {count} Credits",
+  "@creditsPackTitleRow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creditsSubRequired": "This action requires {count} Credits. Pack credits never expire.",
+  "@creditsSubRequired": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creditsSubDefault": "Top up anytime for studio and mannequin visuals. Pack credits never expire.",
+  "creditsMonthlyLabel": "Monthly Credits",
+  "creditsPackLabel": "Permanent Pack Credits",
+  "creditsCheckPlus": "Explore Ruella Plus for 30 monthly credits",
+  "billingConfirmTitle": "{count} Credits Will Be Used",
+  "@billingConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "billingConfirmBalance": "Current balance: {count} Credits",
+  "@billingConfirmBalance": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "billingConfirmAction": "Continue with {count} Credits",
+  "@billingConfirmAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "billingQuotaAutoFill": "You've used this month's free AI auto-fills · Manual adding is always unlimited.",
+  "billingQuotaFairUse": "You've reached the fair-use limit for this period.",
+  "billingConcurrentError": "Your previous image is still generating — try again in a few seconds.",
+  "billingDailyBudgetError": "The studio service is temporarily busy — please try again shortly.",
+  "settingsTitle": "Settings",
+  "settingsSectionAccount": "Account",
+  "settingsAppleAccount": "Apple Account",
+  "settingsConnectedGoogle": "Connected with Google",
+  "settingsConnectedApple": "Connected with Apple",
+  "settingsActiveSession": "Active session",
+  "settingsAdminTitle": "Admin Dashboard (AI Cost)",
+  "settingsAdminSub": "Per-user AI usage and cost tracking",
+  "settingsSignOut": "Sign Out",
+  "settingsSignOutSub": "End your session and return to sign in",
+  "settingsSectionMembership": "Membership",
+  "settingsUnlimitedSub": "All studio, mannequin, and AI stylist features unlimited",
+  "settingsSectionBilling": "Ruella Plus & Credits",
+  "settingsFreePlan": "Free Plan",
+  "settingsPlanFallbackSub": "Plan and credit balance",
+  "settingsPlanCreditsSub": "{total} Credits total · {monthly} monthly · {pack} pack",
+  "@settingsPlanCreditsSub": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "monthly": {
+        "type": "int"
+      },
+      "pack": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsWelcomeCreditsTitle": "Welcome Credits",
+  "settingsWelcomeCreditsSub": "Add {count} more pieces to unlock +4 Welcome Credits.",
+  "@settingsWelcomeCreditsSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBuyCredits": "Buy Credit Pack",
+  "settingsBuyCreditsSub": "Pack credits never expire",
+  "settingsPlanDetails": "Plan Details",
+  "settingsUpgradePlus": "Upgrade to Ruella Plus",
+  "settingsUpgradePlusSub": "30 monthly credits, Bulk Upload & Style DNA",
+  "settingsManageSub": "Manage Subscription",
+  "settingsManageSubIos": "Open App Store subscription settings",
+  "settingsManageSubAndroid": "Open Google Play subscription settings",
+  "settingsSectionPreferences": "Style & Preferences",
+  "settingsLanguage": "Language",
+  "settingsLanguageSystem": "System",
+  "settingsLanguageTr": "Türkçe",
+  "settingsLanguageEn": "English",
+  "settingsLanguageSub": "Choose app language and AI stylist language",
+  "settingsStyleProfile": "Style Profile",
+  "settingsProfileMen": "Men (male mannequin, modest mode hidden)",
+  "settingsProfileWomenOn": "Women (female mannequin, modest mode on)",
+  "settingsProfileWomenOff": "Women (female mannequin, modest mode off)",
+  "settingsProfileError": "Could not update profile: {error}",
+  "@settingsProfileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsPaperTone": "Paper Tone",
+  "settingsPaperAuto": "Auto (warmer tone after 8 PM)",
+  "settingsPaperDay": "Daylight (#FAF8F4)",
+  "settingsPaperCandle": "Candlelight (#F5EFE6)",
+  "settingsPaperDayShort": "Day",
+  "settingsPaperCandleShort": "Evening",
+  "settingsMorningReminder": "Morning Outfit Reminder",
+  "settingsMorningReminderOn": "Every morning at {time} — 3 ready looks",
+  "@settingsMorningReminderOn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsMorningReminderOff": "Get a morning nudge based on today's weather",
+  "settingsReminderPermDenied": "Notifications are off — enable Ruella in system Settings",
+  "settingsReminderTime": "Reminder Time",
+  "settingsWeatherCity": "Weather City",
+  "settingsCityLabel": "City name",
+  "settingsCityHint": "e.g. London, New York, Istanbul",
+  "settingsCityUpdated": "City updated to \"{city}\" ✓",
+  "@settingsCityUpdated": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNoRepeatTitle": "Repeat-Wear Warning",
+  "settingsNoRepeatSub": "Main pieces worn in the last {days} days",
+  "@settingsNoRepeatSub": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSectionSmartTools": "Smart Closet Tools",
+  "settingsBackfillTitle": "Auto-Fill Missing Details with AI",
+  "settingsBackfillDone": "All pieces are fully tagged",
+  "settingsBackfillPending": "{count} pieces have missing fields",
+  "@settingsBackfillPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBackfillDialogTitle": "Fill Missing Details",
+  "settingsBackfillDialogBody": "AI will review photos for {count} pieces and fill only blank fields (fit, fabric, subcategory, color, pattern, season, occasion).\n\nExisting tags won't be overwritten.",
+  "@settingsBackfillDialogBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBackfillRunningTitle": "AI Fill in Progress",
+  "settingsBackfillStopping": "Stopping after current batch...",
+  "settingsBackfillProgress": "{done} / {total} processed ({updated} updated)...",
+  "@settingsBackfillProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBackfillPartialErr": "Error ({updated} updated): {error}",
+  "@settingsBackfillPartialErr": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsBackfillStopped": "Stopped ({updated} pieces updated)",
+  "@settingsBackfillStopped": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBackfillComplete": "Updated missing details on {updated} pieces ✓",
+  "@settingsBackfillComplete": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAuditTitle": "Tag Consistency Audit",
+  "settingsAuditSub": "Review possible wrong seasons, fabrics, or fits",
+  "settingsAuditRunning": "Auditing wardrobe tags...",
+  "settingsAuditError": "Audit error: {error}",
+  "@settingsAuditError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAuditClean": "No inconsistent tags found — looking great ✓",
+  "settingsBatchMannequinTitle": "Generate Missing Mannequin Looks",
+  "settingsBatchMannequinDone": "All saved outfits already have a mannequin photo",
+  "settingsBatchMannequinMissing": "{count} outfits are missing a mannequin photo",
+  "@settingsBatchMannequinMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinMissingCost": "{count} outfits missing a mannequin photo · 2 Credits/outfit",
+  "@settingsBatchMannequinMissingCost": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinUnlimitedTitle": "Generate Mannequin Photos",
+  "settingsBatchMannequinUnlimitedBody": "Generate mannequin photos for {count} outfits?",
+  "@settingsBatchMannequinUnlimitedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinPreviewTitle": "Batch Mannequin Credit Preview",
+  "settingsBatchMannequinPreviewBody": "{count} outfits × 2 Credits = {cost} Credits",
+  "@settingsBatchMannequinPreviewBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinBalance": "Balance: {balance} Credits",
+  "@settingsBatchMannequinBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinFirstN": "Generate First {count}",
+  "@settingsBatchMannequinFirstN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinStart": "Start with {cost} Credits",
+  "@settingsBatchMannequinStart": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinProgressTitle": "Generating Mannequin Photos",
+  "settingsBatchMannequinProgress": "{done} / {total} processed",
+  "@settingsBatchMannequinProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinFailedSuffix": " ({failed} failed)",
+  "@settingsBatchMannequinFailedSuffix": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinStopped": "Stopped ({done}/{total} processed, {failed} failed)",
+  "@settingsBatchMannequinStopped": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBatchMannequinDoneSnack": "Done: {ok}/{total} mannequin photos generated ✓",
+  "@settingsBatchMannequinDoneSnack": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSectionData": "Data Management",
+  "settingsExportTitle": "Export Backup",
+  "settingsExportSub": "Save a backup file of your wardrobe",
+  "settingsExportError": "Backup error: {error}",
+  "@settingsExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImportTitle": "Import Backup",
+  "settingsImportSub": "Restore from a saved backup file",
+  "settingsImportBody": "Select a saved backup file to restore your wardrobe. Existing items are kept and new items are added.",
+  "settingsImportPick": "Choose File",
+  "settingsImportSuccess": "{count} items imported ✓",
+  "@settingsImportSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsImportEmpty": "No file selected or no data found",
+  "settingsImportError": "Import error: {error}",
+  "@settingsImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSectionAbout": "About",
+  "settingsVersion": "Version 1.0.0",
+  "settingsReplayOnboarding": "View Welcome Guide",
+  "settingsReplayOnboardingSub": "Revisit setup and style preferences",
+  "settingsAiConsentTitle": "AI Data Permission",
+  "settingsAiConsentSub": "Garment photos and style prompts are processed with Google Vertex AI (Gemini)",
+  "settingsPrivacyTitle": "Privacy",
+  "settingsPrivacySub": "Your wardrobe stays private and belongs only to you.",
+  "settingsSupportTitle": "Support & Contact",
+  "settingsDeleteAccount": "Delete My Account",
+  "settingsDeleteTitle": "Delete your account?",
+  "settingsDeleteBody": "This cannot be undone. All your clothing items, outfits, calendar entries, and uploaded photos will be permanently deleted.",
+  "settingsDeleteIosSubNote": "\n\nNote: If you have an active App Store subscription, cancel it separately in iPhone Settings → Apple Account → Subscriptions.",
+  "settingsDeleteStep2Title": "Final confirmation",
+  "settingsDeleteStep2Prompt": "Type DELETE below to confirm permanent deletion:",
+  "settingsDeleteStep2Word": "DELETE",
+  "settingsDeleteStep2Button": "Permanently Delete Account",
+  "settingsDeleteFailed": "Could not delete account: {error}",
+  "@settingsDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConsentTitle": "AI Data Permission",
+  "aiConsentIntro": "This feature securely sends your uploaded garment photos, style notes, and outfit requests to our third-party AI provider, Google Cloud Vertex AI (Gemini), in Europe (europe-west1).",
+  "aiConsentBullets": "• Your data is processed solely for tagging, studio touch-ups, mannequin looks, and outfit suggestions you request.\n• It is never used for advertising or general AI model training.\n• If you decline, you can continue using your closet, outfits, and calendar manually.\n• You can change this anytime under Settings → AI Data Permission.",
+  "aiConsentGrant": "Allow & Continue",
+  "reportButton": "Report Result",
+  "reportSheetTitle": "Report AI Result",
+  "reportSheetSub": "We'll review this output to improve AI quality and safety.",
+  "reportReason1": "Inappropriate or offensive content",
+  "reportReason2": "Distorted or unrealistic image",
+  "reportReason3": "Wrong style or category tag",
+  "reportReason4": "Other",
+  "reportDetailsLabel": "Details (optional)",
+  "reportDetailsHint": "Briefly describe the issue...",
+  "reportSubmit": "Submit Report",
+  "reportSubmitted": "Thanks — your feedback has been sent.",
+  "reportFailed": "Could not send report. Please try again.",
+  "auditTitle": "Tag Audit",
+  "auditEyebrowDone": "SMART AUDIT · COMPLETE",
+  "auditEyebrowSuggestions": "SMART AUDIT · {count} SUGGESTIONS",
+  "@auditEyebrowSuggestions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditEyebrowRemaining": "SMART AUDIT · {count} LEFT",
+  "@auditEyebrowRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditAppliedCount": "{count} fixes applied",
+  "@auditAppliedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditHint": "Review each suggestion and apply with one tap.",
+  "auditApplyAll": "Approve All",
+  "auditCurrentLabel": "CURRENT",
+  "auditSuggestedLabel": "SUGGESTED",
+  "auditUnspecified": "Not set",
+  "auditIgnore": "Ignore",
+  "auditUpdateFailed": "Could not update {name}: {error}",
+  "@auditUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "auditFieldSubCategory": "Subcategory",
+  "auditFieldFit": "Fit",
+  "auditFieldFabric": "Fabric",
+  "auditFieldSeason": "Season",
+  "auditFieldOccasion": "Occasion",
+  "auditFieldPattern": "Pattern",
+  "auditFieldDefault": "Tag",
+  "auditDoneTitle": "Audit complete",
+  "auditDoneApplied": "{count} tags updated",
+  "@auditDoneApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditDoneDismissed": "{count} ignored",
+  "@auditDoneDismissed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareError": "Share error: {error}",
+  "@shareError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shareThemeEspresso": "Espresso",
+  "shareThemeParchment": "Parchment",
+  "shareVoteEyebrow": "BUY OR PASS?  ·  FITTING ROOM",
+  "shareVotePlusOutfits": "+{count} LOOKS",
+  "@shareVotePlusOutfits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareVoteFallbackQuote": "How would {name} pair with your closet? You decide.",
+  "@shareVoteFallbackQuote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareVoteMatchesEyebrow": "MATCHES FROM MY CLOSET",
+  "shareOotdEyebrow": "OUTFIT OF THE DAY",
+  "shareOotdMeta": "{count} PIECES  ·  LOOKBOOK",
+  "@shareOotdMeta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareWrappedEyebrow": "MY CLOSET WRAPPED  ·  {year}",
+  "@shareWrappedEyebrow": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "shareWrappedFallbackTitle": "My Style Snapshot",
+  "shareWrappedTopCategory": "TOP CATEGORY",
+  "shareWrappedValue": "VALUE",
+  "shareWrappedColorDna": "COLOR DNA STRIP",
+  "shareWrappedCategoryRow": "{count} pcs · {pct}%",
+  "@shareWrappedCategoryRow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "shareMonthlyEyebrow": "OOTD JOURNAL  ·  {count} DAYS",
+  "@shareMonthlyEyebrow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonBack": "Back",
+  "commonMore": "More",
+  "commonUndo": "Undo",
+  "commonView": "View",
+  "commonOriginal": "Original",
+  "commonStudio": "Studio",
+  "commonUnselected": "None",
+  "commonNotes": "Notes",
+  "commonNotesOptional": "Notes (optional)",
+  "commonNotesHint": "Care tips, where you bought it, etc.",
+  "commonBrand": "Brand",
+  "commonPrice": "Price ({symbol})",
+  "@commonPrice": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "commonCategory": "Category",
+  "commonCategoryReq": "Category *",
+  "commonSubCategory": "Subcategory",
+  "commonFit": "Fit",
+  "commonFabric": "Fabric / Texture",
+  "commonPattern": "Pattern",
+  "commonColors": "Colors",
+  "commonFavorite": "Favorite",
+  "commonArchive": "Archive",
+  "commonUnarchive": "Unarchive",
+  "commonTodayUpper": "TODAY",
+  "commonNext": "Next",
+  "commonPrev": "Previous",
+  "commonCreate": "Create",
+  "commonSaveChanges": "Save Changes",
+  "commonNameReq": "Please enter a name",
+  "commonDeletedItem": "\"{name}\" deleted",
+  "@commonDeletedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSavedNamed": "\"{name}\" saved ✓",
+  "@commonSavedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSavedToOutfits": "\"{name}\" saved to outfits",
+  "@commonSavedToOutfits": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSaveError": "Save error: {error}",
+  "@commonSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "commonGoBack": "Go Back",
+  "commonUse": "Use",
+  "commonRetryShort": "Retry",
+  "commonRetryCredits": "Retry · {count} Credits",
+  "@commonRetryCredits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonSelect": "Select",
+  "commonSkipShort": "Pass",
+  "commonPickFile": "Choose File",
+  "commonLock": "Lock",
+  "commonLocked": "Locked",
+  "commonUnlock": "Unlock",
+  "commonMannequin": "Mannequin",
+  "commonMannequinView": "Try on Mannequin",
+  "commonMannequinViewCredits": "Mannequin · 2 Credits",
+  "commonHeadToToe": "Head to Toe",
+  "commonGrid": "Grid",
+  "commonAiStylist": "AI Stylist",
+  "commonReviewing": "Reviewing",
+  "commonLogWornToday": "Wore It Today",
+  "commonAddCategory": "Add New Category",
+  "commonCategoryName": "Category Name",
+  "commonCategoryHint": "e.g. Swimwear",
+  "commonPhotoChange": "Change Photo",
+  "commonStudioReady": "Studio photo ready",
+  "commonStudioError": "Studio photo error: {error}",
+  "@commonStudioError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "commonPickCameraTitle": "Take Photo",
+  "commonPickCameraSub": "Take a new garment photo",
+  "commonPickGalleryTitle": "Choose from Gallery",
+  "commonPickGallerySub": "Upload an existing photo",
+  "addItemTitle": "Add Piece",
+  "addItemToCloset": "Add to Closet",
+  "addItemLinkTitle": "Import from Product Link",
+  "addItemLinkHint": "Paste https://... product link",
+  "addItemFetching": "Fetching...",
+  "addItemFetch": "Fetch",
+  "addItemStudioPreparing": "Preparing studio photo...",
+  "addItemFilling": "Filling details...",
+  "addItemStudioAndAi": "Studio + AI Fill",
+  "addItemFillOnly": "AI Fill Only",
+  "addItemStudioOnly": "Studio Only",
+  "addItemAutoFillLeft": "{count} free AI auto-fills left this month · Manual adding is unlimited",
+  "@addItemAutoFillLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addItemAutoFillNone": "Free AI auto-fills used up · Manual adding is always unlimited",
+  "addItemEssentials": "Essential Details",
+  "addItemNameLabel": "Piece Name *",
+  "addItemNameHint": "e.g. Ecru Linen Shirt",
+  "addItemMoreDetails": "More Details",
+  "addItemDetailsFilled": "{count} filled",
+  "@addItemDetailsFilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addItemMoreDetailsSub": "Pattern, fit, fabric, season, brand, and price",
+  "addItemPriceHelperWishlist": "Adding a price helps calculate value score",
+  "addItemPurchaseDate": "Purchase Date",
+  "addItemTapToChange": "Tap to change",
+  "addItemOptional": "Optional",
+  "addItemSaveToCloset": "Add to Closet",
+  "addItemPickPhotoTitle": "Take or Choose a Photo",
+  "addItemPickPhotoSub": "Then clean up the background and auto-tag with one tap",
+  "addItemNeedPhoto": "Please add a photo",
+  "addItemBonusUnlocked": "You added your 3rd piece — +4 Welcome Credits unlocked!",
+  "addItemAddedWishlist": "Added to wishlist",
+  "addItemAddedCloset": "Added to your closet",
+  "addItemAiFilled": "AI filled the details",
+  "addItemAiError": "AI analysis error: {error}",
+  "@addItemAiError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "addItemNeedLink": "Please enter a product link",
+  "addItemFetchedNoPhoto": "Details imported — you can add the photo manually",
+  "addItemFetched": "Product details imported",
+  "addItemFetchError": "Import error: {error}",
+  "@addItemFetchError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "editItemTitle": "Edit Piece",
+  "editItemInCloset": "In My Closet",
+  "editItemGenerating": "Generating...",
+  "editItemMakeStudio": "Make Studio Photo",
+  "editItemDetails": "Details",
+  "editItemUpdated": "Piece updated",
+  "bulkTitle": "Bulk Photo Upload",
+  "bulkLockedTitle": "Unlocks with Ruella Plus",
+  "bulkLockedMsg": "Ruella Plus is required to upload and auto-tag multiple photos in a batch.",
+  "bulkStudioPreviewTitle": "Studio Credit Preview",
+  "bulkStudioPreviewBody": "{count} photos × 1 Credit = {count} Credits\nBalance: {balance} Credits",
+  "@bulkStudioPreviewBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkStudioStart": "Start with {count} Credits",
+  "@bulkStudioStart": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkStudioFirstN": "Apply Studio to First {count}",
+  "@bulkStudioFirstN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkContinueNoStudio": "Continue without Studio (0 Credits)",
+  "bulkStudioToggle": "Apply AI Studio Photo",
+  "bulkStudioSubUnlimited": "Converts each photo to a clean studio background",
+  "bulkStudioSubBalance": "1 Credit / photo · Balance: {balance} Credits",
+  "@bulkStudioSubBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkStudioSubDefault": "1 Credit / photo · Clean studio background",
+  "bulkPickMulti": "Select Multiple Photos",
+  "bulkPickMore": "Add More Photos",
+  "bulkEmptyTitle": "Fill your closet quickly",
+  "bulkEmptyMsg": "Pick multiple photos — I'll upload and tag each one so you just review and save",
+  "bulkNameLabel": "Name",
+  "bulkSaveAll": "Save All ({count})",
+  "@bulkSaveAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkSavedSnack": "{count} pieces added to your closet",
+  "@bulkSavedSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkStatusPending": "Queued...",
+  "bulkStatusUploading": "Uploading...",
+  "bulkStatusTouchUp": "Preparing studio...",
+  "bulkStatusTagging": "AI tagging...",
+  "bulkStatusReady": "Ready to save",
+  "bulkStatusSaved": "Added to closet",
+  "detailRailLabel": "RACK {current} / {total}",
+  "@detailRailLabel": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "detailHeader": "PIECE DETAIL",
+  "detailPrevPiece": "Previous piece",
+  "detailNextPiece": "Next piece",
+  "detailPurchased": "Mark Purchased",
+  "detailTryOutfits": "Try Outfits",
+  "detailArchived": "Moved to archive",
+  "detailUnarchived": "Removed from archive",
+  "detailMoveToClosetTitle": "Move to Closet",
+  "detailPurchasePriceLabel": "Purchase Price ({symbol})",
+  "@detailPurchasePriceLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "detailMoveBtn": "Move",
+  "detailMovedSnack": "Added to your closet — rated looks now appear in Outfits",
+  "detailZoom": "ZOOM",
+  "detailWearsUpper": "WEARS",
+  "detailPriceUpper": "PRICE",
+  "detailPerWearUpper": "PER WEAR",
+  "detailAmortiUpper": "VALUE PROGRESS",
+  "detailAmortiZero": "Calculated after first wear",
+  "detailAmortiDone": "Paid Off",
+  "detailAmortiPct": "{pct}% Paid Off",
+  "@detailAmortiPct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "detailBestMatchesUpper": "BEST MATCHES",
+  "detailDetailsUpper": "DETAILS",
+  "detailBrandUpper": "BRAND",
+  "detailFitUpper": "FIT",
+  "detailFabricUpper": "FABRIC",
+  "detailPatternUpper": "PATTERN",
+  "detailSeasonUpper": "SEASON",
+  "detailOccasionUpper": "OCCASION",
+  "detailNotesUpper": "NOTES",
+  "detailOutfitsWithPiece": "OUTFITS FEATURING THIS ({count})",
+  "@detailOutfitsWithPiece": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailWishlistUnlocks": "Unlocks {count}+ high-scoring looks",
+  "@detailWishlistUnlocks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailWishlistUnlocksSub": "Ready to rate compatible pairings from your closet",
+  "detailWorthBuyingUpper": "WORTH BUYING?",
+  "detailWearableOutfits": "Wearable Looks",
+  "detailAvgRating": "Avg. Rating",
+  "detailCostPerOutfit": "Per Look",
+  "detailVarietyScore": "Outfit Variety & Quality (60%)",
+  "detailPriceScore": "Price Efficiency (40%)",
+  "detailAddPriceHint": "Add a price to also calculate cost per outfit.",
+  "detailManualTryBtn": "Build Manual Try-On Outfit",
+  "detailRatedTryOutfits": "RATED TRY-ON OUTFITS ({count})",
+  "@detailRatedTryOutfits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailWornStamp": "WORN · {day} {month}",
+  "@detailWornStamp": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "detailPerWearShort": "{price}/wear",
+  "@detailPerWearShort": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "peekBuildOutfit": "Style This Piece",
+  "peekTryOutfit": "Build Try-On Look",
+  "peekStamp": "Stamp",
+  "peekUnfav": "Remove Favorite",
+  "peekFav": "Favorite",
+  "calWeekly": "Weekly",
+  "calMonthly": "Monthly",
+  "calEmptyDayTitle": "No outfit planned yet",
+  "calEmptyDaySub": "Pick a saved outfit or get a weather-smart idea",
+  "calPlan": "Plan",
+  "calGetSuggestion": "Suggest",
+  "calRecentWarn": "Recently worn: {name}",
+  "@calRecentWarn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calRemovePlan": "Remove plan",
+  "calPlanAnother": "Plan Another Outfit",
+  "calShareMonthly": "Share Monthly OOTD Poster",
+  "calNoMonthOutfits": "No logged outfits to share this month",
+  "calPlanOutfit": "Plan Outfit",
+  "calNoPlannedDay": "No outfit planned for this day",
+  "calDeletedOutfit": "Deleted outfit",
+  "calNeedOutfitFirst": "Create an outfit first",
+  "calPickForDate": "Pick an outfit for {date}",
+  "@calPickForDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calWornInDays": "Worn in last {days} days: {name}",
+  "@calWornInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calAddedToCalendar": "Added to calendar",
+  "createOutfitTitle": "Create Outfit",
+  "editOutfitTitle": "Edit Outfit",
+  "outfitPickAtLeast2": "Select at least 2 pieces below",
+  "outfitPickMin2": "Select at least 2 pieces",
+  "outfitLivePreviewSub": "Preview your look head to toe right here",
+  "outfitEmptySlot": "No pieces in this slot",
+  "outfitEmptyCat": "No pieces in this category",
+  "outfitNeedUnlocked": "Leave at least 1 unlocked piece to shuffle",
+  "outfitSaveTitle": "Save Outfit",
+  "outfitNameAiLabel": "Outfit Name (blank for AI naming)",
+  "outfitNameLabel": "Outfit Name",
+  "outfitNameHint": "e.g. Cream Monochrome Office",
+  "outfitRatingLabel": "Rating",
+  "outfitUpdated": "Outfit updated",
+  "outfitDefaultPrefix": "Outfit {day}/{month}",
+  "@outfitDefaultPrefix": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitScheduleCalendar": "Plan on Calendar",
+  "outfitContainsWishlist": "Includes Wishlist",
+  "outfitPickFolder": "Choose Folder",
+  "outfitRepeatAlert": "Worn in last {days} days: {names}",
+  "@outfitRepeatAlert": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitPiecesHeader": "Pieces ({count})",
+  "@outfitPiecesHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitShuffleUnlocked": "Shuffle Unlocked",
+  "outfitLockPiece": "Lock piece",
+  "outfitSwapPiece": "Swap piece",
+  "outfitWearLogged": "Wear count and calendar updated",
+  "outfitCritiqueTitle": "AI Stylist Note",
+  "outfitCritiqueError": "Could not get AI note: {error}",
+  "@outfitCritiqueError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitSwappedWith": "Swapped with {name}",
+  "@outfitSwappedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitSwappedPair": "Swapped {oldName} → {newName}",
+  "@outfitSwappedPair": {
+    "placeholders": {
+      "oldName": {
+        "type": "String"
+      },
+      "newName": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitScheduledDate": "Planned for {date}",
+  "@outfitScheduledDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitMoveFolderTitle": "Move to Folder",
+  "outfitFolderHint": "New folder name...",
+  "outfitRemoveFolder": "Remove from Folder",
+  "outfitSharePoster": "Share Outfit Poster",
+  "outfitShowCollageToggle": "Show Collage",
+  "reelTitle": "Outfit Mixer",
+  "reelEmptyTitle": "Need a few more pieces to mix",
+  "reelEmptyMsg": "Add at least one top and bottom, or a dress, to swipe and match looks here",
+  "reelDefaultName": "Studio Look",
+  "reelNameHint": "e.g. Everyday Relaxed",
+  "reelLiveHarmony": "Live Harmony",
+  "reelSwipeHint": "Swipe pieces left and right to see live harmony",
+  "reelSeparates": "Top + Bottom",
+  "reelNeedUnlockedSlot": "Leave at least one unlocked layer to shuffle",
+  "suggestTitleWishlist": "Wishlist Try-On",
+  "suggestTitleWeather": "What to Wear?",
+  "suggestTitlePinned": "Style with Piece",
+  "suggestTitleDefault": "Smart Suggest",
+  "suggestListView": "List View",
+  "suggestSwipeView": "Card Swipe View",
+  "suggestExcludedTitle": "Excluded Pieces",
+  "suggestExcludeTooltip": "Exclude Piece",
+  "suggestRainSafe": " • Rain-safe shoes selected",
+  "suggestWishlistHint": "Rate only the looks you'd actually wear",
+  "suggestPinnedLabel": "Pinned piece: {category}",
+  "@suggestPinnedLabel": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestNoAccessories": "No accessories",
+  "suggestModeBrute": "Full Search",
+  "suggestModeAnchor": "Anchor",
+  "suggestModeColor": "Color First",
+  "suggestFiltersBtn": "Filters",
+  "suggestFiltersTitle": "Suggestion Filters",
+  "suggestPiecesLabel": "Layers",
+  "suggestModeLabel": "Suggestion Mode",
+  "suggestRefreshBtn": "Refresh Suggestions",
+  "suggestAllShown": "All possible combinations shown",
+  "suggestGenerateBtn": "Generate Suggestions",
+  "suggestLoadMoreBtn": "More Suggestions",
+  "suggestEmptyMsg": "Choose your filters and we'll pull together ideas from your closet",
+  "suggestRoundDone": "You've seen this round",
+  "suggestAllReviewed": "All combinations reviewed",
+  "suggestFetchMore": "Load More",
+  "suggestGoPrev": "Go Back One",
+  "suggestCardCounter": "Card {index} / {total}",
+  "@suggestCardCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestRate4": "4★ Would Wear",
+  "suggestUnwearable": "Skip",
+  "suggestRemoveAll": "Remove All",
+  "suggestNoExcluded": "No excluded pieces",
+  "suggestPickExclude": "Choose Piece to Exclude",
+  "suggestExcludedSnack": "{name} excluded",
+  "@suggestExcludedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestRecentlyWorn": "Worn recently",
+  "suggestDefaultOutfit": "Smart Suggestion",
+  "suggestWishlistOutfit": "{name} Outfit",
+  "@suggestWishlistOutfit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "detailScoreBreakdown": "Score Breakdown",
+  "detailColorPalette": "Color Palette",
+  "detailCandidatePill": "Candidate",
+  "detailPickAlternative": "Choose alternative",
+  "detailAiEvalTitle": "AI Stylist Review",
+  "detailAiReviewing": "Stylist reviewing...",
+  "detailAiComment": "AI Stylist Note",
+  "scoreColorHarmony": "Color Harmony (OKLCH)",
+  "scoreProportion": "60-30-10 Proportion",
+  "scorePattern": "Pattern Balance",
+  "scoreFormality": "Formality & Setting",
+  "scoreSilhouette": "Silhouette / Fit",
+  "scoreFabric": "Fabric & Texture",
+  "scoreElongation": "Vertical Line Harmony",
+  "scoreSeason": "Season Affinity",
+  "scoreTaste": "Your Taste Match ({pct}% weight)",
+  "@scoreTaste": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceTitle": "Voice Stylist",
+  "voiceEnd": "End",
+  "voiceDefaultSummary": "Let's think through what to wear — tap the mic and tell me what's on your mind",
+  "voiceHint1": "Build a relaxed yet polished look for today's weather",
+  "voiceHint2": "Show my blue tops",
+  "voiceHint3": "Suggest outfits for my black trousers",
+  "voiceHint4": "Build a confident look for a work meeting",
+  "voiceHint5": "Style something I haven't worn lately",
+  "voiceListening": "Listening...",
+  "voiceTextHint": "Or type: \"swap shoes to black in the first one\"...",
+  "voiceEmptyTitle": "Shape Your Catalog by Voice",
+  "voiceEmptySub": "Each phrase updates the looks live; say \"thanks\" or \"done\" to end the session.",
+  "voiceBuildOutfit": "Style It",
+  "voicePlanToday": "Plan Today",
+  "voiceWebUnsupported": "Your browser doesn't support voice input — feel free to type below.",
+  "voiceDefaultOutfitTitle": "Voice Suggestion",
+  "voiceSessionEnded": "Session ended — have a great day!",
+  "voiceError": "Voice stylist error: {error}",
+  "@voiceError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceLoggedToday": "Added to today's calendar ✓",
+  "tripTitle": "Trip Capsule",
+  "tripDaysUpper": "DAYS",
+  "tripMixed": "Mixed",
+  "tripEmptyTitle": "Need a few more pieces for a capsule",
+  "tripEmptyMsg": "Add a few tops and bottoms or a dress to generate your packing plan automatically",
+  "tripSummaryUpper": "{count} PIECES  ·  {days} DAYS",
+  "@tripSummaryUpper": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tripReadyUpper": "{pct}% PACKED",
+  "@tripReadyUpper": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "tripTabPacking": "Packing List",
+  "tripTabDaily": "Daily Plan",
+  "tripDayUpper": "DAY {day}",
+  "@tripDayUpper": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "tripOutfitName": "Trip Day {day}",
+  "@tripOutfitName": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "recreateTitle": "Recreate a Look",
+  "recreateDefaultTitle": "Matched Outfit",
+  "recreateError": "Matching error: {error}",
+  "@recreateError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "recreateInspoTitle": "Inspiration Photo",
+  "recreateEmptyTitle": "Share a look you love",
+  "recreateEmptySub": "Pick from Pinterest, Instagram, or your gallery — we'll recreate the closest match from your closet",
+  "recreateMatching": "Finding the closest matches in your closet...",
+  "recreateMatchPct": "{pct}% match",
+  "@recreateMatchPct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "colorAiExtract": "AI Extract Colors",
+  "colorAiDone": "AI extracted color ratios ✓",
+  "colorAiError": "Color extraction error: {error}",
+  "@colorAiError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "colorAnalyzing": "Analyzing...",
+  "colorPickFromImage": "Pick from Photo",
+  "colorHideList": "Hide List",
+  "colorManualPick": "Pick Manually",
+  "colorCustom": "Custom Color",
+  "colorNameDialog": "Name This Color",
+  "colorNameLabel": "Color Name",
+  "colorNameHint": "e.g. Light Blue",
+  "colorAddNewDialog": "Add New Color",
+  "colorNameCoralHint": "e.g. Coral",
+  "colorPickHeading": "Choose Color",
+  "colorPickerTitle": "Pick Color from Photo",
+  "colorPickerHint": "Tap the photo to pick a color",
+  "patternAddNewDialog": "Add New Pattern",
+  "patternNameLabel": "Pattern Name",
+  "patternNameHint": "e.g. Paisley",
+  "mannequinTitle": "Mannequin Preview",
+  "mannequinDressing": "Dressing the mannequin...",
+  "mannequinWaitSub": "This may take a few seconds",
+  "mannequinFailed": "Could not generate",
+  "mannequinSaveHint": "If you approve, this image is saved as your outfit photo.",
+  "mannequinEphemeralHint": "This preview is temporary and is not saved to your closet.",
+  "mannequinMissingBytes": "Candidate photo data is missing",
+  "wearLogTitle": "What Did I Wear Today?",
+  "wearLogSavedTab": "Saved Outfits",
+  "wearLogQuickTab": "Quick Pick",
+  "wearLogNoSaved": "No saved outfits yet",
+  "wearLogPickPrompt": "Select pieces",
+  "wearLogSavePieces": "Log {count} pieces for today",
+  "@wearLogSavePieces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wearLogDailySaved": "Daily outfit logged ✓",
+  "wearLogOutfitName": "{day}/{month} Outfit",
+  "@wearLogOutfitName": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "swapTitle": "Alternatives for {name}",
+  "@swapTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "swapSub": "Best matches in {category}",
+  "@swapSub": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "swapEmpty": "No other matching pieces in this category",
+  "dnaAllColors": "ALL COLORS  ·  {count} COLORS",
+  "@dnaAllColors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dnaClear": "CLEAR",
+  "dnaHint": "TAP / DRAG"
+}

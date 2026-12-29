@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../services/legal_urls.dart';
 
 /// Explicit third-party AI data-sharing disclosure dialog.
@@ -51,7 +52,7 @@ class AiConsentDialog extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Yapay Zeka Veri İzni',
+                context.l10n.aiConsentTitle,
                 style: GardropTypography.editorial(
                   context,
                   fontSize: 20,
@@ -67,15 +68,12 @@ class AiConsentDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Bu özellik, yüklediğin kıyafet fotoğraflarını, stil notlarını ve kombin isteklerini üçüncü taraf yapay zeka sağlayıcısı olan Google Cloud Vertex AI (Gemini) servisine Avrupa (europe-west1) bölgesinde güvenli olarak iletir.',
+                context.l10n.aiConsentIntro,
                 style: tt.bodyMedium?.copyWith(height: 1.45),
               ),
               const SizedBox(height: 10),
               Text(
-                '• Verilerin yalnızca talep ettiğin etiketleme, stüdyo düzenleme, manken görseli ve kombin önerisi için işlenir.\n'
-                '• Reklam veya genel yapay zeka modeli eğitimi amacıyla kullanılmaz.\n'
-                '• İzin vermezsen dolap, kombin ve takvim özelliklerini manuel olarak kullanmaya devam edebilirsin.\n'
-                '• İznini dilediğin zaman Ayarlar → Yapay Zeka Veri İzni bölümünden kapatabilirsin.',
+                context.l10n.aiConsentBullets,
                 style: tt.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                   height: 1.48,
@@ -89,7 +87,7 @@ class AiConsentDialog extends StatelessWidget {
                 ),
                 onPressed: _openPrivacyPolicy,
                 icon: const Icon(LucideIcons.externalLink, size: 14),
-                label: const Text('Gizlilik Politikası'),
+                label: Text(context.l10n.commonPrivacyPolicy),
               ),
             ],
           ),
@@ -98,7 +96,7 @@ class AiConsentDialog extends StatelessWidget {
           TextButton(
             key: const ValueKey('ai_consent_decline_button'),
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(context.l10n.commonDismiss),
           ),
           FilledButton(
             key: const ValueKey('ai_consent_grant_button'),
@@ -107,7 +105,7 @@ class AiConsentDialog extends StatelessWidget {
               foregroundColor: cs.onSecondary,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('İzin Ver ve Devam Et'),
+            child: Text(context.l10n.aiConsentGrant),
           ),
         ],
       ),

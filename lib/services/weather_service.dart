@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import '../l10n/l10n_helper.dart';
 import 'storage_helper.dart' as storage;
 
 class DailyForecast {
@@ -44,24 +45,42 @@ class WeatherSnapshot {
     required this.needsOuterwear,
   });
 
-  /// Warm, natural Turkish stylist note suited to current weather.
+  /// Warm, natural stylist note suited to current weather.
   String get stylistNote {
     if (isRainy && tempC < 13) {
-      return 'Yağmurlu ve serin bir gün — suya dayanıklı bot ve uzun bir dış giyim iyi gider';
+      return AppLocale.pick(
+        'Yağmurlu ve serin bir gün — suya dayanıklı bot ve uzun bir dış giyim iyi gider',
+        'Rainy and cool out — waterproof boots and a long coat will treat you well',
+      );
     }
     if (isRainy) {
-      return 'Yağışlı bir gün, süetlerden kaçınıp trençkot veya ceketle çıkmak en rahatı';
+      return AppLocale.pick(
+        'Yağışlı bir gün, süetlerden kaçınıp trençkot veya ceketle çıkmak en rahatı',
+        'Wet weather today — skip the suede and reach for a trench or light jacket',
+      );
     }
     if (tempC < 10) {
-      return 'Hava oldukça soğuk, sıcak katmanlar ve kalın bir kaban günü';
+      return AppLocale.pick(
+        'Hava oldukça soğuk, sıcak katmanlar ve kalın bir kaban günü',
+        'Quite chilly out — a great day for warm layers and a substantial coat',
+      );
     }
     if (tempC < 17) {
-      return 'Biraz serin bir gün, ceket veya trençkotluk tam katman havası';
+      return AppLocale.pick(
+        'Biraz serin bir gün, ceket veya trençkotluk tam katman havası',
+        'A little crisp today — ideal layering weather for a blazer or trench',
+      );
     }
     if (tempC < 24) {
-      return 'Ilık ve ferah bir gün, hafif parçalar öne çıksın';
+      return AppLocale.pick(
+        'Ilık ve ferah bir gün, hafif parçalar öne çıksın',
+        'Mild and breezy today — let your lighter pieces take the lead',
+      );
     }
-    return 'Sıcak bir gün, nefes alan hafif kumaşlar seni rahat ettirir';
+    return AppLocale.pick(
+      'Sıcak bir gün, nefes alan hafif kumaşlar seni rahat ettirir',
+      'Warm day ahead — breathable, airy fabrics will keep you comfortable',
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -90,17 +109,45 @@ class WeatherService {
     }
   }
 
-  /// WMO hava kodunu Türkçe açıklama ve yağış bilgisine çevirir.
+  /// Translates a WMO weather code to a localized description and rain flag.
   static ({String text, bool isRainy}) describeWmoCode(int code) {
-    if (code == 0) return (text: 'Açık ve güneşli', isRainy: false);
-    if (code <= 3) return (text: 'Parçalı bulutlu', isRainy: false);
-    if (code == 45 || code == 48) return (text: 'Sisli', isRainy: false);
-    if (code >= 51 && code <= 67) return (text: 'Yağmurlu', isRainy: true);
-    if (code >= 71 && code <= 77) return (text: 'Karlı', isRainy: true);
-    if (code >= 80 && code <= 82) return (text: 'Sağanak yağışlı', isRainy: true);
-    if (code >= 85 && code <= 86) return (text: 'Kar yağışlı', isRainy: true);
-    if (code >= 95) return (text: 'Fırtınalı', isRainy: true);
-    return (text: 'Bulutlu', isRainy: false);
+    if (code == 0) {
+      return (
+        text: AppLocale.pick('Açık ve güneşli', 'Clear and sunny'),
+        isRainy: false,
+      );
+    }
+    if (code <= 3) {
+      return (
+        text: AppLocale.pick('Parçalı bulutlu', 'Partly cloudy'),
+        isRainy: false,
+      );
+    }
+    if (code == 45 || code == 48) {
+      return (text: AppLocale.pick('Sisli', 'Foggy'), isRainy: false);
+    }
+    if (code >= 51 && code <= 67) {
+      return (text: AppLocale.pick('Yağmurlu', 'Rainy'), isRainy: true);
+    }
+    if (code >= 71 && code <= 77) {
+      return (text: AppLocale.pick('Karlı', 'Snowy'), isRainy: true);
+    }
+    if (code >= 80 && code <= 82) {
+      return (
+        text: AppLocale.pick('Sağanak yağışlı', 'Rain showers'),
+        isRainy: true,
+      );
+    }
+    if (code >= 85 && code <= 86) {
+      return (
+        text: AppLocale.pick('Kar yağışlı', 'Snow showers'),
+        isRainy: true,
+      );
+    }
+    if (code >= 95) {
+      return (text: AppLocale.pick('Fırtınalı', 'Stormy'), isRainy: true);
+    }
+    return (text: AppLocale.pick('Bulutlu', 'Cloudy'), isRainy: false);
   }
 
   static String recommendSeasonForTemp(double tempC) {
@@ -116,7 +163,7 @@ class WeatherService {
 
     try {
       final geoUri = Uri.parse(
-        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=tr&format=json',
+        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=${AppLocale.languageCode}&format=json',
       );
       final geoResp = await http
           .get(geoUri)
@@ -180,7 +227,7 @@ class WeatherService {
 
     try {
       final geoUri = Uri.parse(
-        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=tr&format=json',
+        'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(targetCity)}&count=1&language=${AppLocale.languageCode}&format=json',
       );
       final geoResp = await http
           .get(geoUri)

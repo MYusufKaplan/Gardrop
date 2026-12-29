@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -104,7 +105,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kombin Oluştur'),
+        title: Text(context.l10n.createOutfitTitle),
         actions: [
           if (liveScore != null)
             Center(
@@ -137,7 +138,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
               onPressed: _selectedItemUids.length >= 2
                   ? () => _openSaveSheet(selectedItems)
                   : null,
-              child: const Text('Kaydet'),
+              child: Text(context.l10n.commonSave),
             ),
           ),
         ],
@@ -167,14 +168,14 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Aşağıdan en az 2 parça seç',
+                            context.l10n.outfitPickAtLeast2,
                             style: tt.titleSmall?.copyWith(
                               color: cs.onSurface,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Kombini baştan ayağa burada canlı önizleyelim',
+                            context.l10n.outfitLivePreviewSub,
                             style: tt.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -292,15 +293,15 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                                         LucideIcons.dices,
                                         size: 14,
                                       ),
-                                      label: const Text(
-                                        'Karıştır',
-                                        style: TextStyle(fontSize: 11.5),
+                                      label: Text(
+                                        context.l10n.commonShuffle,
+                                        style: const TextStyle(fontSize: 11.5),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   IconButton(
-                                    tooltip: 'Temizle',
+                                    tooltip: context.l10n.commonClear,
                                     visualDensity: VisualDensity.compact,
                                     onPressed: () => setState(() {
                                       _selectedItemUids.clear();
@@ -352,7 +353,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                                   ),
                                 )
                               : null,
-                          label: Text(cat),
+                          label: Text(context.locTaxonomy(cat)),
                           showCheckmark: false,
                           selected: _filterCategory == cat,
                           onSelected: (_) {
@@ -367,7 +368,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                       );
                     }),
                 ChoiceChip(
-                  label: const Text('Tümü'),
+                  label: Text(context.l10n.commonAll),
                   showCheckmark: false,
                   selected: _filterCategory == null,
                   onSelected: (_) => setState(() => _filterCategory = null),
@@ -382,7 +383,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
             child: filteredItems.isEmpty
                 ? Center(
                     child: Text(
-                      'Bu slotta kıyafet yok',
+                      context.l10n.outfitEmptySlot,
                       style: tt.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -491,8 +492,8 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
         .toList();
     if (unlocked.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Karıştırmak için en az 1 kilitsiz parça olmalı'),
+        SnackBar(
+          content: Text(context.l10n.outfitNeedUnlocked),
         ),
       );
       return;
@@ -554,15 +555,15 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Kombini Kaydet',
+                    ctx.l10n.outfitSaveTitle,
                     style: Theme.of(ctx).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Kombin Adı (boşsa AI isimlendirir)',
-                      hintText: 'ör. Krem Monokrom Ofis',
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.outfitNameAiLabel,
+                      hintText: ctx.l10n.outfitNameHint,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -571,17 +572,20 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: occ,
-                          decoration: const InputDecoration(
-                            labelText: 'Kullanım',
+                          decoration: InputDecoration(
+                            labelText: ctx.l10n.commonOccasion,
                           ),
                           isExpanded: true,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('Seçilmedi'),
+                              child: Text(ctx.l10n.commonUnselected),
                             ),
                             ...Occasions.all.map(
-                              (o) => DropdownMenuItem(value: o, child: Text(o)),
+                              (o) => DropdownMenuItem(
+                                value: o,
+                                child: Text(ctx.locTaxonomy(o)),
+                              ),
                             ),
                           ],
                           onChanged: (v) => setSheetState(() => occ = v),
@@ -591,17 +595,20 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: seas,
-                          decoration: const InputDecoration(
-                            labelText: 'Mevsim',
+                          decoration: InputDecoration(
+                            labelText: ctx.l10n.commonSeason,
                           ),
                           isExpanded: true,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('Seçilmedi'),
+                              child: Text(ctx.l10n.commonUnselected),
                             ),
                             ...Seasons.all.map(
-                              (s) => DropdownMenuItem(value: s, child: Text(s)),
+                              (s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(ctx.locTaxonomy(s)),
+                              ),
                             ),
                           ],
                           onChanged: (v) => setSheetState(() => seas = v),
@@ -614,7 +621,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                     Row(
                       children: [
                         Text(
-                          'Puan',
+                          ctx.l10n.outfitRatingLabel,
                           style: Theme.of(ctx).textTheme.titleSmall,
                         ),
                         const Spacer(),
@@ -644,8 +651,8 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Notlar (isteğe bağlı)',
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.commonNotesOptional,
                     ),
                     maxLines: 2,
                   ),
@@ -653,7 +660,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(ctx, true),
                     icon: const Icon(LucideIcons.save, size: 17),
-                    label: const Text('Kombini Kaydet'),
+                    label: Text(ctx.l10n.outfitSaveTitle),
                   ),
                 ],
               ),
@@ -682,7 +689,10 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
     final userProvidedName = _name.isNotEmpty;
     final name = userProvidedName
         ? _name
-        : 'Kombin ${DateTime.now().day}/${DateTime.now().month}';
+        : context.l10n.outfitDefaultPrefix(
+            DateTime.now().day,
+            DateTime.now().month,
+          );
 
     final provider = context.read<OutfitProvider>();
     final created = await provider.createOutfit(
@@ -700,9 +710,9 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
     if (mounted) {
       HapticFeedback.mediumImpact();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kombin kaydedildi')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.stylistOutfitSaved)),
+      );
       Navigator.pop(context);
     }
   }

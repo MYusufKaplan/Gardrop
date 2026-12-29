@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n_helper.dart';
 import '../../providers/billing_provider.dart';
 import '../../services/api_service.dart';
 import 'credit_packs_sheet.dart';
@@ -17,18 +18,18 @@ Future<bool> confirmCreditAction(
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('$credits Kredi Kullanılacak'),
+      title: Text(ctx.l10n.billingConfirmTitle(credits)),
       content: Text(
-        '$actionLabel${billing != null ? '\nMevcut bakiyen: ${billing.totalCredits} Kredi' : ''}',
+        '$actionLabel${billing != null ? '\n${ctx.l10n.billingConfirmBalance(billing.totalCredits)}' : ''}',
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Vazgeç'),
+          child: Text(ctx.l10n.commonDismiss),
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text('$credits Kredi ile Devam Et'),
+          child: Text(ctx.l10n.billingConfirmAction(credits)),
         ),
       ],
     ),
@@ -56,13 +57,13 @@ bool handleBillingException(BuildContext context, Object error) {
       return true;
     case BillingErrorKind.quotaExceeded:
       final msg = error.bucket == 'auto_fill'
-          ? 'Bu ayki ücretsiz AI doldurma hakkını kullandın · Manuel ekleme her zaman sınırsız.'
-          : 'Bu dönem için adil kullanım limitine ulaştın.';
+          ? context.l10n.billingQuotaAutoFill
+          : context.l10n.billingQuotaFairUse;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
           action: SnackBarAction(
-            label: 'Plus',
+            label: context.l10n.commonPlus,
             onPressed: () => showRuellaPlusSheet(context),
           ),
         ),
@@ -70,20 +71,12 @@ bool handleBillingException(BuildContext context, Object error) {
       return true;
     case BillingErrorKind.concurrentGeneration:
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Önceki görsel hazırlanıyor, birkaç saniye sonra tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.billingConcurrentError)),
       );
       return true;
     case BillingErrorKind.dailyBudgetExceeded:
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Stüdyo servisi geçici olarak yoğun, birazdan tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.billingDailyBudgetError)),
       );
       return true;
   }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/auth_provider.dart';
 import 'gardrop_theme.dart';
@@ -662,11 +663,12 @@ class ColorDnaEntry {
     return '${pct.round()}%';
   }
 
-  /// Turkish-formatted exact percentage (`3,9%` or `0,03%`).
-  String formatExactPct() {
+  /// Locale-formatted exact percentage (`3,9%` in TR, `3.9%` in EN).
+  String formatExactPct({bool? isEnglish}) {
+    final en = isEnglish ?? AppLocale.isEnglish;
     final pct = frac * 100.0;
     final str = pct >= 1.0 ? pct.toStringAsFixed(1) : pct.toStringAsFixed(2);
-    return '${str.replaceAll('.', ',')}%';
+    return en ? '$str%' : '${str.replaceAll('.', ',')}%';
   }
 }
 
@@ -1077,7 +1079,7 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            '${e.label} ${e.formatCompactPct()}',
+                            '${context.locColor(e.label)} ${e.formatCompactPct()}',
                             style: GardropTypography.eyebrow(
                               context,
                               fontSize: 9.5,
@@ -1104,7 +1106,7 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
             children: [
               Expanded(
                 child: Text(
-                  'TÜM RENKLER  ·  ${spectrum.length} RENK',
+                  context.l10n.dnaAllColors(spectrum.length),
                   style: GardropTypography.eyebrow(context, fontSize: 8.5),
                 ),
               ),
@@ -1113,7 +1115,9 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
                     ? () => setState(() => _selectedKey = null)
                     : null,
                 child: Text(
-                  _selectedKey != null ? 'TEMİZLE' : 'DOKUN / KAYDIR',
+                  _selectedKey != null
+                      ? context.l10n.dnaClear
+                      : context.l10n.dnaHint,
                   style: GardropTypography.eyebrow(
                     context,
                     fontSize: 8.5,
@@ -1131,7 +1135,8 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
               for (final e in spectrum)
                 Semantics(
                   button: true,
-                  label: '${e.label} ${e.formatExactPct()}',
+                  label:
+                      '${context.locColor(e.label)} ${e.formatExactPct(isEnglish: context.isEn)}',
                   child: GestureDetector(
                     onTap: () => _toggleKey(e.key),
                     child: AnimatedScale(
@@ -1174,7 +1179,9 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: GardropTypography.toUpperTr(inspected.label),
+                        text: context.isEn
+                            ? context.locColor(inspected.label).toUpperCase()
+                            : GardropTypography.toUpperTr(inspected.label),
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 9.5,
@@ -1186,7 +1193,7 @@ class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
                       ),
                       TextSpan(
                         text:
-                            '  ·  ${inspected.formatExactPct()}  ·  ${inspected.itemCount} PARÇA',
+                            '  ·  ${inspected.formatExactPct(isEnglish: context.isEn)}  ·  ${context.l10n.commonPiecesUpper(inspected.itemCount)}',
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 9.5,
@@ -1391,7 +1398,7 @@ class GardropSettingsAvatarButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: () => context.push('/settings'),
           child: Tooltip(
-            message: 'Ayarlar',
+            message: context.l10n.commonSettings,
             child: Container(
               width: 34,
               height: 34,

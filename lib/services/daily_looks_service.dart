@@ -1,3 +1,4 @@
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'outfit_suggestion_service.dart';
@@ -12,10 +13,10 @@ class DailyLookPick {
 
 /// Zero-API-cost daily 3-outfit weather-aware look generator with simple memory cache.
 class DailyLooksService {
-  static const _badges = [
-    '01 · GÜNÜN FAVORİSİ',
-    '02 · RAHAT & ŞIK',
-    '03 · ALTERNATİF',
+  static List<String> get _badges => [
+    AppLocale.pick('01 · GÜNÜN FAVORİSİ', '01 · TODAY’S FAVORITE'),
+    AppLocale.pick('02 · RAHAT & ŞIK', '02 · EASY & POLISHED'),
+    AppLocale.pick('03 · ALTERNATİF', '03 · ALTERNATIVE'),
   ];
 
   static String? _cachedKey;
@@ -39,7 +40,7 @@ class DailyLooksService {
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final tempBucket = weather == null ? 'none' : (weather.tempC / 3).round().toString();
     final cacheKey =
-        '$dateKey|$tempBucket|${ownedItems.length}|$hijabiMode|${recentlyWornUids.length}|${ratedOutfits.length}';
+        '$dateKey|${AppLocale.languageCode}|$tempBucket|${ownedItems.length}|$hijabiMode|${recentlyWornUids.length}|${ratedOutfits.length}';
 
     if (!forceRefresh && _cachedKey == cacheKey && _cachedPicks.isNotEmpty) {
       return _cachedPicks;

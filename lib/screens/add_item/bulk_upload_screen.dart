@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -40,7 +41,7 @@ class _UploadEntry {
   String? notes;
 
   _UploadEntry({required this.file}) {
-    nameController.text = 'Yeni Parça';
+    nameController.text = AppLocale.current.evalNewPieceDefault;
   }
 
   void dispose() => nameController.dispose();
@@ -89,12 +90,12 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Stüdyo Kredi Önizlemesi',
+                  sheetCtx.l10n.bulkStudioPreviewTitle,
                   style: GardropTypography.editorial(sheetCtx, fontSize: 22),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$photoCount fotoğraf × 1 Kredi = $photoCount Kredi\nBakiyen: $balance Kredi',
+                  sheetCtx.l10n.bulkStudioPreviewBody(photoCount, balance),
                   style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
@@ -105,7 +106,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                       foregroundColor: cs.onSecondary,
                     ),
                     onPressed: () => Navigator.of(sheetCtx).pop(photoCount),
-                    child: Text('$photoCount Kredi ile Başlat'),
+                    child: Text(sheetCtx.l10n.bulkStudioStart(photoCount)),
                   )
                 else ...[
                   if (balance > 0) ...[
@@ -115,7 +116,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                         foregroundColor: cs.onSecondary,
                       ),
                       onPressed: () => Navigator.of(sheetCtx).pop(balance),
-                      child: Text('İlk $balance Fotoğrafa Stüdyo Uygula'),
+                      child: Text(sheetCtx.l10n.bulkStudioFirstN(balance)),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -127,17 +128,17 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                         requiredCredits: photoCount,
                       );
                     },
-                    child: const Text('Kredi Paketi Al'),
+                    child: Text(sheetCtx.l10n.settingsBuyCredits),
                   ),
                 ],
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => Navigator.of(sheetCtx).pop(0),
-                  child: const Text('Stüdyosuz Devam Et (0 Kredi)'),
+                  child: Text(sheetCtx.l10n.bulkContinueNoStudio),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(sheetCtx).pop(null),
-                  child: const Text('Vazgeç'),
+                  child: Text(sheetCtx.l10n.commonDismiss),
                 ),
               ],
             ),
@@ -319,7 +320,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
       try {
         await wardrobe.addItem(
           name: entry.nameController.text.trim().isEmpty
-              ? 'Yeni Parça'
+              ? context.l10n.evalNewPieceDefault
               : entry.nameController.text.trim(),
           imagePath: entry.imagePath!,
           category: entry.category,
@@ -350,7 +351,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
     HapticFeedback.mediumImpact();
     setState(() => _isSaving = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$savedCount kıyafet dolabına eklendi')),
+      SnackBar(content: Text(context.l10n.bulkSavedSnack(savedCount))),
     );
     if (_entries.every((e) => e.status == _QueueStatus.saved)) {
       Navigator.pop(context);
@@ -368,13 +369,12 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
 
     if (billing != null && billing.isEnforced && !billing.isPlus) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Toplu Fotoğraf Ekle')),
+        appBar: AppBar(title: Text(context.l10n.bulkTitle)),
         body: GardropEmptyState(
           icon: LucideIcons.layers,
           iconColor: cs.secondary,
-          title: 'Ruella Plus ile açılır',
-          message:
-              'Birden fazla fotoğrafı sırayla yükleyip etiketlemek için Ruella Plus aboneliği gerekiyor.',
+          title: context.l10n.bulkLockedTitle,
+          message: context.l10n.bulkLockedMsg,
           primaryAction: FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: cs.secondary,
@@ -382,20 +382,20 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
             ),
             onPressed: () =>
                 showRuellaPlusSheet(context, highlightFeature: 'bulk_upload'),
-            child: const Text('Ruella Plus\'a Geç'),
+            child: Text(context.l10n.settingsUpgradePlus),
           ),
         ),
       );
     }
 
     final studioSubtitle = billing?.isUnlimited == true
-        ? 'Her fotoğrafı temiz stüdyo arka planına dönüştürür'
+        ? context.l10n.bulkStudioSubUnlimited
         : (billing != null
-            ? '1 Kredi / fotoğraf · Bakiyen: ${billing.totalCredits} Kredi'
-            : '1 Kredi / fotoğraf · Her fotoğrafı temiz stüdyo arka planına dönüştürür');
+            ? context.l10n.bulkStudioSubBalance(billing.totalCredits)
+            : context.l10n.bulkStudioSubDefault);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Toplu Fotoğraf Ekle')),
+      appBar: AppBar(title: Text(context.l10n.bulkTitle)),
       body: Column(
         children: [
           GardropSectionCard(
@@ -405,7 +405,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
             borderColor: cs.secondary.withValues(alpha: 0.28),
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('AI Stüdyo Fotoğrafı Uygula'),
+              title: Text(context.l10n.bulkStudioToggle),
               subtitle: Text(studioSubtitle),
               secondary: Icon(LucideIcons.wand2, color: cs.secondary),
               value: _applyTouchUp,
@@ -423,8 +423,8 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                 icon: const Icon(LucideIcons.layers, size: 17),
                 label: Text(
                   _entries.isEmpty
-                      ? 'Galeriden Çoklu Fotoğraf Seç'
-                      : 'Daha Fazla Fotoğraf Ekle',
+                      ? context.l10n.bulkPickMulti
+                      : context.l10n.bulkPickMore,
                 ),
               ),
             ),
@@ -435,9 +435,8 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                 ? GardropEmptyState(
                     icon: LucideIcons.layers,
                     iconColor: cs.secondary,
-                    title: 'Dolabını hızla dolduralım',
-                    message:
-                        'Birden fazla fotoğraf seç — sırayla yükleyip etiketleyeyim, sen sadece onaylayıp kaydet',
+                    title: context.l10n.bulkEmptyTitle,
+                    message: context.l10n.bulkEmptyMsg,
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -478,8 +477,8 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                                   TextField(
                                     controller: entry.nameController,
                                     enabled: entry.status == _QueueStatus.ready,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Ad',
+                                    decoration: InputDecoration(
+                                      labelText: context.l10n.bulkNameLabel,
                                       isDense: true,
                                     ),
                                   ),
@@ -489,15 +488,15 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                                         allowedCats.contains(entry.category)
                                         ? entry.category
                                         : allowedCats.first,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Kategori',
+                                    decoration: InputDecoration(
+                                      labelText: context.l10n.commonCategory,
                                       isDense: true,
                                     ),
                                     items: allowedCats
                                         .map(
                                           (c) => DropdownMenuItem(
                                             value: c,
-                                            child: Text(c),
+                                            child: Text(context.locTaxonomy(c)),
                                           ),
                                         )
                                         .toList(),
@@ -535,8 +534,8 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                                             const SizedBox(width: 4),
                                             Text(
                                               c.percentage != null
-                                                  ? '${c.name} %${c.percentage}'
-                                                  : c.name,
+                                                  ? '${context.locColor(c.name)} ${c.percentage}%'
+                                                  : context.locColor(c.name),
                                               style: const TextStyle(
                                                 fontSize: 11,
                                               ),
@@ -579,7 +578,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(LucideIcons.check, size: 17),
-                label: Text('Tümünü Kaydet ($readyCount)'),
+                label: Text(context.l10n.bulkSaveAll(readyCount)),
               ),
             )
           : null,
@@ -587,10 +586,11 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
   }
 
   Widget _statusBadge(_UploadEntry entry, ColorScheme cs) {
+    final l = context.l10n;
     switch (entry.status) {
       case _QueueStatus.pending:
         return Text(
-          'Sırada...',
+          l.bulkStatusPending,
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
         );
       case _QueueStatus.uploading:
@@ -602,7 +602,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
               child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
             ),
             const SizedBox(width: 6),
-            const Text('Yükleniyor...', style: TextStyle(fontSize: 12)),
+            Text(l.bulkStatusUploading, style: const TextStyle(fontSize: 12)),
           ],
         );
       case _QueueStatus.touchUp:
@@ -614,10 +614,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
               child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
             ),
             const SizedBox(width: 6),
-            const Text(
-              'Stüdyo hazırlanıyor...',
-              style: TextStyle(fontSize: 12),
-            ),
+            Text(l.bulkStatusTouchUp, style: const TextStyle(fontSize: 12)),
           ],
         );
       case _QueueStatus.tagging:
@@ -629,12 +626,12 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
               child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
             ),
             const SizedBox(width: 6),
-            const Text('AI etiketliyor...', style: TextStyle(fontSize: 12)),
+            Text(l.bulkStatusTagging, style: const TextStyle(fontSize: 12)),
           ],
         );
       case _QueueStatus.ready:
         return Text(
-          'Kayda hazır',
+          l.bulkStatusReady,
           style: TextStyle(
             color: GardropColors.success(context),
             fontWeight: FontWeight.w600,
@@ -643,7 +640,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
         );
       case _QueueStatus.saved:
         return Text(
-          'Dolabına eklendi',
+          l.bulkStatusSaved,
           style: TextStyle(
             color: cs.tertiary,
             fontWeight: FontWeight.w600,
@@ -652,7 +649,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
         );
       case _QueueStatus.error:
         return Text(
-          'Hata: ${entry.error ?? ''}',
+          l.commonErrorPrefix(entry.error ?? ''),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: cs.error, fontSize: 12),

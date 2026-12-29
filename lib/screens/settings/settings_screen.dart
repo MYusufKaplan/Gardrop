@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_components.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/auth_provider.dart';
@@ -51,14 +52,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         item.occasions.isEmpty;
   }
 
-  String _providerLabel(String? provider) {
+  String _providerLabel(BuildContext context, String? provider) {
     switch (provider) {
       case 'google.com':
-        return 'Google ile bağlı';
+        return context.l10n.settingsConnectedGoogle;
       case 'apple.com':
-        return 'Apple ile bağlı';
+        return context.l10n.settingsConnectedApple;
       default:
-        return 'Aktif oturum';
+        return context.l10n.settingsActiveSession;
     }
   }
 
@@ -100,21 +101,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final proceed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hesabını silmek istiyor musun?'),
+        title: Text(ctx.l10n.settingsDeleteTitle),
         content: Text(
           hasIosSubscriptionNote
-              ? 'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.\n\nNot: Aktif App Store aboneliğin varsa hesabını sildikten sonra iPhone Ayarlar → Apple Hesabı → Abonelikler bölümünden aboneliğini ayrıca iptal etmen gerekir.'
-              : 'Bu işlem geri alınamaz. Dolabındaki tüm kıyafetler, kombinler, takvim kayıtları ve yüklediğin tüm fotoğraflar kalıcı olarak silinir.',
+              ? '${ctx.l10n.settingsDeleteBody}${ctx.l10n.settingsDeleteIosSubNote}'
+              : ctx.l10n.settingsDeleteBody,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(ctx.l10n.commonDismiss),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: cs.error),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Devam Et'),
+            child: Text(ctx.l10n.commonContinue),
           ),
         ],
       ),
@@ -136,7 +137,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Hesap silinemedi: ${e.toString().replaceFirst('Exception: ', '')}',
+            context.l10n.settingsDeleteFailed(
+              e.toString().replaceFirst('Exception: ', ''),
+            ),
           ),
         ),
       );
@@ -156,16 +159,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : email.isNotEmpty
             ? email
             : provider == 'apple.com'
-                ? 'Apple Hesabı'
+                ? context.l10n.settingsAppleAccount
                 : (auth.username?.trim() ?? '');
     final subtitleParts = <String>[
       if (email.isNotEmpty && primaryLabel != email) email,
-      _providerLabel(provider),
+      _providerLabel(context, provider),
     ];
     final missingCount = wardrobe.allItems.where(_needsBackfill).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ayarlar')),
+      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -174,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          const _SectionHeader(title: 'Hesap'),
+          _SectionHeader(title: context.l10n.settingsSectionAccount),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -199,10 +202,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (auth.isAdmin) ...[
                   ListTile(
                     leading: Icon(LucideIcons.barChart2, color: cs.secondary),
-                    title: const Text('Yönetim Paneli (AI Maliyet)'),
-                    subtitle: const Text(
-                      'Kullanıcı bazlı AI kullanım ve maliyet takibi',
-                    ),
+                    title: Text(context.l10n.settingsAdminTitle),
+                    subtitle: Text(context.l10n.settingsAdminSub),
                     trailing: const Icon(LucideIcons.chevronRight, size: 16),
                     onTap: () => context.push('/admin'),
                   ),
@@ -210,8 +211,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
                 ListTile(
                   leading: const Icon(LucideIcons.logOut),
-                  title: const Text('Çıkış Yap'),
-                  subtitle: const Text('Oturumu kapat ve giriş ekranına dön'),
+                  title: Text(context.l10n.settingsSignOut),
+                  subtitle: Text(context.l10n.settingsSignOutSub),
                   onTap: () {
                     _resetAllDataProviders();
                     context.read<AuthProvider>().logout();
@@ -228,21 +229,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _SectionHeader(title: 'Üyelik'),
+                    _SectionHeader(title: context.l10n.settingsSectionMembership),
                     GardropSectionCard(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
                         leading: Icon(LucideIcons.crown, color: cs.secondary),
-                        title: const Row(
+                        title: Row(
                           children: [
-                            Text('Ruella Unlimited'),
-                            SizedBox(width: 8),
-                            PlusPill(label: 'Sınırsız'),
+                            const Text('Ruella Unlimited'),
+                            const SizedBox(width: 8),
+                            PlusPill(label: context.l10n.commonUnlimited),
                           ],
                         ),
-                        subtitle: const Text(
-                          'Tüm stüdyo, manken ve AI stilist özellikleri sınırsız',
-                        ),
+                        subtitle: Text(context.l10n.settingsUnlimitedSub),
                       ),
                     ),
                   ],
@@ -257,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _SectionHeader(title: 'Ruella Plus & Krediler'),
+                  _SectionHeader(title: context.l10n.settingsSectionBilling),
                   GardropSectionCard(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Column(
@@ -269,17 +268,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           title: Row(
                             children: [
-                              Text(isPlus ? 'Ruella Plus' : 'Ücretsiz Plan'),
+                              Text(
+                                isPlus
+                                    ? context.l10n.plusTitle
+                                    : context.l10n.settingsFreePlan,
+                              ),
                               if (isPlus) ...[
                                 const SizedBox(width: 8),
-                                const PlusPill(label: 'Aktif'),
+                                PlusPill(label: context.l10n.commonActive),
                               ],
                             ],
                           ),
                           subtitle: Text(
                             billing == null
-                                ? 'Plan ve kredi bilgisi'
-                                : 'Toplam $total Kredi · $monthly aylık · $pack paket',
+                                ? context.l10n.settingsPlanFallbackSub
+                                : context.l10n.settingsPlanCreditsSub(
+                                    total,
+                                    monthly,
+                                    pack,
+                                  ),
                           ),
                         ),
                         if (billing != null &&
@@ -291,19 +298,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               LucideIcons.gift,
                               color: cs.secondary,
                             ),
-                            title: const Text('Hoş Geldin Kredisi'),
+                            title: Text(
+                              context.l10n.settingsWelcomeCreditsTitle,
+                            ),
                             subtitle: Text(
-                              '$itemsNeeded parça daha eklediğinde +4 Hoş Geldin Kredisi açılır.',
+                              context.l10n.settingsWelcomeCreditsSub(
+                                itemsNeeded,
+                              ),
                             ),
                           ),
                         ],
                         const Divider(height: 1),
                         ListTile(
                           leading: const Icon(LucideIcons.plusCircle),
-                          title: const Text('Kredi Paketi Al'),
-                          subtitle: const Text(
-                            'Paket kredilerinin süresi dolmaz',
-                          ),
+                          title: Text(context.l10n.settingsBuyCredits),
+                          subtitle: Text(context.l10n.settingsBuyCreditsSub),
                           trailing: const Icon(
                             LucideIcons.chevronRight,
                             size: 16,
@@ -314,11 +323,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ListTile(
                           leading: const Icon(LucideIcons.crown),
                           title: Text(
-                            isPlus ? 'Plan Detayları' : 'Ruella Plus\'a Geç',
+                            isPlus
+                                ? context.l10n.settingsPlanDetails
+                                : context.l10n.settingsUpgradePlus,
                           ),
-                          subtitle: const Text(
-                            'Aylık 30 Kredi, Toplu Fotoğraf Ekle ve Stil DNA',
-                          ),
+                          subtitle: Text(context.l10n.settingsUpgradePlusSub),
                           trailing: const Icon(
                             LucideIcons.chevronRight,
                             size: 16,
@@ -328,12 +337,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Divider(height: 1),
                         ListTile(
                           leading: const Icon(LucideIcons.externalLink),
-                          title: const Text('Aboneliği Yönet'),
+                          title: Text(context.l10n.settingsManageSub),
                           subtitle: Text(
                             (!kIsWeb &&
                                     defaultTargetPlatform == TargetPlatform.iOS)
-                                ? 'App Store abonelik ayarlarına git'
-                                : 'Google Play abonelik ayarlarına git',
+                                ? context.l10n.settingsManageSubIos
+                                : context.l10n.settingsManageSubAndroid,
                           ),
                           trailing: const Icon(
                             LucideIcons.chevronRight,
@@ -349,7 +358,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Divider(height: 1),
                         ListTile(
                           leading: const Icon(LucideIcons.rotateCcw),
-                          title: const Text('Satın Alımları Geri Yükle'),
+                          title: Text(context.l10n.plusRestore),
                           onTap: () async {
                             final b = BillingProvider.maybeOf(
                               context,
@@ -357,9 +366,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             );
                             if (b == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    'Mağaza bağlantısı şu anda kurulamadı. Lütfen tekrar dene.',
+                                    context.l10n.commonStoreConnectError,
                                   ),
                                 ),
                               );
@@ -371,9 +380,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                             if (!b.isStoreConfigured) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    'Mağaza bağlantısı şu anda kurulamadı. Lütfen tekrar dene.',
+                                    context.l10n.commonStoreConnectError,
                                   ),
                                 ),
                               );
@@ -385,9 +394,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               SnackBar(
                                 content: Text(
                                   res.ok
-                                      ? 'Satın alımlar kontrol edildi.'
+                                      ? context.l10n.commonRestoreChecked
                                       : (res.message ??
-                                          'Satın alımlar geri yüklenemedi.'),
+                                          context.l10n.commonRestoreFailed),
                                 ),
                               ),
                             );
@@ -401,7 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
 
-          const _SectionHeader(title: 'Stil & Tercihler'),
+          _SectionHeader(title: context.l10n.settingsSectionPreferences),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -409,21 +418,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Builder(
                   builder: (context) {
                     final profile = context.watch<ProfileProvider>();
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.globe,
+                                color: cs.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      context.l10n.settingsLanguage,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                    Text(
+                                      context.l10n.settingsLanguageSub,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SegmentedButton<AppLanguageMode>(
+                            key: const ValueKey('language_mode_selector'),
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment(
+                                value: AppLanguageMode.system,
+                                label: Text(
+                                  context.l10n.settingsLanguageSystem,
+                                ),
+                              ),
+                              ButtonSegment(
+                                value: AppLanguageMode.tr,
+                                label: Text(context.l10n.settingsLanguageTr),
+                              ),
+                              ButtonSegment(
+                                value: AppLanguageMode.en,
+                                label: Text(context.l10n.settingsLanguageEn),
+                              ),
+                            ],
+                            selected: {profile.languageMode},
+                            onSelectionChanged: (s) =>
+                                profile.setLanguageMode(s.first),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
                     return ListTile(
                       leading: const Icon(LucideIcons.user),
-                      title: const Text('Stil Profili'),
+                      title: Text(context.l10n.settingsStyleProfile),
                       subtitle: Text(
                         profile.isMen
-                            ? 'Erkek (erkek manken, tesettür gizli)'
+                            ? context.l10n.settingsProfileMen
                             : profile.hijabiMode
-                                ? 'Kadın (kadın manken, tesettür açık)'
-                                : 'Kadın (kadın manken, tesettür kapalı)',
+                                ? context.l10n.settingsProfileWomenOn
+                                : context.l10n.settingsProfileWomenOff,
                       ),
                       trailing: SegmentedButton<String>(
                         showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: 'women', label: Text('Kadın')),
-                          ButtonSegment(value: 'men', label: Text('Erkek')),
+                        segments: [
+                          ButtonSegment(
+                            value: 'women',
+                            label: Text(context.l10n.commonWomen),
+                          ),
+                          ButtonSegment(
+                            value: 'men',
+                            label: Text(context.l10n.commonMen),
+                          ),
                         ],
                         selected: {profile.gender},
                         onSelectionChanged: (s) async {
@@ -433,7 +517,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Profil güncellenemedi: $e'),
+                                content: Text(
+                                  context.l10n.settingsProfileError('$e'),
+                                ),
                               ),
                             );
                           }
@@ -451,10 +537,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Divider(height: 1),
                         SwitchListTile(
                           secondary: const Icon(LucideIcons.sparkles),
-                          title: const Text('Tesettür Modu (Varsayılan)'),
-                          subtitle: const Text(
-                            'Kombin önerilerinde otomatik açık',
-                          ),
+                          title: Text(context.l10n.onboardingHijabiTitle),
+                          subtitle: Text(context.l10n.onboardingHijabiSub),
                           value: profile.hijabiMode,
                           onChanged: profile.setHijabiMode,
                         ),
@@ -467,9 +551,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   builder: (context) {
                     final profile = context.watch<ProfileProvider>();
                     final subtitle = switch (profile.paperToneMode) {
-                      PaperToneMode.auto => 'Otomatik (20:00 sonrası sıcak ton)',
-                      PaperToneMode.daylight => 'Gün Işığı (#FAF8F4)',
-                      PaperToneMode.candlelight => 'Akşam Işığı (#F5EFE6)',
+                      PaperToneMode.auto => context.l10n.settingsPaperAuto,
+                      PaperToneMode.daylight => context.l10n.settingsPaperDay,
+                      PaperToneMode.candlelight =>
+                        context.l10n.settingsPaperCandle,
                     };
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -488,7 +573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Kağıt Tonu',
+                                      context.l10n.settingsPaperTone,
                                       style: Theme.of(context).textTheme.bodyLarge,
                                     ),
                                     Text(
@@ -510,18 +595,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 10),
                           SegmentedButton<PaperToneMode>(
                             showSelectedIcon: false,
-                            segments: const [
+                            segments: [
                               ButtonSegment(
                                 value: PaperToneMode.auto,
-                                label: Text('Oto'),
+                                label: Text(context.l10n.commonAuto),
                               ),
                               ButtonSegment(
                                 value: PaperToneMode.daylight,
-                                label: Text('Gündüz'),
+                                label: Text(
+                                  context.l10n.settingsPaperDayShort,
+                                ),
                               ),
                               ButtonSegment(
                                 value: PaperToneMode.candlelight,
-                                label: Text('Akşam'),
+                                label: Text(
+                                  context.l10n.settingsPaperCandleShort,
+                                ),
                               ),
                             ],
                             selected: {profile.paperToneMode},
@@ -536,11 +625,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(LucideIcons.bell),
-                  title: const Text('Sabah Kombin Hatırlatıcısı'),
+                  title: Text(context.l10n.settingsMorningReminder),
                   subtitle: Text(
                     _reminderEnabled
-                        ? 'Her sabah ${ReminderService.formattedTime} — 3 hazır kombin'
-                        : 'Günün havasına göre sabah bildirimi al',
+                        ? context.l10n.settingsMorningReminderOn(
+                            ReminderService.formattedTime,
+                          )
+                        : context.l10n.settingsMorningReminderOff,
                   ),
                   value: _reminderEnabled,
                   onChanged: (v) async {
@@ -549,9 +640,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     setState(() => _reminderEnabled = v && ok);
                     if (v && !ok) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text(
-                            'Bildirim izni kapalı — Ayarlar uygulamasından Ruella bildirimlerini açabilirsin',
+                            this.context.l10n.settingsReminderPermDenied,
                           ),
                         ),
                       );
@@ -562,7 +653,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(LucideIcons.clock),
-                    title: const Text('Hatırlatma Saati'),
+                    title: Text(context.l10n.settingsReminderTime),
                     subtitle: Text(ReminderService.formattedTime),
                     trailing: const Icon(LucideIcons.chevronRight, size: 16),
                     onTap: () async {
@@ -587,7 +678,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.cloudSun),
-                  title: const Text('Hava Durumu Şehri'),
+                  title: Text(context.l10n.settingsWeatherCity),
                   subtitle: Text(WeatherService.getSavedCity()),
                   trailing: const Icon(LucideIcons.chevronRight, size: 16),
                   onTap: _editWeatherCity,
@@ -598,23 +689,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final cal = context.watch<CalendarProvider>();
                     return ListTile(
                       leading: const Icon(LucideIcons.repeat),
-                      title: const Text('Tekrar Giyim Uyarısı'),
+                      title: Text(context.l10n.settingsNoRepeatTitle),
                       subtitle: Text(
                         cal.noRepeatDays == 0
-                            ? 'Kapalı'
-                            : 'Son ${cal.noRepeatDays} günde giyilen ana parçalar',
+                            ? context.l10n.commonOff
+                            : context.l10n.settingsNoRepeatSub(
+                                cal.noRepeatDays,
+                              ),
                       ),
                       trailing: DropdownButton<int>(
                         value: [0, 3, 5, 7, 14].contains(cal.noRepeatDays)
                             ? cal.noRepeatDays
                             : 7,
                         underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 0, child: Text('Kapalı')),
-                          DropdownMenuItem(value: 3, child: Text('3 gün')),
-                          DropdownMenuItem(value: 5, child: Text('5 gün')),
-                          DropdownMenuItem(value: 7, child: Text('7 gün')),
-                          DropdownMenuItem(value: 14, child: Text('14 gün')),
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(context.l10n.commonOff),
+                          ),
+                          DropdownMenuItem(
+                            value: 3,
+                            child: Text(context.l10n.commonDaysLabel(3)),
+                          ),
+                          DropdownMenuItem(
+                            value: 5,
+                            child: Text(context.l10n.commonDaysLabel(5)),
+                          ),
+                          DropdownMenuItem(
+                            value: 7,
+                            child: Text(context.l10n.commonDaysLabel(7)),
+                          ),
+                          DropdownMenuItem(
+                            value: 14,
+                            child: Text(context.l10n.commonDaysLabel(14)),
+                          ),
                         ],
                         onChanged: (v) {
                           if (v != null) cal.setNoRepeatDays(v);
@@ -627,7 +735,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          const _SectionHeader(title: 'Akıllı Dolap Araçları'),
+          _SectionHeader(title: context.l10n.settingsSectionSmartTools),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -636,8 +744,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: Icon(LucideIcons.sparkles, color: cs.secondary),
                   title: Row(
                     children: [
-                      const Flexible(
-                        child: Text('Eksik Bilgileri AI ile Doldur'),
+                      Flexible(
+                        child: Text(context.l10n.settingsBackfillTitle),
                       ),
                       Builder(
                         builder: (ctx) {
@@ -655,8 +763,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   subtitle: Text(
                     missingCount == 0
-                        ? 'Tüm kıyafetlerin bilgileri tam'
-                        : '$missingCount kıyafette eksik alan var',
+                        ? context.l10n.settingsBackfillDone
+                        : context.l10n.settingsBackfillPending(missingCount),
                   ),
                   onTap: missingCount == 0
                       ? null
@@ -667,8 +775,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: Icon(LucideIcons.shieldAlert, color: cs.secondary),
                   title: Row(
                     children: [
-                      const Flexible(
-                        child: Text('Etiket Tutarlılık Denetimi'),
+                      Flexible(
+                        child: Text(context.l10n.settingsAuditTitle),
                       ),
                       Builder(
                         builder: (ctx) {
@@ -684,9 +792,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  subtitle: const Text(
-                    'Olası yanlış sezon, kumaş veya kesim etiketlerini gözden geçir',
-                  ),
+                  subtitle: Text(context.l10n.settingsAuditSub),
                   onTap: _runTagAudit,
                 ),
                 const Divider(height: 1),
@@ -708,8 +814,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: Icon(LucideIcons.shirt, color: cs.secondary),
                       title: Row(
                         children: [
-                          const Flexible(
-                            child: Text('Mankensiz Kombinlere Manken Üret'),
+                          Flexible(
+                            child: Text(
+                              context.l10n.settingsBatchMannequinTitle,
+                            ),
                           ),
                           if (b != null && !b.isPlus)
                             const Padding(
@@ -720,10 +828,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       subtitle: Text(
                         missingMannequins.isEmpty
-                            ? 'Tüm kayıtlı kombinlerin manken fotoğrafı hazır'
+                            ? context.l10n.settingsBatchMannequinDone
                             : (b?.isUnlimited == true
-                                ? '${missingMannequins.length} kombinde manken fotoğrafı eksik'
-                                : '${missingMannequins.length} kombinde manken fotoğrafı eksik · 2 Kredi/kombin'),
+                                ? context.l10n.settingsBatchMannequinMissing(
+                                    missingMannequins.length,
+                                  )
+                                : context.l10n.settingsBatchMannequinMissingCost(
+                                    missingMannequins.length,
+                                  )),
                       ),
                       onTap: missingMannequins.isEmpty
                           ? null
@@ -735,7 +847,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          const _SectionHeader(title: 'Veri Yönetimi'),
+          _SectionHeader(title: context.l10n.settingsSectionData),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -743,41 +855,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Builder(
                   builder: (tileCtx) => ListTile(
                     leading: const Icon(LucideIcons.upload),
-                    title: const Text('Yedeği Dışa Aktar'),
-                    subtitle: const Text('Dolabının yedeğini dosya olarak kaydet'),
+                    title: Text(context.l10n.settingsExportTitle),
+                    subtitle: Text(context.l10n.settingsExportSub),
                     onTap: () => _exportBackup(tileCtx),
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.download),
-                  title: const Text('Yedeği İçe Aktar'),
-                  subtitle: const Text(
-                    'Kaydedilmiş yedek dosyasından geri yükle',
-                  ),
+                  title: Text(context.l10n.settingsImportTitle),
+                  subtitle: Text(context.l10n.settingsImportSub),
                   onTap: _importBackup,
                 ),
               ],
             ),
           ),
 
-          const _SectionHeader(title: 'Hakkında'),
+          _SectionHeader(title: context.l10n.settingsSectionAbout),
           GardropSectionCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
-                const ListTile(
-                  leading: Icon(LucideIcons.info),
-                  title: Text('Ruella'),
-                  subtitle: Text('Sürüm 1.0.0'),
+                ListTile(
+                  leading: const Icon(LucideIcons.info),
+                  title: Text(context.l10n.appName),
+                  subtitle: Text(context.l10n.settingsVersion),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.compass),
-                  title: const Text('Karşılama Rehberini Gör'),
-                  subtitle: const Text(
-                    'İlk kurulum ve stil tercihleri tanıtımına dön',
-                  ),
+                  title: Text(context.l10n.settingsReplayOnboarding),
+                  subtitle: Text(context.l10n.settingsReplayOnboardingSub),
                   trailing: const Icon(LucideIcons.chevronRight, size: 16),
                   onTap: () => context.push('/welcome'),
                 ),
@@ -787,44 +895,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final profile = context.watch<ProfileProvider>();
                     return SwitchListTile(
                       secondary: Icon(LucideIcons.sparkles, color: cs.secondary),
-                      title: const Text('Yapay Zeka Veri İzni'),
-                      subtitle: const Text(
-                        'Kıyafet görselleri ve stil istekleri Google Vertex AI (Gemini) ile işlenir',
-                      ),
+                      title: Text(context.l10n.settingsAiConsentTitle),
+                      subtitle: Text(context.l10n.settingsAiConsentSub),
                       value: profile.aiConsentGranted,
                       onChanged: (v) => profile.setAiConsent(v),
                     );
                   },
                 ),
                 const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(LucideIcons.shieldCheck),
-                  title: Text('Gizlilik'),
-                  subtitle: Text(
-                    'Dolabın gizli tutulur ve yalnızca sana özeldir.',
-                  ),
+                ListTile(
+                  leading: const Icon(LucideIcons.shieldCheck),
+                  title: Text(context.l10n.settingsPrivacyTitle),
+                  subtitle: Text(context.l10n.settingsPrivacySub),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.mail),
-                  title: const Text('Destek & İletişim'),
+                  title: Text(context.l10n.settingsSupportTitle),
                   subtitle: const Text('engineermyusuf@gmail.com'),
                   trailing: const Icon(LucideIcons.externalLink, size: 16),
                   onTap: () => _openLegalUrl(
-                    'mailto:engineermyusuf@gmail.com?subject=Ruella%20Destek',
+                    'mailto:engineermyusuf@gmail.com?subject=Ruella%20Support',
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.shield),
-                  title: const Text('Gizlilik Politikası'),
+                  title: Text(context.l10n.commonPrivacyPolicy),
                   trailing: const Icon(LucideIcons.externalLink, size: 16),
                   onTap: () => _openLegalUrl(LegalUrls.privacyPolicy),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.fileText),
-                  title: const Text('Kullanım Koşulları'),
+                  title: Text(context.l10n.commonTermsOfService),
                   trailing: const Icon(LucideIcons.externalLink, size: 16),
                   onTap: () => _openLegalUrl(LegalUrls.termsOfService),
                 ),
@@ -851,7 +955,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: cs.onSurfaceVariant.withValues(alpha: 0.8),
               ),
               label: Text(
-                'Hesabımı Sil',
+                context.l10n.settingsDeleteAccount,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                   decoration: TextDecoration.underline,
@@ -874,7 +978,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Yedekleme hatası: $e')));
+      ).showSnackBar(
+        SnackBar(content: Text(context.l10n.settingsExportError('$e'))),
+      );
     }
   }
 
@@ -882,19 +988,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yedeği İçe Aktar'),
-        content: const Text(
-          'Kaydedilmiş bir yedek dosyası seçerek verilerini geri yükleyebilirsin. '
-          'Mevcut veriler korunur, yeni veriler eklenir.',
-        ),
+        title: Text(ctx.l10n.settingsImportTitle),
+        content: Text(ctx.l10n.settingsImportBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Dosya Seç'),
+            child: Text(ctx.l10n.settingsImportPick),
           ),
         ],
       ),
@@ -914,17 +1017,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('$count öğe içe aktarıldı ✓')));
+        ).showSnackBar(
+          SnackBar(content: Text(context.l10n.settingsImportSuccess(count))),
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Dosya seçilmedi veya veri bulunamadı')),
+          SnackBar(content: Text(context.l10n.settingsImportEmpty)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('İçe aktarma hatası: $e')));
+      ).showSnackBar(
+        SnackBar(content: Text(context.l10n.settingsImportError('$e'))),
+      );
     }
   }
 
@@ -935,24 +1042,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hava Durumu Şehri'),
+        title: Text(ctx.l10n.settingsWeatherCity),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Şehir adı',
-            hintText: 'ör. Istanbul, Ankara, Izmir',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.l10n.settingsCityLabel,
+            hintText: ctx.l10n.settingsCityHint,
+            border: const OutlineInputBorder(),
           ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Kaydet'),
+            child: Text(ctx.l10n.commonSave),
           ),
         ],
       ),
@@ -962,7 +1069,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       WeatherService.setSavedCity(result);
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Şehir "$result" olarak güncellendi ✓')),
+        SnackBar(content: Text(context.l10n.settingsCityUpdated(result))),
       );
     }
   }
@@ -971,21 +1078,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eksik Bilgileri Doldur'),
-        content: Text(
-          '$totalMissing kıyafetin fotoğrafları AI ile incelenip yalnızca boş bırakılmış alanlar '
-          '(kesim, kumaş, alt kategori, renk, desen, mevsim, kullanım) doldurulacak.\n\n'
-          'Halihazırda girilmiş bilgilerin üzerine yazılmaz.',
-        ),
+        title: Text(ctx.l10n.settingsBackfillDialogTitle),
+        content: Text(ctx.l10n.settingsBackfillDialogBody(totalMissing)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(LucideIcons.sparkles, size: 16),
-            label: const Text('Başlat'),
+            label: Text(ctx.l10n.commonStart),
           ),
         ],
       ),
@@ -993,17 +1096,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true || !mounted) return;
 
     final progressNotifier = ValueNotifier<String>(
-      '0 / $totalMissing kıyafet işleniyor...',
+      context.l10n.settingsBackfillProgress(0, totalMissing, 0),
     );
     bool cancelled = false;
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => PopScope(
+      builder: (dCtx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          title: const Text('AI Doldurma Devam Ediyor'),
+          title: Text(dCtx.l10n.settingsBackfillRunningTitle),
           content: ValueListenableBuilder<String>(
             valueListenable: progressNotifier,
             builder: (_, msg, _) => Row(
@@ -1022,9 +1125,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextButton(
               onPressed: () {
                 cancelled = true;
-                progressNotifier.value = 'Mevcut grup tamamlanınca durdurulacak...';
+                progressNotifier.value = dCtx.l10n.settingsBackfillStopping;
               },
-              child: const Text('Durdur'),
+              child: Text(dCtx.l10n.commonStop),
             ),
           ],
         ),
@@ -1053,8 +1156,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         totalUpdated += updated;
         totalProcessed += processed;
 
-        progressNotifier.value =
-            '$totalProcessed / $totalMissing kıyafet işlendi ($totalUpdated güncellendi)...';
+        progressNotifier.value = AppLocale.current.settingsBackfillProgress(
+          totalProcessed,
+          totalMissing,
+          totalUpdated,
+        );
 
         if (remaining <= 0 || processed == 0 || cancelled) break;
       }
@@ -1082,15 +1188,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     if (errorMsg != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata ($totalUpdated güncellendi): $errorMsg')),
+        SnackBar(
+          content: Text(
+            context.l10n.settingsBackfillPartialErr(totalUpdated, errorMsg),
+          ),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             cancelled
-                ? 'Durduruldu ($totalUpdated kıyafet güncellendi)'
-                : '$totalUpdated kıyafetin eksik bilgileri dolduruldu ✓',
+                ? context.l10n.settingsBackfillStopped(totalUpdated)
+                : context.l10n.settingsBackfillComplete(totalUpdated),
           ),
         ),
       );
@@ -1111,18 +1221,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Manken Fotoğrafları Oluştur'),
+          title: Text(ctx.l10n.settingsBatchMannequinUnlimitedTitle),
           content: Text(
-            '${targets.length} kombin için manken fotoğrafı oluşturulsun mu?',
+            ctx.l10n.settingsBatchMannequinUnlimitedBody(targets.length),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Vazgeç'),
+              child: Text(ctx.l10n.commonDismiss),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Başlat'),
+              child: Text(ctx.l10n.commonStart),
             ),
           ],
         ),
@@ -1136,25 +1246,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       runCount = await showDialog<int>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Toplu Manken Kredi Önizlemesi'),
+          title: Text(ctx.l10n.settingsBatchMannequinPreviewTitle),
           content: Text(
-            '${targets.length} kombin × 2 Kredi = $totalCost Kredi\n'
-            '${billing != null ? 'Bakiyen: $balance Kredi' : ''}',
+            '${ctx.l10n.settingsBatchMannequinPreviewBody(targets.length, totalCost)}\n'
+            '${billing != null ? ctx.l10n.settingsBatchMannequinBalance(balance) : ''}',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('Vazgeç'),
+              child: Text(ctx.l10n.commonDismiss),
             ),
             if (enforced && maxAffordable > 0 && maxAffordable < targets.length)
               FilledButton.tonal(
                 onPressed: () => Navigator.pop(ctx, maxAffordable),
-                child: Text('İlk $maxAffordable Kombini Üret'),
+                child: Text(
+                  ctx.l10n.settingsBatchMannequinFirstN(maxAffordable),
+                ),
               ),
             if (!enforced || balance >= totalCost)
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, targets.length),
-                child: Text('$totalCost Kredi ile Başlat'),
+                child: Text(ctx.l10n.settingsBatchMannequinStart(totalCost)),
               )
             else
               FilledButton(
@@ -1162,7 +1274,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Navigator.pop(ctx, null);
                   showCreditPacksSheet(context, requiredCredits: totalCost);
                 },
-                child: const Text('Kredi Paketi Al'),
+                child: Text(ctx.l10n.settingsBuyCredits),
               ),
           ],
         ),
@@ -1220,8 +1332,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SnackBar(
                     content: Text(
                       cancelled
-                          ? 'Durduruldu ($done/$total işlendi, $failed hata)'
-                          : 'Tamamlandı: ${done - failed}/$total manken fotoğrafı oluşturuldu ✓',
+                          ? context.l10n.settingsBatchMannequinStopped(
+                              done,
+                              total,
+                              failed,
+                            )
+                          : context.l10n.settingsBatchMannequinDoneSnack(
+                              done - failed,
+                              total,
+                            ),
                     ),
                   ),
                 );
@@ -1230,13 +1349,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           }
 
           return AlertDialog(
-            title: const Text('Manken Fotoğrafları Oluşturuluyor'),
+            title: Text(ctx.l10n.settingsBatchMannequinProgressTitle),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 LinearProgressIndicator(value: total > 0 ? done / total : null),
                 const SizedBox(height: 12),
-                Text('$done / $total kombin işlendi${failed > 0 ? ' ($failed hata)' : ''}'),
+                Text(
+                  '${ctx.l10n.settingsBatchMannequinProgress(done, total)}${failed > 0 ? ctx.l10n.settingsBatchMannequinFailedSuffix(failed) : ''}',
+                ),
               ],
             ),
             actions: [
@@ -1244,7 +1365,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: () {
                   cancelled = true;
                 },
-                child: const Text('Durdur'),
+                child: Text(ctx.l10n.commonStop),
               ),
             ],
           );
@@ -1257,12 +1378,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
+      builder: (dCtx) => AlertDialog(
         content: Row(
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Expanded(child: Text('Gardırop etiketleri denetleniyor...')),
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
+            Expanded(child: Text(dCtx.l10n.settingsAuditRunning)),
           ],
         ),
       ),
@@ -1291,7 +1412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Denetim hatası: $error')),
+        SnackBar(content: Text(context.l10n.settingsAuditError(error))),
       );
       return;
     }
@@ -1303,9 +1424,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (actionable.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tutarsız etiket bulunamadı, harika görünüyor ✓'),
-        ),
+        SnackBar(content: Text(context.l10n.settingsAuditClean)),
       );
       return;
     }
@@ -1327,7 +1446,7 @@ class _ConfirmDeleteStep2DialogState extends State<_ConfirmDeleteStep2Dialog> {
 
   bool get _matches {
     final v = _ctrl.text.trim().toUpperCase();
-    return v == 'SİL' || v == 'SIL';
+    return v == 'SİL' || v == 'SIL' || v == 'DELETE';
   }
 
   @override
@@ -1340,22 +1459,20 @@ class _ConfirmDeleteStep2DialogState extends State<_ConfirmDeleteStep2Dialog> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: const Text('Son onay'),
+      title: Text(context.l10n.settingsDeleteStep2Title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Kalıcı silme işlemini onaylamak için aşağıya SİL yaz:',
-          ),
+          Text(context.l10n.settingsDeleteStep2Prompt),
           const SizedBox(height: 12),
           TextField(
             controller: _ctrl,
             autofocus: true,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              hintText: 'SİL',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: context.l10n.settingsDeleteStep2Word,
+              border: const OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -1364,12 +1481,12 @@ class _ConfirmDeleteStep2DialogState extends State<_ConfirmDeleteStep2Dialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Vazgeç'),
+          child: Text(context.l10n.commonDismiss),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: cs.error),
           onPressed: _matches ? () => Navigator.of(context).pop(true) : null,
-          child: const Text('Hesabımı Kalıcı Olarak Sil'),
+          child: Text(context.l10n.settingsDeleteStep2Button),
         ),
       ],
     );

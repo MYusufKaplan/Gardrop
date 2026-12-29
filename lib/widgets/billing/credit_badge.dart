@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 
 /// Calm inline cost chip shown only on credit-consuming AI actions.
 class CreditCostPill extends StatelessWidget {
@@ -33,7 +34,7 @@ class CreditCostPill extends StatelessWidget {
         ),
       ),
       child: Text(
-        '$credits Kredi',
+        context.l10n.commonCredits(credits),
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w600,

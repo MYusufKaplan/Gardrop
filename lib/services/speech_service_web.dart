@@ -1,6 +1,8 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import '../l10n/l10n_helper.dart';
+
 JSObject? _activeRecognition;
 
 JSFunction? _getRecognitionCtor() {
@@ -30,7 +32,12 @@ void startSpeechRecognition({
 }) {
   final ctor = _getRecognitionCtor();
   if (ctor == null) {
-    onError('Tarayıcınız sesli komutları desteklemiyor (Chrome/Edge önerilir).');
+    onError(
+      AppLocale.pick(
+        'Tarayıcınız sesli komutları desteklemiyor (Chrome/Edge önerilir).',
+        'Your browser does not support voice commands (Chrome/Edge recommended).',
+      ),
+    );
     return;
   }
 
@@ -38,7 +45,10 @@ void startSpeechRecognition({
 
   try {
     final rec = ctor.callAsConstructor<JSObject>();
-    rec.setProperty('lang'.toJS, 'tr-TR'.toJS);
+    rec.setProperty(
+      'lang'.toJS,
+      (AppLocale.isEnglish ? 'en-US' : 'tr-TR').toJS,
+    );
     rec.setProperty('interimResults'.toJS, true.toJS);
     rec.setProperty('continuous'.toJS, false.toJS);
     rec.setProperty('maxAlternatives'.toJS, 1.toJS);
@@ -85,11 +95,26 @@ void startSpeechRecognition({
             (event.getProperty<JSString>('error'.toJS)).toDart;
         if (err == 'aborted') return;
         if (err == 'not-allowed') {
-          onError('Mikrofon izni reddedildi.');
+          onError(
+            AppLocale.pick(
+              'Mikrofon izni reddedildi.',
+              'Microphone permission was denied.',
+            ),
+          );
         } else if (err == 'no-speech') {
-          onError('Ses algılanamadı, tekrar deneyin.');
+          onError(
+            AppLocale.pick(
+              'Ses algılanamadı, tekrar deneyin.',
+              'No speech detected, please try again.',
+            ),
+          );
         } else {
-          onError('Ses tanıma hatası: $err');
+          onError(
+            AppLocale.pick(
+              'Ses tanıma hatası: $err',
+              'Speech recognition error: $err',
+            ),
+          );
         }
       }).toJS,
     );
@@ -108,7 +133,12 @@ void startSpeechRecognition({
     _activeRecognition = rec;
     rec.callMethod('start'.toJS);
   } catch (e) {
-    onError('Mikrofon başlatılamadı: $e');
+    onError(
+      AppLocale.pick(
+        'Mikrofon başlatılamadı: $e',
+        'Could not start microphone: $e',
+      ),
+    );
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -154,7 +155,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
               child: Center(
                 child: GardropFrostedIconButton(
                   icon: LucideIcons.arrowLeft,
-                  tooltip: 'Geri',
+                  tooltip: context.l10n.commonBack,
                   onPressed: () => Navigator.maybePop(context),
                 ),
               ),
@@ -166,12 +167,12 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                   child: Center(
                     child: GardropFrostedIconButton(
                       icon: LucideIcons.refreshCw,
-                      tooltip: 'Mankeni Yeniden Oluştur',
+                      tooltip: context.l10n.outfitsRegenMannequin,
                       onPressed: () async {
                         final ok = await confirmCreditAction(
                           context,
                           credits: 2,
-                          actionLabel: 'Manken fotoğrafı yeniden oluşturulacak.',
+                          actionLabel: context.l10n.outfitsRegenConfirm,
                         );
                         if (ok && mounted) _openMannequinDialog();
                       },
@@ -233,7 +234,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                           children: [
                             if (hasMannequin)
                               _HeroPill(
-                                label: 'Manken',
+                                label: context.l10n.commonMannequin,
                                 active: showingMannequin,
                                 onTap: () =>
                                     setState(() => _preferLayout = false),
@@ -245,14 +246,16 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                                               context,
                                             )?.isUnlimited ==
                                             true
-                                        ? 'Mankende Gör'
-                                        : 'Mankende Gör · 2 Kredi',
+                                        ? context.l10n.commonMannequinView
+                                        : context
+                                              .l10n
+                                              .commonMannequinViewCredits,
                                 icon: LucideIcons.shirt,
                                 active: false,
                                 onTap: _openMannequinDialog,
                               ),
                             _HeroPill(
-                              label: 'Baştan Ayağa',
+                              label: context.l10n.commonHeadToToe,
                               active: !showingMannequin &&
                                   _collageLayout ==
                                       OutfitCollageLayout.headToToe,
@@ -262,7 +265,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                               }),
                             ),
                             _HeroPill(
-                              label: 'Izgara',
+                              label: context.l10n.commonGrid,
                               active: !showingMannequin &&
                                   _collageLayout == OutfitCollageLayout.grid,
                               onTap: () => setState(() {
@@ -309,13 +312,17 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                         if (widget.occasion != null)
                           Chip(
                             avatar: const Icon(LucideIcons.calendar, size: 14),
-                            label: Text(widget.occasion!),
+                            label: Text(
+                              context.locTaxonomy(widget.occasion!),
+                            ),
                             visualDensity: VisualDensity.compact,
                           ),
                         if (widget.season != null)
                           Chip(
                             avatar: const Icon(LucideIcons.sun, size: 14),
-                            label: Text(widget.season!),
+                            label: Text(
+                              context.locTaxonomy(widget.season!),
+                            ),
                             visualDensity: VisualDensity.compact,
                           ),
                       ],
@@ -328,7 +335,10 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                   ],
 
                   const SizedBox(height: 18),
-                  Text('Parçalar (${_pieces.length})', style: tt.titleMedium),
+                  Text(
+                    context.l10n.outfitPiecesHeader(_pieces.length),
+                    style: tt.titleMedium,
+                  ),
                   const SizedBox(height: 10),
                   ..._pieces.map(
                     (item) => _ItemTile(
@@ -342,14 +352,14 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                   if (_breakdown != null) ...[
                     const SizedBox(height: 16),
                     GardropSectionCard(
-                      title: 'Puan Dağılımı',
+                      title: context.l10n.detailScoreBreakdown,
                       child: _BreakdownCard(breakdown: _breakdown!),
                     ),
                   ],
 
                   const SizedBox(height: 12),
                   GardropSectionCard(
-                    title: 'Renk Paleti',
+                    title: context.l10n.detailColorPalette,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -363,7 +373,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                             backgroundColor: v != null ? Color(v) : Colors.grey,
                             radius: 10,
                           ),
-                          label: Text(c.name),
+                          label: Text(context.locColor(c.name)),
                           visualDensity: VisualDensity.compact,
                         );
                       }).toList(),
@@ -400,14 +410,18 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                               size: 16,
                               color: cs.secondary,
                             ),
-                      label: Text(_isCritiquing ? 'İnceliyor' : 'AI Stilist'),
+                      label: Text(
+                        _isCritiquing
+                            ? context.l10n.commonReviewing
+                            : context.l10n.commonAiStylist,
+                      ),
                     )
                   : null,
               primary: showSaveAction
                   ? FilledButton.icon(
                       onPressed: () => _save(context),
                       icon: const Icon(LucideIcons.save, size: 17),
-                      label: const Text('Kombini Kaydet'),
+                      label: Text(context.l10n.outfitSaveTitle),
                     )
                   : FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
@@ -433,8 +447,8 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
                             ),
                       label: Text(
                         _isCritiquing
-                            ? 'Stilist inceliyor...'
-                            : 'AI Stilist Yorumu',
+                            ? context.l10n.detailAiReviewing
+                            : context.l10n.detailAiComment,
                       ),
                     ),
             )
@@ -471,7 +485,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
       color: cs.secondaryContainer.withValues(alpha: 0.35),
       borderColor: cs.secondary.withValues(alpha: 0.30),
       leading: Icon(LucideIcons.sparkles, size: 18, color: cs.secondary),
-      title: 'AI Stilist Değerlendirmesi',
+      title: context.l10n.detailAiEvalTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -533,7 +547,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
     } catch (e) {
       if (mounted && !handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI yorumu alınamadı: $e')),
+          SnackBar(content: Text(context.l10n.outfitCritiqueError('$e'))),
         );
       }
     } finally {
@@ -563,7 +577,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
     HapticFeedback.mediumImpact();
     final provider = context.read<OutfitProvider>();
     final created = await provider.createOutfit(
-      name: 'Akıllı Öneri',
+      name: context.l10n.suggestDefaultOutfit,
       clothingItemUids: _pieces.map((p) => p.uid).toList(),
       occasion: widget.occasion,
       season: widget.season,
@@ -572,9 +586,9 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
     provider.autoNameIfDefault(created, userProvidedName: false);
 
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kombin kaydedildi')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.stylistOutfitSaved)),
+      );
       Navigator.pop(context);
     }
   }
@@ -694,7 +708,7 @@ class _ItemTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          'Aday',
+                          context.l10n.detailCandidatePill,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -706,7 +720,7 @@ class _ItemTile extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  item.subCategory ?? item.category,
+                  context.locTaxonomy(item.subCategory ?? item.category),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
@@ -722,7 +736,7 @@ class _ItemTile extends StatelessWidget {
                       size: 17,
                       color: cs.onSurfaceVariant,
                     ),
-                    tooltip: 'Alternatif seç',
+                    tooltip: context.l10n.detailPickAlternative,
                     onPressed: onSwap,
                   )
                 : Icon(
@@ -775,20 +789,20 @@ class _BreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Column(
       children: [
-        _BreakdownRow(label: 'Renk Uyumu (OKLCH)', value: breakdown.colorHarmony),
-        _BreakdownRow(label: '60-30-10 Alan Oranı', value: breakdown.proportion),
-        _BreakdownRow(label: 'Desen Dengesi', value: breakdown.pattern),
-        _BreakdownRow(label: 'Resmiyet & Ortam', value: breakdown.formality),
-        _BreakdownRow(label: 'Silüet / Kesim', value: breakdown.silhouette),
-        _BreakdownRow(label: 'Kumaş & Doku', value: breakdown.fabric),
-        _BreakdownRow(label: 'Dikey Çizgi Uyumu', value: breakdown.elongation),
-        _BreakdownRow(label: 'Mevsim Uyumu', value: breakdown.seasonAffinity),
+        _BreakdownRow(label: l.scoreColorHarmony, value: breakdown.colorHarmony),
+        _BreakdownRow(label: l.scoreProportion, value: breakdown.proportion),
+        _BreakdownRow(label: l.scorePattern, value: breakdown.pattern),
+        _BreakdownRow(label: l.scoreFormality, value: breakdown.formality),
+        _BreakdownRow(label: l.scoreSilhouette, value: breakdown.silhouette),
+        _BreakdownRow(label: l.scoreFabric, value: breakdown.fabric),
+        _BreakdownRow(label: l.scoreElongation, value: breakdown.elongation),
+        _BreakdownRow(label: l.scoreSeason, value: breakdown.seasonAffinity),
         if (breakdown.tasteScore != null && breakdown.tasteAlpha > 0)
           _BreakdownRow(
-            label:
-                'Zevkinize Uyum (%${(breakdown.tasteAlpha * 100).round()} etki)',
+            label: l.scoreTaste((breakdown.tasteAlpha * 100).round()),
             value: breakdown.tasteScore!,
           ),
       ],

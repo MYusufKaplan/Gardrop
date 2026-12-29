@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/calendar_provider.dart';
@@ -38,7 +39,7 @@ class _CalendarTabState extends State<CalendarTab> {
   );
   List<DailyForecast> _weeklyForecast = const [];
 
-  static const _monthNames = [
+  static const _monthNamesTr = [
     'Ocak',
     'Şubat',
     'Mart',
@@ -53,7 +54,28 @@ class _CalendarTabState extends State<CalendarTab> {
     'Aralık',
   ];
 
-  static const _weekDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  static const _monthNamesEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static const _weekDaysTr = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  static const _weekDaysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  List<String> _months(BuildContext context) =>
+      context.isEn ? _monthNamesEn : _monthNamesTr;
+  List<String> _days(BuildContext context) =>
+      context.isEn ? _weekDaysEn : _weekDaysTr;
 
   @override
   void initState() {
@@ -117,15 +139,15 @@ class _CalendarTabState extends State<CalendarTab> {
         AtelierTabRow<_CalendarViewMode>(
           selected: _viewMode,
           onChanged: (v) => setState(() => _viewMode = v),
-          segments: const [
+          segments: [
             (
               value: _CalendarViewMode.weekly,
-              label: 'Haftalık',
+              label: context.l10n.calWeekly,
               count: null,
             ),
             (
               value: _CalendarViewMode.monthly,
-              label: 'Aylık',
+              label: context.l10n.calMonthly,
               count: null,
             ),
           ],
@@ -215,7 +237,7 @@ class _CalendarTabState extends State<CalendarTab> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        _weekDays[d.weekday - 1],
+                        _days(context)[d.weekday - 1],
                         style: tt.labelSmall?.copyWith(
                           color: selected
                               ? cs.onPrimary.withValues(alpha: 0.8)
@@ -292,7 +314,7 @@ class _CalendarTabState extends State<CalendarTab> {
                       children: [
                         if (isToday)
                           Text(
-                            'BUGÜN',
+                            context.l10n.commonTodayUpper,
                             style: tt.labelSmall?.copyWith(
                               color: cs.secondary,
                               fontWeight: FontWeight.w700,
@@ -300,7 +322,9 @@ class _CalendarTabState extends State<CalendarTab> {
                             ),
                           ),
                         Text(
-                          '${activeDate.day} ${_monthNames[activeDate.month - 1]}, ${_weekDays[activeDate.weekday - 1]}',
+                          context.isEn
+                              ? '${_days(context)[activeDate.weekday - 1]}, ${_months(context)[activeDate.month - 1]} ${activeDate.day}'
+                              : '${activeDate.day} ${_months(context)[activeDate.month - 1]}, ${_days(context)[activeDate.weekday - 1]}',
                           style: GardropTypography.editorial(
                             context,
                             fontSize: 20,
@@ -370,13 +394,13 @@ class _CalendarTabState extends State<CalendarTab> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Bu gün için henüz plan yok',
+                        context.l10n.calEmptyDayTitle,
                         style: tt.titleSmall,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Kayıtlı kombinlerinden seç ya da havaya göre öneri al',
+                        context.l10n.calEmptyDaySub,
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -390,7 +414,7 @@ class _CalendarTabState extends State<CalendarTab> {
                               onPressed: () =>
                                   _pickOutfitForDate(context, activeDate),
                               icon: const Icon(LucideIcons.plus, size: 16),
-                              label: const Text('Planla'),
+                              label: Text(context.l10n.calPlan),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -429,8 +453,8 @@ class _CalendarTabState extends State<CalendarTab> {
                                 );
                               },
                               icon: const Icon(LucideIcons.sparkles, size: 15),
-                              label: const Text(
-                                'Öneri Al',
+                              label: Text(
+                                context.l10n.calGetSuggestion,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -491,8 +515,9 @@ class _CalendarTabState extends State<CalendarTab> {
                                 const SizedBox(height: 3),
                                 Text(
                                   [
-                                    if (o.occasion != null) o.occasion!,
-                                    '${pieces.length} parça',
+                                    if (o.occasion != null)
+                                      context.locTaxonomy(o.occasion!),
+                                    context.l10n.commonPiecesCount(pieces.length),
                                   ].join(' • '),
                                   style: tt.bodySmall?.copyWith(
                                     color: cs.onSurfaceVariant,
@@ -512,7 +537,9 @@ class _CalendarTabState extends State<CalendarTab> {
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
-                                      'Yakında giyildi: ${repeated.first.name}',
+                                      context.l10n.calRecentWarn(
+                                        repeated.first.name,
+                                      ),
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         color: GardropColors.warning(context),
@@ -527,7 +554,7 @@ class _CalendarTabState extends State<CalendarTab> {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Planı kaldır',
+                            tooltip: context.l10n.calRemovePlan,
                             icon: Icon(
                               LucideIcons.trash2,
                               size: 17,
@@ -547,7 +574,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   child: OutlinedButton.icon(
                     onPressed: () => _pickOutfitForDate(context, activeDate),
                     icon: const Icon(LucideIcons.plus, size: 15),
-                    label: const Text('Bir Kombin Daha Planla'),
+                    label: Text(context.l10n.calPlanAnother),
                   ),
                 ),
               ],
@@ -604,7 +631,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   ),
                   Expanded(
                     child: Text(
-                      '${_monthNames[_focusedMonth.month - 1]} ${_focusedMonth.year}',
+                      '${_months(context)[_focusedMonth.month - 1]} ${_focusedMonth.year}',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
@@ -612,7 +639,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   IconButton(
                     icon: const Icon(LucideIcons.share2, size: 17),
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Aylık OOTD Posterini Paylaş',
+                    tooltip: context.l10n.calShareMonthly,
                     onPressed: () {
                       final monthEntries = <({int day, Outfit outfit, List<ClothingItem> pieces})>[];
                       for (var d = 1; d <= daysInMonth; d++) {
@@ -632,22 +659,20 @@ class _CalendarTabState extends State<CalendarTab> {
                       }
                       if (monthEntries.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Bu ayda paylaşılacak kayıtlı kombin yok',
-                            ),
+                          SnackBar(
+                            content: Text(context.l10n.calNoMonthOutfits),
                           ),
                         );
                         return;
                       }
                       showAtelierShareSheet(
                         context,
-                        title: 'Aylık OOTD Posterini Paylaş',
+                        title: context.l10n.calShareMonthly,
                         filePrefix: 'ruella_aylik',
                         initialTheme: AtelierPosterTheme.parchment,
                         cardBuilder: (theme, _) => MonthlyOotdShareCard(
                           monthLabel:
-                              '${_monthNames[_focusedMonth.month - 1]} ${_focusedMonth.year}',
+                              '${_months(context)[_focusedMonth.month - 1]} ${_focusedMonth.year}',
                           entries: monthEntries,
                           theme: theme,
                         ),
@@ -672,7 +697,7 @@ class _CalendarTabState extends State<CalendarTab> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
-                children: _weekDays
+                children: _days(context)
                     .map(
                       (d) => Expanded(
                         child: Center(
@@ -773,7 +798,9 @@ class _CalendarTabState extends State<CalendarTab> {
               child: Row(
                 children: [
                   Text(
-                    '${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]}',
+                    context.isEn
+                        ? '${_months(context)[_selectedDate.month - 1]} ${_selectedDate.day}'
+                        : '${_selectedDate.day} ${_months(context)[_selectedDate.month - 1]}',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const Spacer(),
@@ -781,7 +808,7 @@ class _CalendarTabState extends State<CalendarTab> {
                     onPressed: () =>
                         _pickOutfitForDate(context, _selectedDate),
                     icon: const Icon(LucideIcons.plus, size: 17),
-                    label: const Text('Kombin Planla'),
+                    label: Text(context.l10n.calPlanOutfit),
                   ),
                 ],
               ),
@@ -790,7 +817,7 @@ class _CalendarTabState extends State<CalendarTab> {
               child: selectedEntries.isEmpty
                   ? Center(
                       child: Text(
-                        'Bu gün için planlanmış kombin yok',
+                        context.l10n.calNoPlannedDay,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -809,7 +836,7 @@ class _CalendarTabState extends State<CalendarTab> {
                         final outfit = outfitMap[entry.outfitUid];
                         if (outfit == null) {
                           return ListTile(
-                            title: const Text('Silinmiş kombin'),
+                            title: Text(context.l10n.calDeletedOutfit),
                             trailing: IconButton(
                               icon: const Icon(LucideIcons.trash2, size: 18),
                               onPressed: () =>
@@ -850,7 +877,7 @@ class _CalendarTabState extends State<CalendarTab> {
                                     Text(
                                       [
                                         if (outfit.occasion != null)
-                                          outfit.occasion!,
+                                          context.locTaxonomy(outfit.occasion!),
                                         if (outfit.rating > 0)
                                           '${outfit.rating}/5 ★',
                                       ].join(' • '),
@@ -895,10 +922,14 @@ class _CalendarTabState extends State<CalendarTab> {
     );
     if (outfits.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Önce bir kombin oluşturmalısın')),
+        SnackBar(content: Text(context.l10n.calNeedOutfitFirst)),
       );
       return;
     }
+
+    final dateLabel = context.isEn
+        ? '${_months(context)[date.month - 1]} ${date.day}'
+        : '${date.day} ${_months(context)[date.month - 1]}';
 
     final picked = await showModalBottomSheet<Outfit>(
       context: context,
@@ -915,7 +946,7 @@ class _CalendarTabState extends State<CalendarTab> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
-                  '${date.day} ${_monthNames[date.month - 1]} için kombin seç',
+                  ctx.l10n.calPickForDate(dateLabel),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -957,7 +988,10 @@ class _CalendarTabState extends State<CalendarTab> {
                                 ),
                                 if (repeated.isNotEmpty)
                                   Text(
-                                    'Son ${calendarProvider.noRepeatDays} günde giyildi: ${repeated.first.name}',
+                                    ctx.l10n.calWornInDays(
+                                      calendarProvider.noRepeatDays,
+                                      repeated.first.name,
+                                    ),
                                     style: TextStyle(
                                       color: GardropColors.warning(context),
                                       fontSize: 11,
@@ -965,7 +999,7 @@ class _CalendarTabState extends State<CalendarTab> {
                                   )
                                 else if (o.occasion != null)
                                   Text(
-                                    o.occasion!,
+                                    ctx.locTaxonomy(o.occasion!),
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodySmall,
@@ -990,7 +1024,7 @@ class _CalendarTabState extends State<CalendarTab> {
       await calendarProvider.logOutfitForDate(date, picked.uid);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Takvime eklendi')),
+          SnackBar(content: Text(context.l10n.calAddedToCalendar)),
         );
       }
     }

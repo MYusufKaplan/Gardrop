@@ -67,9 +67,18 @@ class ApiService {
 
   static String? _customBaseUrl;
   static String? _authToken;
+  static String _languageCode = 'tr';
   static VoidCallback? onUnauthorized;
   static Future<String?> Function({bool forceRefresh})? tokenProvider;
   static Future<bool> Function({required bool isBackground})? aiConsentGate;
+
+  static void setLanguageCode(String code) {
+    _languageCode = code.toLowerCase().startsWith('en') ? 'en' : 'tr';
+  }
+
+  static String get languageCode => _languageCode;
+
+  static String _pick(String tr, String en) => _languageCode == 'en' ? en : tr;
 
   @visibleForTesting
   static http.Client? httpClient;
@@ -113,7 +122,9 @@ class ApiService {
   }
 
   static Map<String, String> authHeaders({bool jsonContent = false}) {
-    final headers = <String, String>{};
+    final headers = <String, String>{
+      'Accept-Language': _languageCode,
+    };
     if (jsonContent) {
       headers['Content-Type'] = 'application/json';
     }
@@ -249,11 +260,19 @@ class ApiService {
       final user = (data['user'] as String? ?? username).trim();
       final isAdmin = (data['isAdmin'] as bool?) ?? false;
       if (token.isEmpty) {
-        throw Exception('Sunucu oturum anahtarı döndürmedi');
+        throw Exception(
+          _pick(
+            'Sunucu oturum anahtarı döndürmedi',
+            'Server did not return a session token',
+          ),
+        );
       }
       return (user: user, token: token, isAdmin: isAdmin);
     }
-    String msg = 'Giriş başarısız (${response.statusCode})';
+    String msg = _pick(
+      'Giriş başarısız (${response.statusCode})',
+      'Sign-in failed (${response.statusCode})',
+    );
     try {
       final err = json.decode(response.body) as Map<String, dynamic>;
       if (err['error'] is String && (err['error'] as String).isNotEmpty) {
@@ -304,7 +323,10 @@ class ApiService {
     if (response.statusCode == 200) {
       return;
     }
-    String msg = 'Hesap silinemedi (${response.statusCode})';
+    String msg = _pick(
+      'Hesap silinemedi (${response.statusCode})',
+      'Account could not be deleted (${response.statusCode})',
+    );
     try {
       final err = json.decode(response.body);
       if (err is Map<String, dynamic> &&
@@ -338,15 +360,32 @@ class ApiService {
           return decoded;
         }
       } catch (_) {}
-      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+      throw Exception(
+        _pick(
+          'Sunucu henüz AI kullanım takibini desteklemiyor',
+          'Server does not support AI usage tracking yet',
+        ),
+      );
     }
     if (response.statusCode == 403) {
-      throw Exception('Yönetici yetkisi gerekli');
+      throw Exception(
+        _pick('Yönetici yetkisi gerekli', 'Admin access required'),
+      );
     }
     if (response.statusCode == 404) {
-      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+      throw Exception(
+        _pick(
+          'Sunucu henüz AI kullanım takibini desteklemiyor',
+          'Server does not support AI usage tracking yet',
+        ),
+      );
     }
-    throw Exception('AI kullanım verisi yüklenemedi (${response.statusCode})');
+    throw Exception(
+      _pick(
+        'AI kullanım verisi yüklenemedi (${response.statusCode})',
+        'Could not load AI usage data (${response.statusCode})',
+      ),
+    );
   }
 
   // ─── Clothing Items ───
@@ -612,7 +651,12 @@ class ApiService {
       }),
     );
     if (response.statusCode != 200 && response.statusCode != 201) {
-      throw Exception('Bildirim gönderilemedi (${response.statusCode})');
+      throw Exception(
+        _pick(
+          'Bildirim gönderilemedi (${response.statusCode})',
+          'Could not submit report (${response.statusCode})',
+        ),
+      );
     }
   }
 
@@ -633,13 +677,16 @@ class ApiService {
             kind: BillingErrorKind.insufficientCredits,
             requiredCredits: (decoded['required'] as num?)?.toInt(),
             balance: (decoded['balance'] as num?)?.toInt(),
-            message: 'Yetersiz kredi.',
+            message: _pick('Yetersiz kredi.', 'Not enough credits.'),
           );
         case 'plus_required':
           return BillingException(
             kind: BillingErrorKind.plusRequired,
             feature: decoded['feature'] as String?,
-            message: 'Bu özellik Ruella Plus ile açılır.',
+            message: _pick(
+              'Bu özellik Ruella Plus ile açılır.',
+              'This feature requires Ruella Plus.',
+            ),
           );
         case 'quota_exceeded':
           return BillingException(
@@ -647,17 +694,26 @@ class ApiService {
             bucket: decoded['bucket'] as String?,
             limit: (decoded['limit'] as num?)?.toInt(),
             resetsAt: decoded['resetsAt'] as String?,
-            message: 'Bu dönem için kullanım limitine ulaşıldı.',
+            message: _pick(
+              'Bu dönem için kullanım limitine ulaşıldı.',
+              'Usage limit reached for this period.',
+            ),
           );
         case 'concurrent_generation':
-          return const BillingException(
+          return BillingException(
             kind: BillingErrorKind.concurrentGeneration,
-            message: 'Önceki görsel hazırlanıyor, birazdan tekrar dene.',
+            message: _pick(
+              'Önceki görsel hazırlanıyor, birazdan tekrar dene.',
+              'Previous image is still generating — please try again shortly.',
+            ),
           );
         case 'daily_budget_exceeded':
-          return const BillingException(
+          return BillingException(
             kind: BillingErrorKind.dailyBudgetExceeded,
-            message: 'Stüdyo servisi geçici olarak yoğun.',
+            message: _pick(
+              'Stüdyo servisi geçici olarak yoğun.',
+              'Studio service is temporarily busy.',
+            ),
           );
         default:
           return null;
@@ -673,7 +729,12 @@ class ApiService {
         final decoded = json.decode(response.body);
         if (decoded is Map<String, dynamic> &&
             decoded['code'] == 'ai_consent_required') {
-          throw const AiConsentDeclinedException();
+          throw AiConsentDeclinedException(
+            _pick(
+              'Yapay zeka veri izni kapalı — Ayarlar ekranından dilediğin zaman açabilirsin.',
+              'AI data permission is off — you can turn it on anytime in Settings.',
+            ),
+          );
         }
       } catch (e) {
         if (e is AiConsentDeclinedException) rethrow;
@@ -712,7 +773,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Google Play doğrulaması başarısız (${response.statusCode})',
+          : _pick(
+              'Google Play doğrulaması başarısız (${response.statusCode})',
+              'Google Play verification failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -735,7 +799,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'App Store doğrulaması başarısız (${response.statusCode})',
+          : _pick(
+              'App Store doğrulaması başarısız (${response.statusCode})',
+              'App Store verification failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -761,7 +828,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Kombin eşleştirme başarısız (${response.statusCode})',
+          : _pick(
+              'Kombin eşleştirme başarısız (${response.statusCode})',
+              'Outfit recreation failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -785,7 +855,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Auto-tag başarısız (${response.statusCode})',
+          : _pick(
+              'Auto-tag başarısız (${response.statusCode})',
+              'Auto-tag failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -807,7 +880,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
+          : _pick(
+              'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
+              'Could not generate studio photo (${response.statusCode})',
+            ),
     );
   }
 
@@ -839,7 +915,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Manken fotoğrafı oluşturulamadı (${response.statusCode})',
+          : _pick(
+              'Manken fotoğrafı oluşturulamadı (${response.statusCode})',
+              'Could not generate mannequin look (${response.statusCode})',
+            ),
     );
   }
 
@@ -866,7 +945,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Renk analizi başarısız (${response.statusCode})',
+          : _pick(
+              'Renk analizi başarısız (${response.statusCode})',
+              'Color analysis failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -891,7 +973,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'AI yorumu alınamadı (${response.statusCode})',
+          : _pick(
+              'AI yorumu alınamadı (${response.statusCode})',
+              'Could not get AI critique (${response.statusCode})',
+            ),
     );
   }
 
@@ -916,7 +1001,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'AI sohbet hatası (${response.statusCode})',
+          : _pick(
+              'AI sohbet hatası (${response.statusCode})',
+              'AI chat error (${response.statusCode})',
+            ),
     );
   }
 
@@ -939,7 +1027,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Ürün çekilemedi (${response.statusCode})',
+          : _pick(
+              'Ürün çekilemedi (${response.statusCode})',
+              'Could not fetch product (${response.statusCode})',
+            ),
     );
   }
 
@@ -953,7 +1044,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Gardırop analizi başarısız (${response.statusCode})',
+          : _pick(
+              'Gardırop analizi başarısız (${response.statusCode})',
+              'Wardrobe analysis failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -973,7 +1067,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Toplu AI doldurma başarısız (${response.statusCode})',
+          : _pick(
+              'Toplu AI doldurma başarısız (${response.statusCode})',
+              'Bulk AI fill failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -996,7 +1093,12 @@ class ApiService {
       return (data['name'] as String?) ?? '';
     }
     _throwIfBillingError(response);
-    throw Exception('Kombin adlandırılamadı (${response.statusCode})');
+    throw Exception(
+      _pick(
+        'Kombin adlandırılamadı (${response.statusCode})',
+        'Could not name outfit (${response.statusCode})',
+      ),
+    );
   }
 
   static Future<Map<String, dynamic>> voiceSession({
@@ -1024,7 +1126,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Sesli stilist hatası (${response.statusCode})',
+          : _pick(
+              'Sesli stilist hatası (${response.statusCode})',
+              'Voice stylist error (${response.statusCode})',
+            ),
     );
   }
 
@@ -1038,7 +1143,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Stil DNA hatası (${response.statusCode})',
+          : _pick(
+              'Stil DNA hatası (${response.statusCode})',
+              'Style DNA error (${response.statusCode})',
+            ),
     );
   }
 
@@ -1052,7 +1160,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Denetim hatası (${response.statusCode})',
+          : _pick(
+              'Denetim hatası (${response.statusCode})',
+              'Audit error (${response.statusCode})',
+            ),
     );
   }
 
@@ -1066,7 +1177,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Klasörleme hatası (${response.statusCode})',
+          : _pick(
+              'Klasörleme hatası (${response.statusCode})',
+              'Folder organization error (${response.statusCode})',
+            ),
     );
   }
 
@@ -1108,7 +1222,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Değerlendirme başarısız (${response.statusCode})',
+          : _pick(
+              'Değerlendirme başarısız (${response.statusCode})',
+              'Evaluation failed (${response.statusCode})',
+            ),
     );
   }
 
@@ -1150,7 +1267,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
+          : _pick(
+              'Stüdyo fotoğrafı oluşturulamadı (${response.statusCode})',
+              'Could not generate studio photo (${response.statusCode})',
+            ),
     );
   }
 
@@ -1206,7 +1326,10 @@ class ApiService {
     throw Exception(
       response.body.isNotEmpty
           ? response.body
-          : 'Manken fotoğrafı oluşturulamadı (${response.statusCode})',
+          : _pick(
+              'Manken fotoğrafı oluşturulamadı (${response.statusCode})',
+              'Could not generate mannequin look (${response.statusCode})',
+            ),
     );
   }
 }

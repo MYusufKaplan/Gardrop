@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../firebase_options.dart';
+import '../l10n/l10n_helper.dart';
 import '../services/ai_consent_service.dart';
 import '../services/api_service.dart';
 import '../services/web_nav_helper.dart';
@@ -235,7 +236,12 @@ class AuthProvider extends ChangeNotifier {
       return ok;
     }
     if (!_firebaseReady) {
-      throw Exception('Firebase başlatılamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Firebase başlatılamadı.',
+          'Could not initialize Firebase.',
+        ),
+      );
     }
 
     await _applyServerUrl(serverUrl);
@@ -251,12 +257,22 @@ class AuthProvider extends ChangeNotifier {
     final userCred = await FirebaseAuth.instance.signInWithCredential(credential);
     final fbUser = userCred.user;
     if (fbUser == null) {
-      throw Exception('Google oturumu oluşturulamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Google oturumu oluşturulamadı.',
+          'Could not create Google session.',
+        ),
+      );
     }
 
     final idToken = await fbUser.getIdToken(true);
     if (idToken == null || idToken.trim().isEmpty) {
-      throw Exception('Oturum belirteci alınamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Oturum belirteci alınamadı.',
+          'Could not retrieve session token.',
+        ),
+      );
     }
 
     ApiService.setAuthToken(idToken);
@@ -293,7 +309,12 @@ class AuthProvider extends ChangeNotifier {
       return ok;
     }
     if (!_firebaseReady) {
-      throw Exception('Firebase başlatılamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Firebase başlatılamadı.',
+          'Could not initialize Firebase.',
+        ),
+      );
     }
 
     await _applyServerUrl(serverUrl);
@@ -326,7 +347,12 @@ class AuthProvider extends ChangeNotifier {
         await FirebaseAuth.instance.signInWithCredential(oauthCredential);
     final fbUser = userCred.user;
     if (fbUser == null) {
-      throw Exception('Apple oturumu oluşturulamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Apple oturumu oluşturulamadı.',
+          'Could not create Apple session.',
+        ),
+      );
     }
 
     // Apple only provides the user's full name on the very first authorization.
@@ -340,7 +366,12 @@ class AuthProvider extends ChangeNotifier {
 
     final idToken = await fbUser.getIdToken(true);
     if (idToken == null || idToken.trim().isEmpty) {
-      throw Exception('Oturum belirteci alınamadı.');
+      throw Exception(
+        AppLocale.pick(
+          'Oturum belirteci alınamadı.',
+          'Could not retrieve session token.',
+        ),
+      );
     }
 
     ApiService.setAuthToken(idToken);
@@ -378,7 +409,12 @@ class AuthProvider extends ChangeNotifier {
         );
       } on SignInWithAppleAuthorizationException catch (e) {
         if (e.code == AuthorizationErrorCode.canceled) {
-          throw Exception('Apple doğrulaması iptal edildi; hesap silinmedi.');
+          throw Exception(
+            AppLocale.pick(
+              'Apple doğrulaması iptal edildi; hesap silinmedi.',
+              'Apple verification cancelled; account was not deleted.',
+            ),
+          );
         }
         rethrow;
       }

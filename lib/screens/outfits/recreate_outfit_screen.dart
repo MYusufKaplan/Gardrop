@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -89,7 +90,8 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
         if (pieces.length < 2) continue;
         parsed.add(
           _RecreatedOutfit(
-            title: (raw['title'] as String?) ?? 'Eşleşen Kombin',
+            title:
+                (raw['title'] as String?) ?? context.l10n.recreateDefaultTitle,
             reason: (raw['reason'] as String?) ?? '',
             matchPercent: (raw['matchPercent'] as num?)?.toInt() ?? 0,
             pieces: pieces,
@@ -110,7 +112,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Eşleştirme hatası: $e')),
+        SnackBar(content: Text(context.l10n.recreateError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -129,7 +131,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
     if (!mounted) return;
     setState(() => r.saved = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${created.name}" kaydedildi ✓')),
+      SnackBar(content: Text(context.l10n.commonSavedNamed(created.name))),
     );
   }
 
@@ -146,13 +148,13 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fotoğraftan Kombin Kur'),
+        title: Text(context.l10n.recreateTitle),
         actions: [
           if (!isMen)
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilterChip(
-                label: const Text('Tesettür'),
+                label: Text(context.l10n.commonHijabi),
                 selected: _hijabiMode,
                 onSelected: (v) {
                   setState(() => _hijabiMode = v);
@@ -190,7 +192,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'İlham Görseli',
+                          context.l10n.recreateInspoTitle,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         if (_summary != null && _summary!.isNotEmpty) ...[
@@ -208,7 +210,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                   ),
                   TextButton(
                     onPressed: _loading ? null : _pickAndAnalyze,
-                    child: const Text('Değiştir'),
+                    child: Text(context.l10n.commonChange),
                   ),
                 ],
               ),
@@ -236,7 +238,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                               right: 4,
                               child: GardropFrostedIconButton(
                                 icon: LucideIcons.camera,
-                                tooltip: 'Değiştir',
+                                tooltip: context.l10n.commonChange,
                                 onPressed: _loading ? null : _pickAndAnalyze,
                               ),
                             ),
@@ -260,12 +262,12 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Beğendiğin bir kombini paylaş',
+                              context.l10n.recreateEmptyTitle,
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Pinterest, Instagram ya da galeriden seç — dolabındaki parçalarla en yakın halini birlikte kuralım',
+                              context.l10n.recreateEmptySub,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: cs.onSurfaceVariant),
@@ -279,7 +281,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
             const SizedBox(height: 24),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 10),
-            const Center(child: Text('Dolabındaki en yakın parçaları eşleştiriyorum...')),
+            Center(child: Text(context.l10n.recreateMatching)),
           ],
           if (_summary != null && _summary!.isNotEmpty && _results.isEmpty) ...[
             const SizedBox(height: 16),
@@ -355,7 +357,9 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
-                                    '%${r.matchPercent} benzer',
+                                    context.l10n.recreateMatchPct(
+                                      r.matchPercent,
+                                    ),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10,
@@ -409,7 +413,9 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
                                     size: 14,
                                   ),
                                   label: Text(
-                                    r.saved ? 'Kaydedildi' : 'Kaydet',
+                                    r.saved
+                                        ? context.l10n.commonSaved
+                                        : context.l10n.commonSave,
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ),

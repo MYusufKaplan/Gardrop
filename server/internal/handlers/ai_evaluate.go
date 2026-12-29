@@ -317,15 +317,20 @@ func (h *Handler) AIEvaluateAddition(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	lang := requestLang(r)
 	if len(owned) < 2 {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(evaluateAdditionResponse{
 			IsClothingItem: true,
-			Verdict:        "Yetersiz Gardırop",
+			Verdict:        aiMsg(lang, "Yetersiz Gardırop", "Need More Pieces"),
 			FitScore:       0,
-			Summary:        "Gardırobunda henüz yeterli parça yok. Değerlendirme için en az 2 kıyafet eklemelisin.",
-			Pros:           make([]string, 0),
-			Cons:           make([]string, 0),
+			Summary: aiMsg(
+				lang,
+				"Gardırobunda henüz yeterli parça yok. Değerlendirme için en az 2 kıyafet eklemelisin.",
+				"Your wardrobe doesn't have enough pieces yet. Add at least 2 items to run a fit check.",
+			),
+			Pros:             make([]string, 0),
+			Cons:             make([]string, 0),
 			SimilarOwnedUids: make([]string, 0),
 			SuggestedOutfits: make([]evaluatedOutfitDTO, 0),
 		})
@@ -388,8 +393,12 @@ func (h *Handler) AIEvaluateAddition(w http.ResponseWriter, r *http.Request) {
 		seasonNote = seasonHint
 	}
 
-	sysPrompt := `Sen dürüst, keskin gözlü ve yapıcı bir kişisel moda stilisti ve kapsül gardırop danışmanısın. Türkçe konuş ve SADECE geçerli JSON döndür.
-` + gardropVoicePrompt + `
+	verdictOptions := `"Kesinlikle Al | İyi Eklenir | Düşünülebilir | Gereksiz / Tekrar"`
+	if lang == "en" {
+		verdictOptions = `"Definitely Buy | Good Addition | Worth Considering | Skip / Duplicate"`
+	}
+	sysPrompt := `Sen dürüst, keskin gözlü ve yapıcı bir kişisel moda stilisti ve kapsül gardırop danışmanısın. SADECE geçerli JSON döndür.
+` + gardropVoiceFor(lang) + `
 Kullanıcı satın almayı düşündüğü bir parçanın fotoğrafını gönderdi. Görevin:
 1. Fotoğraftaki parçayı analiz edip gardırop taksonomisine uygun etiketlerini çıkar (isClothingItem=false ise uyarı yaz, kıyafet/aksesuar değilse uydurma kombin üretme).
    - Eğer fotoğraf tam bir kombin içeriyorsa ana hedef parçayı değerlendir ve hangisini seçtiğini warning alanında belirt.
@@ -401,8 +410,8 @@ Kullanıcı satın almayı düşündüğü bir parçanın fotoğrafını gönder
    - Kombin gövdesi tam olmalı: aday+pieceIds birlikte (1 Üst + 1 Alt) veya (1 Elbise) + mümkünse 1 Ayakkabı (+ gerekirse Dış Giyim/Çanta/Eşarp) oluşturmalı. Uyumluysa 1-2 Aksesuar da ekle (zorunlu değil ama önerilir; aday Aksesuar ise toplamda en fazla 2 aksesuar ve farklı alt kategorilerden olsun).
 5. Sandviç kuralını (üst/eşarp ile ayakkabıyı aynı renk yapma) ÖNERME; dikey renk geçişi, 60-30-10 alan oranı, kumaş/doku ve silüet dengesini gözet.
 6. Renk analizi kuralları (detectedItem.colors):
-   - Sadece hedef parçanın kendisine ait 1-3 rengi (primary, secondary, accent) gerçek gözlenen 6 haneli büyük harf hex (# olmadan), Türkçe ad ve toplamı 100 olan tamsayı yüzde oranlarıyla döndür. Arka plan, manken, ten rengi veya diğer kıyafetleri YOK SAY.
-` + gardropTaxonomyPrompt + genderNote + `
+   - Sadece hedef parçanın kendisine ait 1-3 rengi (primary, secondary, accent) gerçek gözlenen 6 haneli büyük harf hex (# olmadan), renk adı ve toplamı 100 olan tamsayı yüzde oranlarıyla döndür. Arka plan, manken, ten rengi veya diğer kıyafetleri YOK SAY.
+` + gardropTaxonomyPrompt + genderNote + aiOutputLangRule(lang) + `
 ` + hijabiRule + `
 
 JSON şeması (birebir uy):
@@ -410,10 +419,10 @@ JSON şeması (birebir uy):
   "isClothingItem": true,
   "warning": "",
   "detectedItem": {
-    "name": "kısa Türkçe ad",
+    "name": "kısa ad",
     "category": "...",
     "subCategory": "...",
-    "colors": [{"name": "Lacivert", "hex": "26324A", "percentage": 85, "role": "primary"}],
+    "colors": [{"name":"Lacivert","hex":"26324A","percentage":85,"role":"primary"}],
     "patterns": ["..."],
     "fit": "...",
     "fabric": "...",
@@ -421,9 +430,9 @@ JSON şeması (birebir uy):
     "occasions": ["..."],
     "notes": "kısa 1 cümlelik görsel detay notu"
   },
-  "verdict": "Kesinlikle Al | İyi Eklenir | Düşünülebilir | Gereksiz / Tekrar",
+  "verdict": ` + verdictOptions + `,
   "fitScore": 80,
-  "summary": "2-3 cümlelik net ve dürüst Türkçe değerlendirme",
+  "summary": "2-3 cümlelik net ve dürüst değerlendirme",
   "pros": ["artı 1", "artı 2"],
   "cons": ["dikkat/eksi 1"],
   "similarOwnedIds": [1, 5],

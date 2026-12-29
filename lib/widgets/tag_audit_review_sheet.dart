@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../design_system/gardrop_components.dart';
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/wardrobe_provider.dart';
 import 'server_image.dart';
@@ -35,23 +36,24 @@ bool _isAuditMultiField(String field) {
   return field == 'season' || field == 'occasion' || field == 'pattern';
 }
 
-/// Maps raw backend audit field keys to natural Turkish labels.
-String auditFieldLabel(String field) {
+/// Maps raw backend audit field keys to localized labels.
+String auditFieldLabel(String field, {BuildContext? context}) {
+  final l = context != null ? context.l10n : AppLocale.current;
   switch (field) {
     case 'subCategory':
-      return 'Alt Kategori';
+      return l.auditFieldSubCategory;
     case 'fit':
-      return 'Kesim';
+      return l.auditFieldFit;
     case 'fabric':
-      return 'Kumaş';
+      return l.auditFieldFabric;
     case 'season':
-      return 'Mevsim';
+      return l.auditFieldSeason;
     case 'occasion':
-      return 'Kullanım';
+      return l.auditFieldOccasion;
     case 'pattern':
-      return 'Desen';
+      return l.auditFieldPattern;
     default:
-      return 'Etiket';
+      return l.auditFieldDefault;
   }
 }
 
@@ -340,7 +342,11 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
       _restoreField(entry.item, entry.field, prev);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${entry.item.name} güncellenemedi: $e')),
+          SnackBar(
+            content: Text(
+              context.l10n.auditUpdateFailed(entry.item.name, '$e'),
+            ),
+          ),
         );
       }
       return false;
@@ -402,10 +408,10 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
     final progress = _total == 0 ? 1.0 : (handled / _total).clamp(0.0, 1.0);
 
     final eyebrowText = remaining == 0
-        ? 'AKILLI DENETİM · TAMAMLANDI'
+        ? context.l10n.auditEyebrowDone
         : handled == 0
-        ? 'AKILLI DENETİM · $remaining ÖNERİ'
-        : 'AKILLI DENETİM · $remaining KALDI';
+        ? context.l10n.auditEyebrowSuggestions(remaining)
+        : context.l10n.auditEyebrowRemaining(remaining);
 
     return SafeArea(
       top: false,
@@ -439,7 +445,7 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Etiket Denetimi',
+                              context.l10n.auditTitle,
                               style: GardropTypography.editorial(
                                 context,
                                 fontSize: 24,
@@ -449,7 +455,7 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Kapat',
+                        tooltip: context.l10n.commonClose,
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(LucideIcons.x, size: 20),
                       ),
@@ -472,8 +478,8 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
                         Expanded(
                           child: Text(
                             _appliedCount > 0
-                                ? '$_appliedCount düzeltme uygulandı'
-                                : 'Önerileri inceleyip tek dokunuşla uygula.',
+                                ? context.l10n.auditAppliedCount(_appliedCount)
+                                : context.l10n.auditHint,
                             style: tt.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -507,7 +513,7 @@ class _TagAuditReviewSheetState extends State<TagAuditReviewSheet> {
                                     LucideIcons.checkCircle2,
                                     size: 15,
                                   ),
-                            label: const Text('Tümünü Onayla'),
+                            label: Text(context.l10n.auditApplyAll),
                           ),
                       ],
                     ),
@@ -623,7 +629,11 @@ class _AuditIssueCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            GardropTypography.toUpperTr(item.category),
+                            context.isEn
+                                ? context
+                                      .locTaxonomy(item.category)
+                                      .toUpperCase()
+                                : GardropTypography.toUpperTr(item.category),
                             style: GardropTypography.eyebrow(
                               context,
                               fontSize: 9.5,
@@ -655,7 +665,7 @@ class _AuditIssueCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                auditFieldLabel(entry.field),
+                                auditFieldLabel(entry.field, context: context),
                                 style: tt.labelSmall?.copyWith(
                                   color: cs.secondary,
                                   fontWeight: FontWeight.w600,
@@ -707,7 +717,7 @@ class _AuditIssueCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'MEVCUT',
+                        context.l10n.auditCurrentLabel,
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 8.5,
@@ -716,8 +726,8 @@ class _AuditIssueCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         entry.currentValue.isEmpty
-                            ? 'Belirtilmemiş'
-                            : entry.currentValue,
+                            ? context.l10n.auditUnspecified
+                            : context.locTaxonomyList(entry.currentValue),
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                           fontStyle: entry.currentValue.isEmpty
@@ -749,7 +759,7 @@ class _AuditIssueCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ÖNERİLEN',
+                        context.l10n.auditSuggestedLabel,
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 8.5,
@@ -758,7 +768,7 @@ class _AuditIssueCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        entry.suggestedValue,
+                        context.locTaxonomyList(entry.suggestedValue),
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurface,
                           fontWeight: FontWeight.w600,
@@ -786,7 +796,7 @@ class _AuditIssueCard extends StatelessWidget {
                       side: BorderSide(color: cs.outlineVariant),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Text('Yoksay'),
+                    child: Text(context.l10n.auditIgnore),
                   ),
                 ),
               ),
@@ -811,13 +821,13 @@ class _AuditIssueCard extends StatelessWidget {
                               color: cs.onSecondary,
                             ),
                           )
-                        : const Row(
+                        : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(LucideIcons.check, size: 15),
-                              SizedBox(width: 6),
-                              Text('Uygula'),
+                              const Icon(LucideIcons.check, size: 15),
+                              const SizedBox(width: 6),
+                              Text(context.l10n.commonApply),
                             ],
                           ),
                   ),
@@ -849,11 +859,11 @@ class _CompletionState extends StatelessWidget {
     final sage = GardropColors.success(context);
 
     final parts = <String>[
-      if (appliedCount > 0) '$appliedCount etiket güncellendi',
-      if (dismissedCount > 0) '$dismissedCount öneri yoksayıldı',
+      if (appliedCount > 0) context.l10n.auditDoneApplied(appliedCount),
+      if (dismissedCount > 0) context.l10n.auditDoneDismissed(dismissedCount),
     ];
     final summary = parts.isEmpty
-        ? 'Tüm öneriler incelendi.'
+        ? context.l10n.auditEyebrowDone
         : parts.join(' · ');
 
     return Center(
@@ -873,7 +883,7 @@ class _CompletionState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Denetim tamamlandı',
+              context.l10n.auditDoneTitle,
               style: GardropTypography.editorial(context, fontSize: 22),
               textAlign: TextAlign.center,
             ),
@@ -889,7 +899,7 @@ class _CompletionState extends StatelessWidget {
               height: 44,
               child: FilledButton(
                 onPressed: onDone,
-                child: const Text('Tamam'),
+                child: Text(context.l10n.commonDone),
               ),
             ),
           ],

@@ -1,8 +1,11 @@
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import '../l10n/l10n_helper.dart';
+
 final stt.SpeechToText _speech = stt.SpeechToText();
 bool _initialized = false;
 String? _preferredLocaleId;
+String? _preferredForLang;
 void Function(String error)? _activeOnError;
 void Function()? _activeOnEnd;
 
@@ -11,15 +14,49 @@ bool isSpeechSupported() => true;
 String _mapSpeechError(String rawMsg) {
   final lower = rawMsg.toLowerCase();
   if (lower.contains('permission')) {
-    return 'Mikrofon veya konuşma tanıma izni verilmedi';
+    return AppLocale.pick(
+      'Mikrofon veya konuşma tanıma izni verilmedi',
+      'Microphone or speech recognition permission was denied',
+    );
   }
   if (lower.contains('no_match') || lower.contains('speech_timeout')) {
-    return 'Seni duyamadım, tekrar deneyebilir misin?';
+    return AppLocale.pick(
+      'Seni duyamadım, tekrar deneyebilir misin?',
+      'I couldn’t hear you — could you try again?',
+    );
   }
   if (lower.contains('network')) {
-    return 'Ses tanıma için internet bağlantısı gerekiyor';
+    return AppLocale.pick(
+      'Ses tanıma için internet bağlantısı gerekiyor',
+      'An internet connection is required for speech recognition',
+    );
   }
-  return rawMsg.trim().isNotEmpty ? rawMsg : 'Ses tanıma hatası oluştu';
+  return rawMsg.trim().isNotEmpty
+      ? rawMsg
+      : AppLocale.pick('Ses tanıma hatası oluştu', 'Speech recognition error');
+}
+
+Future<void> _resolvePreferredLocale() async {
+  final lang = AppLocale.languageCode;
+  if (_preferredForLang == lang && _preferredLocaleId != null) return;
+  final locales = await _speech.locales();
+  final exactTargets = lang == 'en'
+      ? {'en_us', 'en-us', 'en_gb', 'en-gb'}
+      : {'tr_tr', 'tr-tr'};
+  String? exact;
+  String? fallback;
+  for (final loc in locales) {
+    final lower = loc.localeId.toLowerCase();
+    if (exactTargets.contains(lower)) {
+      exact = loc.localeId;
+      break;
+    }
+    if (fallback == null && lower.startsWith(lang)) {
+      fallback = loc.localeId;
+    }
+  }
+  _preferredLocaleId = exact ?? fallback ?? (lang == 'en' ? 'en_US' : 'tr_TR');
+  _preferredForLang = lang;
 }
 
 Future<void> startSpeechRecognition({
@@ -44,29 +81,22 @@ Future<void> startSpeechRecognition({
         },
       );
       if (!ok) {
-        _activeOnError?.call('Mikrofon veya konuşma tanıma izni verilmedi');
+        _activeOnError?.call(
+          AppLocale.pick(
+            'Mikrofon veya konuşma tanıma izni verilmedi',
+            'Microphone or speech recognition permission was denied',
+          ),
+        );
         return;
       }
       _initialized = true;
-      final locales = await _speech.locales();
-      String? exactTr;
-      String? fallbackTr;
-      for (final loc in locales) {
-        final lower = loc.localeId.toLowerCase();
-        if (lower == 'tr_tr' || lower == 'tr-tr') {
-          exactTr = loc.localeId;
-          break;
-        }
-        if (fallbackTr == null && lower.startsWith('tr')) {
-          fallbackTr = loc.localeId;
-        }
-      }
-      _preferredLocaleId = exactTr ?? fallbackTr ?? 'tr_TR';
     }
+    await _resolvePreferredLocale();
 
     await _speech.listen(
       listenOptions: stt.SpeechListenOptions(
-        localeId: _preferredLocaleId ?? 'tr_TR',
+        localeId: _preferredLocaleId ??
+            (AppLocale.isEnglish ? 'en_US' : 'tr_TR'),
         listenFor: const Duration(seconds: 25),
         pauseFor: const Duration(seconds: 3),
         partialResults: true,
@@ -87,7 +117,12 @@ Future<void> startSpeechRecognition({
       },
     );
   } catch (e) {
-    _activeOnError?.call('Ses tanıma başlatılamadı: $e');
+    _activeOnError?.call(
+      AppLocale.pick(
+        'Ses tanıma başlatılamadı: $e',
+        'Could not start speech recognition: $e',
+      ),
+    );
   }
 }
 

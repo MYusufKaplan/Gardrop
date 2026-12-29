@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n_helper.dart';
 import 'api_service.dart';
 import 'camera_picker.dart';
 
@@ -78,8 +79,8 @@ class ImageService {
                 leading: const CircleAvatar(
                   child: Icon(LucideIcons.camera, size: 20),
                 ),
-                title: const Text('Kamera ile Çek'),
-                subtitle: const Text('Yeni bir kıyafet fotoğrafı çek'),
+                title: Text(ctx.l10n.commonPickCameraTitle),
+                subtitle: Text(ctx.l10n.commonPickCameraSub),
                 onTap: () {
                   final future = CameraPicker.pick(fromCamera: true);
                   Navigator.pop(ctx, future);
@@ -89,8 +90,8 @@ class ImageService {
                 leading: const CircleAvatar(
                   child: Icon(LucideIcons.image, size: 20),
                 ),
-                title: const Text('Galeriden Seç'),
-                subtitle: const Text('Mevcut bir fotoğrafı yükle'),
+                title: Text(ctx.l10n.commonPickGalleryTitle),
+                subtitle: Text(ctx.l10n.commonPickGallerySub),
                 onTap: () {
                   final future = CameraPicker.pick(fromCamera: false);
                   Navigator.pop(ctx, future);
@@ -127,8 +128,8 @@ class ImageService {
                 leading: const CircleAvatar(
                   child: Icon(LucideIcons.camera, size: 20),
                 ),
-                title: const Text('Kamera ile Çek'),
-                subtitle: const Text('Yeni bir kıyafet fotoğrafı çek'),
+                title: Text(ctx.l10n.commonPickCameraTitle),
+                subtitle: Text(ctx.l10n.commonPickCameraSub),
                 onTap: () {
                   final future = CameraPicker.pick(fromCamera: true);
                   Navigator.pop(ctx, future);
@@ -138,8 +139,8 @@ class ImageService {
                 leading: const CircleAvatar(
                   child: Icon(LucideIcons.image, size: 20),
                 ),
-                title: const Text('Galeriden Seç'),
-                subtitle: const Text('Mevcut bir fotoğrafı yükle'),
+                title: Text(ctx.l10n.commonPickGalleryTitle),
+                subtitle: Text(ctx.l10n.commonPickGallerySub),
                 onTap: () {
                   final future = CameraPicker.pick(fromCamera: false);
                   Navigator.pop(ctx, future);

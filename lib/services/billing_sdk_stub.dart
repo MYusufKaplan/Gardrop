@@ -1,3 +1,4 @@
+import '../l10n/l10n_helper.dart';
 import 'billing_sdk_types.dart';
 
 bool get billingSdkIsConfigured => false;
@@ -13,13 +14,19 @@ Future<List<BillingPackageInfo>> billingSdkFetchOfferings() async =>
     const <BillingPackageInfo>[];
 
 Future<BillingSdkResult> billingSdkPurchaseProduct(String productId) async =>
-    const BillingSdkResult(
+    BillingSdkResult(
       ok: false,
-      message: 'Satın alımlar yalnızca mobil uygulamada kullanılabilir.',
+      message: AppLocale.pick(
+        'Satın alımlar yalnızca mobil uygulamada kullanılabilir.',
+        'Purchases are only available in the mobile app.',
+      ),
     );
 
 Future<BillingSdkResult> billingSdkRestorePurchases() async =>
-    const BillingSdkResult(
+    BillingSdkResult(
       ok: false,
-      message: 'Satın alımları geri yükleme yalnızca mobil uygulamada kullanılabilir.',
+      message: AppLocale.pick(
+        'Satın alımları geri yükleme yalnızca mobil uygulamada kullanılabilir.',
+        'Restoring purchases is only available in the mobile app.',
+      ),
     );

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -47,7 +48,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
   }
 
   Future<void> _saveDayLook(TripDayLook look) async {
-    final name = 'Seyahat Gün ${look.day}';
+    final name = context.l10n.tripOutfitName(look.day);
     final created = await context.read<OutfitProvider>().createOutfit(
       name: name,
       clothingItemUids: look.pieces.map((e) => e.uid).toList(),
@@ -58,9 +59,9 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('"$name" kombinlerine kaydedildi'),
+        content: Text(context.l10n.commonSavedToOutfits(name)),
         action: SnackBarAction(
-          label: 'Görüntüle',
+          label: context.l10n.commonView,
           onPressed: () {
             Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute(
@@ -99,7 +100,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Valiz Kapsülü',
+          context.l10n.tripTitle,
           style: GardropTypography.editorial(
             context,
             fontSize: 22,
@@ -131,7 +132,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                     ),
                   ),
                   child: Text(
-                    'Tesettür',
+                    context.l10n.commonHijabi,
                     style: tt.labelSmall?.copyWith(
                       color: _hijabiMode ? cs.secondary : cs.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -158,7 +159,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                 Row(
                   children: [
                     Text(
-                      'GÜN',
+                      context.l10n.tripDaysUpper,
                       style: GardropTypography.eyebrow(context, fontSize: 9),
                     ),
                     const SizedBox(width: 10),
@@ -221,7 +222,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: _MiniToggleChip(
-                                  label: s,
+                                  label: context.locTaxonomy(s),
                                   selected: _season == s,
                                   onTap: () => setState(() => _season = s),
                                 ),
@@ -236,7 +237,9 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: _MiniToggleChip(
-                                  label: o,
+                                  label: o == 'Karışık'
+                                      ? context.l10n.tripMixed
+                                      : context.locTaxonomy(o),
                                   selected: _occasion == o,
                                   onTap: () => setState(() => _occasion = o),
                                 ),
@@ -256,12 +259,11 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
               child: GardropEmptyState(
                 icon: LucideIcons.briefcase,
                 iconColor: cs.secondary,
-                title: 'Kapsül oluşturmak için birkaç parçaya daha ihtiyaç var',
-                message:
-                    'Dolabına en az birkaç üst ve alt giyim ya da bir elbise eklediğinde seyahat planın otomatik hazır olacak',
+                title: context.l10n.tripEmptyTitle,
+                message: context.l10n.tripEmptyMsg,
                 primaryAction: OutlinedButton(
                   onPressed: () => Navigator.maybePop(context),
-                  child: const Text('Geri Dön'),
+                  child: Text(context.l10n.commonGoBack),
                 ),
               ),
             )
@@ -276,12 +278,12 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '$totalCount PARÇA  ·  $_days GÜN',
+                          context.l10n.tripSummaryUpper(totalCount, _days),
                           style: GardropTypography.eyebrow(context),
                         ),
                       ),
                       Text(
-                        '%${(progress * 100).round()} HAZIR',
+                        context.l10n.tripReadyUpper((progress * 100).round()),
                         style: GardropTypography.eyebrow(
                           context,
                           color: cs.secondary,
@@ -307,8 +309,16 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
               selected: _tabIndex,
               onChanged: (v) => setState(() => _tabIndex = v),
               segments: [
-                (value: 0, label: 'Valiz Listesi', count: totalCount),
-                (value: 1, label: 'Günlük Plan', count: plan.dayLooks.length),
+                (
+                  value: 0,
+                  label: context.l10n.tripTabPacking,
+                  count: totalCount,
+                ),
+                (
+                  value: 1,
+                  label: context.l10n.tripTabDaily,
+                  count: plan.dayLooks.length,
+                ),
               ],
             ),
 
@@ -382,7 +392,9 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                                         ),
                                       ),
                                       Text(
-                                        item.subCategory ?? item.category,
+                                        context.locTaxonomy(
+                                          item.subCategory ?? item.category,
+                                        ),
                                         style: tt.bodySmall?.copyWith(
                                           color: cs.onSurfaceVariant,
                                         ),
@@ -449,7 +461,9 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                               Row(
                                 children: [
                                   Text(
-                                    'GÜN ${'${look.day}'.padLeft(2, '0')}',
+                                    context.l10n.tripDayUpper(
+                                      '${look.day}'.padLeft(2, '0'),
+                                    ),
                                     style: GardropTypography.eyebrow(
                                       context,
                                       color: cs.secondary,
@@ -497,7 +511,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                                   const SizedBox(width: 8),
                                   TextButton(
                                     onPressed: () => _saveDayLook(look),
-                                    child: const Text('Kaydet'),
+                                    child: Text(context.l10n.commonSave),
                                   ),
                                 ],
                               ),

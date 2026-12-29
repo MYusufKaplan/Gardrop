@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Camera access is needed to add pieces to your wardrobe and evaluate potential purchases.";
+"NSPhotoLibraryUsageDescription" = "Photo library access is needed to pick garment and outfit photos from your gallery.";
+"NSPhotoLibraryAddUsageDescription" = "Photo library permission is needed to save shared outfit cards to your gallery.";
+"NSMicrophoneUsageDescription" = "Microphone access is needed to talk with the voice stylist assistant.";
+"NSSpeechRecognitionUsageDescription" = "Speech recognition is needed to transcribe your voice requests and suggest outfits.";

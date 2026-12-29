@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../design_system/gardrop_components.dart';
 import '../design_system/gardrop_theme.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/wardrobe_provider.dart';
 import '../screens/outfits/create_outfit_screen.dart';
@@ -33,9 +34,25 @@ const _trMonthsShort = [
   'ARA',
 ];
 
-String formatWornStampDate(DateTime date) {
-  final m = _trMonthsShort[(date.month - 1).clamp(0, 11)];
-  return 'GİYİLDİ · ${date.day} $m';
+const _enMonthsShort = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+];
+
+String formatWornStampDate(DateTime date, {bool? isEnglish}) {
+  final en = isEnglish ?? AppLocale.isEnglish;
+  final m = (en ? _enMonthsShort : _trMonthsShort)[(date.month - 1).clamp(0, 11)];
+  return en ? 'WORN · $m ${date.day}' : 'GİYİLDİ · ${date.day} $m';
 }
 
 /// Crisp rotated terracotta ink seal stamped briefly when an item is logged as worn.
@@ -73,7 +90,7 @@ class WornInkStamp extends StatelessWidget {
                 border: Border.all(color: stampColor, width: 2),
               ),
               child: Text(
-                label ?? formatWornStampDate(DateTime.now()),
+                label ?? formatWornStampDate(DateTime.now(), isEnglish: context.isEn),
                 style: GoogleFonts.dmMono(
                   fontSize: 10,
                   fontWeight: FontWeight.w500,
@@ -98,7 +115,7 @@ Future<void> showHangerPeekSheet(
     context: context,
     useRootNavigator: true,
     barrierDismissible: true,
-    barrierLabel: 'Kapat',
+    barrierLabel: context.l10n.commonClose,
     barrierColor: Colors.black.withValues(alpha: 0.36),
     transitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (ctx, anim, secondaryAnim) => _HangerPeekDialog(item: item),
@@ -155,9 +172,10 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
       orElse: () => widget.item,
     );
     final surface = Theme.of(context).cardTheme.color ?? cs.surface;
+    final catLabel = context.locTaxonomy(liveItem.category);
     final eyebrow = liveItem.isWishlist
-        ? '${GardropTypography.toUpperTr(liveItem.category)} · WISHLIST'
-        : '${GardropTypography.toUpperTr(liveItem.category)} · ${liveItem.timesWorn} KEZ';
+        ? '${context.isEn ? catLabel.toUpperCase() : GardropTypography.toUpperTr(catLabel)} · WISHLIST'
+        : '${context.isEn ? catLabel.toUpperCase() : GardropTypography.toUpperTr(catLabel)} · ${context.l10n.commonWornTimesUpper(liveItem.timesWorn)}';
 
     final cpw = (!liveItem.isWishlist &&
             liveItem.price != null &&
@@ -166,10 +184,14 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
         ? liveItem.price! / liveItem.timesWorn
         : null;
     final metaLine = [
-      if (liveItem.price != null) formatTry(liveItem.price!),
-      if (cpw != null) '${formatTry(cpw)}/giyim',
+      if (liveItem.price != null)
+        formatCurrency(liveItem.price!, isEnglish: context.isEn),
+      if (cpw != null)
+        context.l10n.detailPerWearShort(
+          formatCurrency(cpw, isEnglish: context.isEn),
+        ),
       if (liveItem.price == null && liveItem.subCategory != null)
-        liveItem.subCategory!,
+        context.locTaxonomy(liveItem.subCategory!),
     ].join(' · ');
 
     return BackdropFilter(
@@ -272,7 +294,7 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
                       children: [
                         _PeekActionRow(
                           index: '01',
-                          label: 'Bununla Kombin Kur',
+                          label: context.l10n.peekBuildOutfit,
                           trailing: Icon(
                             LucideIcons.arrowRight,
                             size: 16,
@@ -298,7 +320,7 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
                         if (liveItem.isWishlist)
                           _PeekActionRow(
                             index: '02',
-                            label: 'Deneme Kombini Kur',
+                            label: context.l10n.peekTryOutfit,
                             trailing: Icon(
                               LucideIcons.arrowRight,
                               size: 16,
@@ -323,9 +345,11 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
                         else
                           _PeekActionRow(
                             index: '02',
-                            label: 'Bugün Giydim',
+                            label: context.l10n.commonLogWornToday,
                             trailing: Text(
-                              _stamped ? 'Kaydedildi' : 'Damgala',
+                              _stamped
+                                  ? context.l10n.commonSaved
+                                  : context.l10n.peekStamp,
                               style: GardropTypography.eyebrow(
                                 context,
                                 fontSize: 9.5,
@@ -340,8 +364,8 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
                         _PeekActionRow(
                           index: '03',
                           label: liveItem.isFavorite
-                              ? 'Favoriden Çıkar'
-                              : 'Favorile',
+                              ? context.l10n.peekUnfav
+                              : context.l10n.peekFav,
                           trailing: Icon(
                             liveItem.isFavorite
                                 ? Icons.favorite_rounded
@@ -359,7 +383,7 @@ class _HangerPeekDialogState extends State<_HangerPeekDialog> {
                         const AtelierHairlineRule(),
                         _PeekActionRow(
                           index: '04',
-                          label: 'Düzenle',
+                          label: context.l10n.commonEdit,
                           trailing: Icon(
                             LucideIcons.arrowRight,
                             size: 16,

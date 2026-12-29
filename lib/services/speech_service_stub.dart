@@ -1,3 +1,5 @@
+import '../l10n/l10n_helper.dart';
+
 bool isSpeechSupported() => false;
 
 void startSpeechRecognition({
@@ -6,7 +8,12 @@ void startSpeechRecognition({
   required void Function(String error) onError,
   void Function()? onEnd,
 }) {
-  onError('Ses tanıma yalnızca tarayıcıda desteklenir');
+  onError(
+    AppLocale.pick(
+      'Ses tanıma yalnızca tarayıcıda desteklenir',
+      'Speech recognition is only supported in the browser',
+    ),
+  );
 }
 
 void stopSpeechRecognition() {}

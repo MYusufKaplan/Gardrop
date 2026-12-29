@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Kıyafetlerini dolabına eklemek ve kombin değerlendirmesi yapmak için kamera erişimi gerekiyor.";
+"NSPhotoLibraryUsageDescription" = "Galerinden kıyafet ve kombin fotoğrafları seçebilmek için fotoğraf arşivi erişimi gerekiyor.";
+"NSPhotoLibraryAddUsageDescription" = "Paylaştığın kombin kartlarını fotoğraf arşivine kaydedebilmek için izin gerekiyor.";
+"NSMicrophoneUsageDescription" = "Sesli stil asistanı ile konuşabilmek için mikrofon erişimi gerekiyor.";
+"NSSpeechRecognitionUsageDescription" = "Sesli isteklerini yazıya dönüştürüp kombin önerebilmek için konuşma tanıma izni gerekiyor.";

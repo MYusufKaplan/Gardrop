@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../services/api_service.dart';
 import 'server_image.dart';
 
@@ -127,13 +128,13 @@ class _ImageColorPickerState extends State<ImageColorPicker> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fotoğraftan Renk Seç'),
+        title: Text(context.l10n.colorPickerTitle),
         actions: [
           if (_pickedColor != Colors.transparent)
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, _pickedColor),
               icon: const Icon(LucideIcons.check, size: 18),
-              label: const Text('Seç'),
+              label: Text(context.l10n.commonSelect),
             ),
           const SizedBox(width: 8),
         ],
@@ -203,7 +204,7 @@ class _ImageColorPickerState extends State<ImageColorPicker> {
                         const SizedBox(width: 12),
                         Text(
                           _pickedColor == Colors.transparent
-                              ? 'Fotoğrafa dokunarak renk seç'
+                              ? context.l10n.colorPickerHint
                               : '#${_pickedColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
                           style: const TextStyle(
                             color: Colors.white,

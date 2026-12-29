@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/custom_tags_provider.dart';
@@ -95,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('API adresi (yalnızca geliştirme)'),
+        title: Text(ctx.l10n.loginDebugApiTitle),
         content: TextField(
           controller: draft,
           keyboardType: TextInputType.url,
@@ -108,11 +109,11 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Vazgeç'),
+            child: Text(ctx.l10n.commonDismiss),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(draft.text.trim()),
-            child: const Text('Kaydet'),
+            child: Text(ctx.l10n.commonSave),
           ),
         ],
       ),
@@ -246,7 +247,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Dolabını yeniden keşfet',
+                              context.l10n.loginSlogan,
                               style: GardropTypography.italicEditorial(
                                 context,
                                 fontSize: 19,
@@ -289,15 +290,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                                 : GardropColors.lightCanvas,
                                           ),
                                         )
-                                      : const Row(
+                                      : Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.apple, size: 22),
-                                            SizedBox(width: 10),
+                                            const Icon(Icons.apple, size: 22),
+                                            const SizedBox(width: 10),
                                             Text(
-                                              'Apple ile Devam Et',
-                                              style: TextStyle(
+                                              context.l10n.loginContinueApple,
+                                              style: const TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w600,
                                                 letterSpacing: 0.1,
@@ -354,7 +355,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ),
                                           const SizedBox(width: 12),
                                           Text(
-                                            'Google ile Devam Et',
+                                            context.l10n.loginContinueGoogle,
                                             style: TextStyle(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w600,
@@ -401,7 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               runSpacing: 4,
                               children: [
                                 Text(
-                                  'Devam ederek',
+                                  context.l10n.loginLegalPrefix,
                                   style: tt.labelSmall?.copyWith(
                                     color: cs.onSurfaceVariant,
                                   ),
@@ -410,7 +411,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   onTap: () =>
                                       _openUrl(LegalUrls.privacyPolicy),
                                   child: Text(
-                                    'Gizlilik Politikası',
+                                    context.l10n.commonPrivacyPolicy,
                                     style: tt.labelSmall?.copyWith(
                                       color: cs.onSurface.withValues(
                                         alpha: 0.78,
@@ -421,7 +422,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                                 Text(
-                                  've',
+                                  context.l10n.loginLegalAnd,
                                   style: tt.labelSmall?.copyWith(
                                     color: cs.onSurfaceVariant,
                                   ),
@@ -430,7 +431,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   onTap: () =>
                                       _openUrl(LegalUrls.termsOfService),
                                   child: Text(
-                                    'Kullanım Koşulları',
+                                    context.l10n.commonTermsOfService,
                                     style: tt.labelSmall?.copyWith(
                                       color: cs.onSurface.withValues(
                                         alpha: 0.78,
@@ -441,7 +442,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'metnini kabul edersin.',
+                                  context.l10n.loginLegalSuffix,
                                   style: tt.labelSmall?.copyWith(
                                     color: cs.onSurfaceVariant,
                                   ),

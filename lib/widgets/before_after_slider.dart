@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../l10n/l10n_helper.dart';
+
 /// Interactive before/after comparison curtain for Studio Touch-Up photos.
 class BeforeAfterRevealSlider extends StatefulWidget {
   final Widget before;
   final Widget after;
-  final String beforeLabel;
-  final String afterLabel;
+  final String? beforeLabel;
+  final String? afterLabel;
   final bool animateIntro;
   final BorderRadius borderRadius;
 
@@ -15,8 +17,8 @@ class BeforeAfterRevealSlider extends StatefulWidget {
     super.key,
     required this.before,
     required this.after,
-    this.beforeLabel = 'Orijinal',
-    this.afterLabel = 'Stüdyo',
+    this.beforeLabel,
+    this.afterLabel,
     this.animateIntro = true,
     this.borderRadius = const BorderRadius.all(Radius.circular(14)),
   });
@@ -119,7 +121,9 @@ class _BeforeAfterRevealSliderState extends State<BeforeAfterRevealSlider>
                   child: AnimatedOpacity(
                     opacity: showBeforeLabel ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 160),
-                    child: _LabelPill(label: widget.beforeLabel),
+                    child: _LabelPill(
+                      label: widget.beforeLabel ?? context.l10n.commonOriginal,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -128,7 +132,9 @@ class _BeforeAfterRevealSliderState extends State<BeforeAfterRevealSlider>
                   child: AnimatedOpacity(
                     opacity: showAfterLabel ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 160),
-                    child: _LabelPill(label: widget.afterLabel),
+                    child: _LabelPill(
+                      label: widget.afterLabel ?? context.l10n.commonStudio,
+                    ),
                   ),
                 ),
                 // Crisp vertical divider line

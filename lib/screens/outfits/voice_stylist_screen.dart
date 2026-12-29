@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -58,20 +59,19 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
   bool _processing = false;
   bool _hijabiMode = false;
   String _liveTranscript = '';
-  String _summary =
-      'Ne giyeceğini birlikte düşünelim — mikrofona dokunup aklındakini söyle';
+  String? _summary;
   String _mode = 'outfits'; // 'outfits' | 'items'
   List<String> _activeChips = [];
   List<_WarpingOutfit> _outfits = [];
   List<ClothingItem> _items = [];
   WeatherSnapshot? _weather;
 
-  static const _quickVoiceHints = [
-    'Bugünkü havaya göre rahat ama şık bir kombin kur',
-    'Mavi üstlerimi göster',
-    'Siyah pantolonumla giyebileceğim kombinler öner',
-    'İş toplantısı için güçlü bir kombin öner',
-    'Son günlerde hiç giymediğim parçalarla bir şey kur',
+  List<String> _quickVoiceHints(BuildContext context) => [
+    context.l10n.voiceHint1,
+    context.l10n.voiceHint2,
+    context.l10n.voiceHint3,
+    context.l10n.voiceHint4,
+    context.l10n.voiceHint5,
   ];
 
   @override
@@ -100,11 +100,11 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sesli Stilist'),
+        title: Text(context.l10n.voiceTitle),
         actions: [
           if (!isMen) ...[
             FilterChip(
-              label: const Text('Tesettür'),
+              label: Text(context.l10n.commonHijabi),
               selected: _hijabiMode,
               onSelected: (v) => setState(() => _hijabiMode = v),
             ),
@@ -119,7 +119,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                 foregroundColor: cs.onErrorContainer,
               ),
               icon: const Icon(LucideIcons.phoneOff, size: 16),
-              label: const Text('Bitir'),
+              label: Text(context.l10n.voiceEnd),
             ),
           ),
         ],
@@ -251,9 +251,10 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                               Text(
                                 _listening
                                     ? (_liveTranscript.isEmpty
-                                          ? 'Seni dinliyorum...'
+                                          ? context.l10n.voiceListening
                                           : _liveTranscript)
-                                    : _summary,
+                                    : (_summary ??
+                                          context.l10n.voiceDefaultSummary),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
@@ -293,8 +294,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: _submitUtterance,
                       decoration: InputDecoration(
-                        hintText:
-                            'Yazarak ekle: "ilkinde ayakkabıyı siyah yap"...',
+                        hintText: context.l10n.voiceTextHint,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -333,12 +333,12 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
             Icon(LucideIcons.mic, size: 52, color: cs.secondary),
             const SizedBox(height: 12),
             Text(
-              'Konuşarak Kataloğu Şekillendir',
+              context.l10n.voiceEmptyTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 6),
             Text(
-              'Her cümlede aşağıdaki katalog istediğin yöne evrilir; "teşekkürler" veya "tamam" dediğinde oturum kapanır.',
+              context.l10n.voiceEmptySub,
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -349,7 +349,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
               spacing: 8,
               runSpacing: 8,
               alignment: WrapAlignment.center,
-              children: _quickVoiceHints
+              children: _quickVoiceHints(context)
                   .map(
                     (hint) => ActionChip(
                       avatar: const Icon(LucideIcons.mic, size: 14),
@@ -426,7 +426,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                               ),
                             );
                           },
-                          child: const Text('Kombin Kur'),
+                          child: Text(context.l10n.voiceBuildOutfit),
                         ),
                       ),
                     ],
@@ -590,7 +590,9 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                             size: 14,
                           ),
                           label: Text(
-                            sug.saved ? 'Kaydedildi' : 'Kaydet',
+                            sug.saved
+                                ? context.l10n.commonSaved
+                                : context.l10n.commonSave,
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -598,7 +600,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
                       const SizedBox(width: 4),
                       IconButton.outlined(
                         visualDensity: VisualDensity.compact,
-                        tooltip: 'Bugüne Planla',
+                        tooltip: context.l10n.voicePlanToday,
                         onPressed: () => _logToday(sug),
                         icon: const Icon(LucideIcons.calendarPlus, size: 15),
                       ),
@@ -622,10 +624,8 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
 
     if (!SpeechService.isSupported) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Tarayıcı mikrofon ses tanımayı desteklemiyor; alttaki kutuya yazabilirsin.',
-          ),
+        SnackBar(
+          content: Text(context.l10n.voiceWebUnsupported),
         ),
       );
       return;
@@ -728,7 +728,9 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
         if (pieces.length < 2) continue;
         newOutfits.add(
           _WarpingOutfit(
-            title: raw['title'] as String? ?? 'Sesli Öneri',
+            title:
+                raw['title'] as String? ??
+                context.l10n.voiceDefaultOutfitTitle,
             reason: raw['reason'] as String? ?? '',
             pieces: pieces,
             occasion: (raw['occasion'] as String?)?.isNotEmpty == true
@@ -759,7 +761,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              summary.isNotEmpty ? summary : 'İyi günler! Oturum kapatıldı.',
+              summary.isNotEmpty ? summary : context.l10n.voiceSessionEnded,
             ),
           ),
         );
@@ -770,7 +772,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
       setState(() => _processing = false);
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sesli stilist hatası: $e')),
+          SnackBar(content: Text(context.l10n.voiceError('$e'))),
         );
       }
     }
@@ -792,7 +794,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
     if (mounted) {
       setState(() => sug.saved = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${created.name}" kaydedildi ✓')),
+        SnackBar(content: Text(context.l10n.commonSavedNamed(created.name))),
       );
     }
   }
@@ -810,7 +812,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
     if (mounted) {
       setState(() => sug.saved = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bugünkü takvime eklendi ✓')),
+        SnackBar(content: Text(context.l10n.voiceLoggedToday)),
       );
     }
   }

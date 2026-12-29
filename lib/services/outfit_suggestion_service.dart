@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'color_harmony_service.dart';
@@ -781,11 +782,11 @@ class ScoredOutfit {
     required this.breakdown,
   });
 
-  Outfit toOutfit({String name = 'Akıllı Öneri', int rating = 0}) {
+  Outfit toOutfit({String? name, int rating = 0}) {
     final now = DateTime.now();
     return Outfit(
       uid: const Uuid().v4(),
-      name: name,
+      name: name ?? AppLocale.pick('Akıllı Öneri', 'Smart Suggestion'),
       clothingItemUids: pieces.map((p) => p.uid).toList(),
       rating: rating,
       createdAt: now,

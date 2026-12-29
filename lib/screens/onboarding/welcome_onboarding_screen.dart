@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/storage_helper.dart';
 
@@ -114,7 +115,7 @@ class _WelcomeOnboardingScreenState extends State<WelcomeOnboardingScreen> {
                     TextButton(
                       onPressed: () => _finish(openAddItem: false),
                       child: Text(
-                        'Atla',
+                        context.l10n.commonSkip,
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 10,
@@ -184,7 +185,7 @@ class _SlideOneEspresso extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Dolabını yeniden keşfet',
+                  context.l10n.onboardingHeroTitle,
                   style: GardropTypography.italicEditorial(
                     context,
                     fontSize: 34,
@@ -201,7 +202,7 @@ class _SlideOneEspresso extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Kıyafetlerini zahmetsizce düzenle, her sabah havaya uygun kombinler al ve alışverişte dürüst fikir duy.',
+                  context.l10n.onboardingHeroBody,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: GardropColors.espressoMuted,
                     height: 1.5,
@@ -222,9 +223,9 @@ class _SlideOneEspresso extends StatelessWidget {
                       ),
                     ),
                     onPressed: onNext,
-                    child: const Text(
-                      'BAŞLA',
-                      style: TextStyle(
+                    child: Text(
+                      context.l10n.onboardingStartBtn,
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 1.4,
@@ -307,10 +308,10 @@ class _SlideTwoPreferences extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Spacer(),
-          Text('STİL TERCİHİN', style: GardropTypography.eyebrow(context)),
+          Text(context.l10n.onboardingPrefEyebrow, style: GardropTypography.eyebrow(context)),
           const SizedBox(height: 10),
           Text(
-            'Ruella\'yı sana göre ayarlayalım',
+            context.l10n.onboardingPrefTitle,
             style: GardropTypography.italicEditorial(
               context,
               fontSize: 31,
@@ -323,8 +324,8 @@ class _SlideTwoPreferences extends StatelessWidget {
           Row(
             children: [
               choiceCard(
-                label: 'Kadın',
-                subtitle: 'Günlük, ofis & tesettür uyumlu',
+                label: context.l10n.commonWomen,
+                subtitle: context.l10n.onboardingWomenSub,
                 selected: !profile.isMen,
                 onTap: () {
                   profile.setGender('women').catchError((_) {});
@@ -332,8 +333,8 @@ class _SlideTwoPreferences extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               choiceCard(
-                label: 'Erkek',
-                subtitle: 'Klasik, smart & günlük stil',
+                label: context.l10n.commonMen,
+                subtitle: context.l10n.onboardingMenSub,
                 selected: profile.isMen,
                 onTap: () {
                   profile.setGender('men').catchError((_) {});
@@ -353,9 +354,9 @@ class _SlideTwoPreferences extends StatelessWidget {
                     ),
                     child: SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                      title: const Text('Tesettür Modu (Varsayılan)'),
+                      title: Text(context.l10n.onboardingHijabiTitle),
                       subtitle: Text(
-                        'Kombin önerilerinde otomatik eşarp/şal ekle',
+                        context.l10n.onboardingHijabiSub,
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -377,9 +378,9 @@ class _SlideTwoPreferences extends StatelessWidget {
                 ),
               ),
               onPressed: onNext,
-              child: const Text(
-                'DEVAM ET',
-                style: TextStyle(
+              child: Text(
+                context.l10n.onboardingContinueBtn,
+                style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.4,
@@ -458,10 +459,10 @@ class _SlideThreeKickoff extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Spacer(),
-          Text('BAŞLAYALIM', style: GardropTypography.eyebrow(context)),
+          Text(context.l10n.onboardingKickoffEyebrow, style: GardropTypography.eyebrow(context)),
           const SizedBox(height: 10),
           Text(
-            'Önce en sık giydiğin 5 parçayla başla, gerisi kolay',
+            context.l10n.onboardingKickoffTitle,
             style: GardropTypography.italicEditorial(
               context,
               fontSize: 30,
@@ -471,18 +472,18 @@ class _SlideThreeKickoff extends StatelessWidget {
           const SizedBox(height: 20),
           row(
             '01',
-            'Günlük hava durumu kombinleri',
-            'Her sabah sıfır çabayla 3 hazır seçenek',
+            context.l10n.onboardingFeat1Title,
+            context.l10n.onboardingFeat1Sub,
           ),
           row(
             '02',
-            'Kabinde dürüst alışveriş kontrolü',
-            'Benzeri sende var mı, almadan önce birlikte bak',
+            context.l10n.onboardingFeat2Title,
+            context.l10n.onboardingFeat2Sub,
           ),
           row(
             '03',
-            'Paylaşılabilir 9:16 lookbook\'lar',
-            'OOTD, kabin oylaması ve yıllık dolap özeti',
+            context.l10n.onboardingFeat3Title,
+            context.l10n.onboardingFeat3Sub,
           ),
           const Spacer(),
           SizedBox(
@@ -498,7 +499,7 @@ class _SlideThreeKickoff extends StatelessWidget {
               ),
               onPressed: onAddFirst,
               icon: const Icon(LucideIcons.plus, size: 17),
-              label: const Text('İlk Parçayı Ekle'),
+              label: Text(context.l10n.onboardingAddFirst),
             ),
           ),
           const SizedBox(height: 10),
@@ -508,7 +509,7 @@ class _SlideThreeKickoff extends StatelessWidget {
             child: TextButton(
               onPressed: onSkipToCloset,
               child: Text(
-                'Dolabıma Geç',
+                context.l10n.onboardingSkipToCloset,
                 style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),

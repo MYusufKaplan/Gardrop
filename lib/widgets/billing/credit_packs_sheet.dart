@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../providers/billing_provider.dart';
 import '../../services/legal_urls.dart';
 import 'ruella_plus_sheet.dart';
@@ -45,10 +46,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
     });
   }
 
-  bool _isTurkishLocale(BuildContext context) {
-    final code = Localizations.localeOf(context).languageCode.toLowerCase();
-    return code == 'tr';
-  }
+  bool _isTurkishLocale(BuildContext context) => !context.isEn;
 
   Future<void> _openUrl(String raw) async {
     final uri = Uri.tryParse(raw);
@@ -62,11 +60,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
     final billing = BillingProvider.maybeOf(context, listen: false);
     if (billing == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -76,11 +70,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
     }
     if (!billing.isStoreConfigured) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mağaza ürün bilgileri şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.commonStoreLoadError)),
       );
       return;
     }
@@ -92,7 +82,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Kredilerin hesabına eklendi.')));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.creditsAddedSnack)));
     } else if (!res.cancelled && res.message != null) {
       ScaffoldMessenger.of(
         context,
@@ -106,33 +96,34 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
     final tt = Theme.of(context).textTheme;
     final billing = BillingProvider.maybeOf(context);
     final isTr = _isTurkishLocale(context);
+    final l = context.l10n;
     final monthly = billing?.monthlyCredits ?? 0;
     final pack = billing?.packCredits ?? 0;
 
     final packs = <(String, String, int, String, String)>[
       (
         'ruella_credits_20',
-        'Mini Paket',
+        l.creditsPackMini,
         20,
         billing?.packageForProduct('ruella_credits_20')?.priceString ??
             (isTr ? '₺99,99' : '\$2.99'),
-        '20 stüdyo veya 10 manken',
+        l.creditsPackMiniSub,
       ),
       (
         'ruella_credits_60',
-        'Atölye Paketi',
+        l.creditsPackAtelier,
         60,
         billing?.packageForProduct('ruella_credits_60')?.priceString ??
             (isTr ? '₺269,99' : '\$6.99'),
-        '60 stüdyo veya 30 manken',
+        l.creditsPackAtelierSub,
       ),
       (
         'ruella_credits_150',
-        'Dolap Paketi',
+        l.creditsPackCloset,
         150,
         billing?.packageForProduct('ruella_credits_150')?.priceString ??
             (isTr ? '₺599,99' : '\$14.99'),
-        'Tüm dolabı dijitalleştirmek için',
+        l.creditsPackClosetSub,
       ),
     ];
 
@@ -147,13 +138,13 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
               const SizedBox(width: 40),
               Expanded(
                 child: Text(
-                  'Kredi Paketleri',
+                  l.creditsTitle,
                   style: GardropTypography.editorial(context, fontSize: 26),
                   textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
-                tooltip: 'Kapat',
+                tooltip: l.commonClose,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(LucideIcons.x, size: 20),
               ),
@@ -162,8 +153,8 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
           const SizedBox(height: 6),
           Text(
             widget.requiredCredits != null
-                ? 'Bu işlem için ${widget.requiredCredits} Kredi gerekiyor. Paket kredilerinin süresi dolmaz.'
-                : 'Stüdyo ve manken görselleri için dilediğin zaman ekle. Paket kredilerinin süresi dolmaz.',
+                ? l.creditsSubRequired(widget.requiredCredits!)
+                : l.creditsSubDefault,
             style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
@@ -177,7 +168,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
                     children: [
                       Text('$monthly', style: tt.titleLarge),
                       Text(
-                        'Aylık Kredi',
+                        l.creditsMonthlyLabel,
                         style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
@@ -189,7 +180,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
                     children: [
                       Text('$pack', style: tt.titleLarge),
                       Text(
-                        'Kalıcı Paket Kredisi',
+                        l.creditsPackLabel,
                         style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
@@ -228,7 +219,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${p.$2} · ${p.$3} Kredi',
+                            l.creditsPackTitleRow(p.$2, p.$3),
                             style: tt.titleSmall,
                           ),
                           Text(
@@ -263,7 +254,7 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
                 showRuellaPlusSheet(context);
               },
               icon: const Icon(LucideIcons.crown, size: 15),
-              label: const Text('Aylık 30 Kredi için Ruella Plus\'a göz at'),
+              label: Text(l.creditsCheckPlus),
             ),
           ],
           const SizedBox(height: 6),
@@ -272,12 +263,12 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
             children: [
               TextButton(
                 onPressed: () => _openUrl(LegalUrls.termsOfService),
-                child: const Text('Kullanım Koşulları'),
+                child: Text(l.commonTermsOfService),
               ),
               const Text('·'),
               TextButton(
                 onPressed: () => _openUrl(LegalUrls.privacyPolicy),
-                child: const Text('Gizlilik Politikası'),
+                child: Text(l.commonPrivacyPolicy),
               ),
             ],
           ),

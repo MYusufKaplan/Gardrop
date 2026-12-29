@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/custom_tags_provider.dart';
 import '../services/api_service.dart';
@@ -72,14 +73,14 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
       if (parsed.isNotEmpty) {
         widget.onChanged(parsed);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('AI renk oranlarını çıkardı ✓')),
+          SnackBar(content: Text(context.l10n.colorAiDone)),
         );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Renk çıkarma hatası: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.colorAiError('$e'))),
+      );
     } finally {
       if (mounted) setState(() => _isExtracting = false);
     }
@@ -93,7 +94,7 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Renkler', style: Theme.of(context).textTheme.titleSmall),
+        Text(context.l10n.commonColors, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
 
         // Orantılı renk dağılım çubuğu
@@ -122,11 +123,12 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
             runSpacing: 6,
             children: List.generate(widget.selected.length, (i) {
               final c = widget.selected[i];
-              final roleLabel = c.roleLabelTr;
-              final pctLabel = c.percentage != null ? ' %${c.percentage}' : '';
+              final roleLabel = context.isEn ? c.roleLabelEn : c.roleLabelTr;
+              final localizedName = context.locColor(c.name);
+              final pctLabel = c.percentage != null ? ' ${c.percentage}%' : '';
               final text = roleLabel != null
-                  ? '$roleLabel • ${c.name}$pctLabel'
-                  : '${c.name}$pctLabel';
+                  ? '$roleLabel • $localizedName$pctLabel'
+                  : '$localizedName$pctLabel';
               return InputChip(
                 avatar: CircleAvatar(
                   backgroundColor: _parseColor(c.hex),
@@ -159,14 +161,16 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
                       )
                     : const Icon(LucideIcons.sparkles, size: 16),
                 label: Text(
-                  _isExtracting ? 'Analiz...' : 'AI Renk Çıkar',
+                  _isExtracting
+                      ? context.l10n.colorAnalyzing
+                      : context.l10n.colorAiExtract,
                 ),
                 onPressed: _isExtracting ? null : _extractColorsWithAI,
               ),
             if (widget.imagePath != null)
               ActionChip(
                 avatar: const Icon(LucideIcons.pipette, size: 16),
-                label: const Text('Fotoğraftan Seç'),
+                label: Text(context.l10n.colorPickFromImage),
                 onPressed: _pickColorFromImage,
               ),
             ActionChip(
@@ -176,7 +180,11 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
                     : LucideIcons.palette,
                 size: 16,
               ),
-              label: Text(_showManualPicker ? 'Listeyi Gizle' : 'Manuel Seç'),
+              label: Text(
+                _showManualPicker
+                    ? context.l10n.colorHideList
+                    : context.l10n.colorManualPick,
+              ),
               backgroundColor: _showManualPicker ? cs.primaryContainer : null,
               onPressed: () =>
                   setState(() => _showManualPicker = !_showManualPicker),
@@ -196,7 +204,7 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
                   (c) => c.name == entry.key,
                 );
                 return FilterChip(
-                  label: Text(entry.key),
+                  label: Text(context.locColor(entry.key)),
                   selected: isSelected,
                   avatar: CircleAvatar(
                     backgroundColor: entry.value,
@@ -221,7 +229,7 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
               }),
               ActionChip(
                 avatar: const Icon(LucideIcons.plus, size: 18),
-                label: const Text('Özel Renk'),
+                label: Text(context.l10n.colorCustom),
                 onPressed: _showAddColorDialog,
               ),
             ],
@@ -262,7 +270,7 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rengi Adlandır'),
+        title: Text(ctx.l10n.colorNameDialog),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -279,10 +287,10 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
               const SizedBox(height: 16),
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  labelText: 'Renk Adı',
-                  hintText: 'ör. Açık Mavi',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: ctx.l10n.colorNameLabel,
+                  hintText: ctx.l10n.colorNameHint,
+                  border: const OutlineInputBorder(),
                 ),
                 autofocus: true,
                 onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
@@ -293,11 +301,11 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Ekle'),
+            child: Text(ctx.l10n.commonAdd),
           ),
         ],
       ),
@@ -317,17 +325,17 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Yeni Renk Ekle'),
+          title: Text(ctx.l10n.colorAddNewDialog),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Renk Adı',
-                    hintText: 'ör. Mercan',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: ctx.l10n.colorNameLabel,
+                    hintText: ctx.l10n.colorNameCoralHint,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -345,7 +353,7 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
                   width: 36,
                   height: 36,
                   borderRadius: 18,
-                  heading: const Text('Renk Seç'),
+                  heading: Text(ctx.l10n.colorPickHeading),
                   showColorCode: true,
                   colorCodeHasColor: true,
                   copyPasteBehavior: const ColorPickerCopyPasteBehavior(
@@ -358,11 +366,11 @@ class _ColorPickerChipsState extends State<ColorPickerChips> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('İptal'),
+              child: Text(ctx.l10n.commonCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Ekle'),
+              child: Text(ctx.l10n.commonAdd),
             ),
           ],
         ),

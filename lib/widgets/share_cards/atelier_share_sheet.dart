@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../services/export_service.dart';
 import '../../services/file_share_helper.dart';
 
@@ -267,7 +268,7 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Paylaşma hatası: $e')),
+        SnackBar(content: Text(context.l10n.shareError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -349,7 +350,7 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
                 Row(
                   children: [
                     _ThemeChip(
-                      label: 'Espresso',
+                      label: context.l10n.shareThemeEspresso,
                       swatch: const Color(0xFF1A1918),
                       selected: _theme == AtelierPosterTheme.espresso,
                       onTap: () {
@@ -359,7 +360,7 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
                     ),
                     const SizedBox(width: 8),
                     _ThemeChip(
-                      label: 'Parşömen',
+                      label: context.l10n.shareThemeParchment,
                       swatch: const Color(0xFFFAF8F4),
                       selected: _theme == AtelierPosterTheme.parchment,
                       onTap: () {
@@ -436,7 +437,11 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
                               ),
                             )
                           : const Icon(LucideIcons.share2, size: 17),
-                      label: Text(_exporting ? 'Hazırlanıyor...' : 'Paylaş'),
+                      label: Text(
+                        _exporting
+                            ? context.l10n.commonPreparing
+                            : context.l10n.commonShare,
+                      ),
                     ),
                   ),
                 ),

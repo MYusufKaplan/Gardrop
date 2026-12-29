@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/outfit.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -95,7 +96,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kombini Düzenle'),
+        title: Text(context.l10n.editOutfitTitle),
         actions: [
           if (liveScore != null)
             Center(
@@ -126,7 +127,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                 minimumSize: const Size(0, 34),
               ),
               onPressed: _selectedItemUids.length >= 2 ? _openSaveSheet : null,
-              child: const Text('Kaydet'),
+              child: Text(context.l10n.commonSave),
             ),
           ),
         ],
@@ -146,7 +147,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
               child: selectedItems.isEmpty
                   ? Center(
                       child: Text(
-                        'En az 2 parça seç',
+                        context.l10n.outfitPickMin2,
                         style: tt.titleSmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -226,7 +227,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                                   ),
                                   onPressed: () =>
                                       setState(() => _selectedItemUids.clear()),
-                                  child: const Text('Temizle'),
+                                  child: Text(context.l10n.commonClear),
                                 ),
                               ),
                             ],
@@ -244,7 +245,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 ChoiceChip(
-                  label: const Text('Tümü'),
+                  label: Text(context.l10n.commonAll),
                   showCheckmark: false,
                   selected: _filterCategory == null,
                   onSelected: (_) => setState(() => _filterCategory = null),
@@ -273,7 +274,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                                   ),
                                 )
                               : null,
-                          label: Text(cat),
+                          label: Text(context.locTaxonomy(cat)),
                           showCheckmark: false,
                           selected: _filterCategory == cat,
                           onSelected: (_) => setState(
@@ -293,7 +294,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
             child: filteredItems.isEmpty
                 ? Center(
                     child: Text(
-                      'Bu kategoride kıyafet yok',
+                      context.l10n.outfitEmptyCat,
                       style: tt.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -396,13 +397,15 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Değişiklikleri Kaydet',
+                    ctx.l10n.commonSaveChanges,
                     style: Theme.of(ctx).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Kombin Adı'),
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.outfitNameLabel,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -410,17 +413,20 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: occ,
-                          decoration: const InputDecoration(
-                            labelText: 'Kullanım',
+                          decoration: InputDecoration(
+                            labelText: ctx.l10n.commonOccasion,
                           ),
                           isExpanded: true,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('Seçilmedi'),
+                              child: Text(ctx.l10n.commonUnselected),
                             ),
                             ...Occasions.all.map(
-                              (o) => DropdownMenuItem(value: o, child: Text(o)),
+                              (o) => DropdownMenuItem(
+                                value: o,
+                                child: Text(ctx.locTaxonomy(o)),
+                              ),
                             ),
                           ],
                           onChanged: (v) => setSheetState(() => occ = v),
@@ -430,17 +436,20 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: seas,
-                          decoration: const InputDecoration(
-                            labelText: 'Mevsim',
+                          decoration: InputDecoration(
+                            labelText: ctx.l10n.commonSeason,
                           ),
                           isExpanded: true,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('Seçilmedi'),
+                              child: Text(ctx.l10n.commonUnselected),
                             ),
                             ...Seasons.all.map(
-                              (s) => DropdownMenuItem(value: s, child: Text(s)),
+                              (s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(ctx.locTaxonomy(s)),
+                              ),
                             ),
                           ],
                           onChanged: (v) => setSheetState(() => seas = v),
@@ -451,14 +460,16 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: notesCtrl,
-                    decoration: const InputDecoration(labelText: 'Notlar'),
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.commonNotes,
+                    ),
                     maxLines: 2,
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(ctx, true),
                     icon: const Icon(LucideIcons.check, size: 17),
-                    label: const Text('Kaydet'),
+                    label: Text(ctx.l10n.commonSave),
                   ),
                 ],
               ),
@@ -495,7 +506,7 @@ class _EditOutfitScreenState extends State<EditOutfitScreen> {
     if (mounted) {
       HapticFeedback.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kombin güncellendi')),
+        SnackBar(content: Text(context.l10n.outfitUpdated)),
       );
       Navigator.pop(context);
     }

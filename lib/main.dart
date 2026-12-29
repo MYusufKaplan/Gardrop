@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'design_system/gardrop_theme.dart';
 import 'firebase_options.dart';
+import 'l10n/l10n_helper.dart';
 import 'providers/auth_provider.dart';
 import 'providers/billing_provider.dart';
 import 'providers/calendar_provider.dart';
@@ -237,14 +238,31 @@ class _GardropAppState extends State<GardropApp> {
         ),
       ],
       child: Consumer<ProfileProvider>(
-        builder: (context, profile, _) => MaterialApp.router(
-          title: 'Ruella',
-          debugShowCheckedModeBanner: false,
-          theme: gardropLightTheme(candlelight: profile.useCandlelight),
-          darkTheme: gardropDarkTheme(),
-          themeMode: ThemeMode.system,
-          routerConfig: _router,
-        ),
+        builder: (context, profile, _) {
+          final explicit = profile.explicitLocale;
+          if (explicit != null) {
+            AppLocale.syncResolved(explicit);
+          }
+          return MaterialApp.router(
+            title: 'Ruella',
+            debugShowCheckedModeBanner: false,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: const [Locale('en'), Locale('tr')],
+            locale: explicit,
+            localeResolutionCallback: (deviceLocale, supported) {
+              final resolved =
+                  (deviceLocale?.languageCode.toLowerCase() == 'tr')
+                      ? const Locale('tr')
+                      : const Locale('en');
+              AppLocale.syncResolved(resolved);
+              return resolved;
+            },
+            theme: gardropLightTheme(candlelight: profile.useCandlelight),
+            darkTheme: gardropDarkTheme(),
+            themeMode: ThemeMode.system,
+            routerConfig: _router,
+          );
+        },
       ),
     );
   }

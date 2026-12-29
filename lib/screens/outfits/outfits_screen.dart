@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/billing_provider.dart';
@@ -40,11 +41,11 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kombinler'),
+        title: Text(context.l10n.outfitsTitle),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.shuffle, size: 19),
-            tooltip: 'Kombin Karıştırıcı',
+            tooltip: context.l10n.stylistToolMixTitle,
             onPressed: () {
               Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(builder: (_) => const OutfitReelScreen()),
@@ -56,7 +57,7 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
             children: [
               IconButton(
                 icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
-                tooltip: 'Filtrele',
+                tooltip: context.l10n.commonFilter,
                 onPressed: () => _showFilterSheet(context),
               ),
               if (provider.hasActiveFilters)
@@ -90,7 +91,10 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
                 );
               },
               icon: const Icon(LucideIcons.plus, size: 15),
-              label: const Text('Yeni', style: TextStyle(fontSize: 12.5)),
+              label: Text(
+                context.l10n.outfitsNew,
+                style: const TextStyle(fontSize: 12.5),
+              ),
             ),
           ),
           const GardropSettingsAvatarButton(),
@@ -101,9 +105,9 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
           AtelierTabRow<int>(
             selected: _tabIndex,
             onChanged: (v) => setState(() => _tabIndex = v),
-            segments: const [
-              (value: 0, label: 'Lookbook', count: null),
-              (value: 1, label: 'Takvim', count: null),
+            segments: [
+              (value: 0, label: context.l10n.outfitsLookbook, count: null),
+              (value: 1, label: context.l10n.outfitsCalendar, count: null),
             ],
           ),
           Expanded(
@@ -149,38 +153,38 @@ class _OutfitFilterSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('Kombin Filtreleri', style: tt.titleMedium),
+                Text(context.l10n.outfitsFilterTitle, style: tt.titleMedium),
                 const Spacer(),
                 if (provider.hasActiveFilters)
                   TextButton(
                     onPressed: provider.clearFilters,
-                    child: const Text('Temizle'),
+                    child: Text(context.l10n.commonClear),
                   ),
               ],
             ),
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Sadece Favoriler'),
+              title: Text(context.l10n.wardrobeFavoritesOnly),
               value: provider.showFavoritesOnly,
               onChanged: provider.setShowFavoritesOnly,
             ),
             const SizedBox(height: 8),
-            Text('Kullanım', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(context.l10n.commonOccasion, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 ChoiceChip(
-                  label: const Text('Hepsi'),
+                  label: Text(context.l10n.commonAllOption),
                   showCheckmark: false,
                   selected: provider.filterOccasion == null,
                   onSelected: (_) => provider.setFilterOccasion(null),
                 ),
                 ...Occasions.all.map(
                   (o) => ChoiceChip(
-                    label: Text(o),
+                    label: Text(context.locTaxonomy(o)),
                     showCheckmark: false,
                     selected: provider.filterOccasion == o,
                     onSelected: (_) => provider.setFilterOccasion(
@@ -191,21 +195,21 @@ class _OutfitFilterSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Text('Mevsim', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(context.l10n.commonSeason, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 ChoiceChip(
-                  label: const Text('Hepsi'),
+                  label: Text(context.l10n.commonAllOption),
                   showCheckmark: false,
                   selected: provider.filterSeason == null,
                   onSelected: (_) => provider.setFilterSeason(null),
                 ),
                 ...Seasons.all.map(
                   (s) => ChoiceChip(
-                    label: Text(s),
+                    label: Text(context.locTaxonomy(s)),
                     showCheckmark: false,
                     selected: provider.filterSeason == s,
                     onSelected: (_) => provider.setFilterSeason(
@@ -220,7 +224,7 @@ class _OutfitFilterSheet extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Uygula'),
+                child: Text(context.l10n.commonApply),
               ),
             ),
           ],
@@ -258,11 +262,11 @@ class _FolderChipsState extends State<_FolderChips> {
       selected: outfitProvider.filterFolder,
       onSelected: outfitProvider.setFilterFolder,
       items: [
-        (value: null, label: 'Tümü', onLongPress: null),
+        (value: null, label: context.l10n.commonAll, onLongPress: null),
         for (final folder in folders)
           (
             value: folder,
-            label: folder,
+            label: context.locTaxonomy(folder),
             onLongPress: () => _renameFolderDialog(context, folder),
           ),
       ],
@@ -291,7 +295,9 @@ class _FolderChipsState extends State<_FolderChips> {
                       ),
                     const SizedBox(width: 4),
                     Text(
-                      _organizing ? 'Klasörleniyor...' : 'AI Klasörle',
+                      _organizing
+                          ? context.l10n.outfitsOrganizing
+                          : context.l10n.outfitsAiOrganize,
                       style: GardropTypography.eyebrow(
                         context,
                         fontSize: 9.5,
@@ -330,8 +336,8 @@ class _FolderChipsState extends State<_FolderChips> {
         SnackBar(
           content: Text(
             updated > 0
-                ? '$updated kombin klasörlere yerleştirildi (ad değiştirmek için basılı tut)'
-                : 'Klasörlenecek yeni kombin bulunamadı',
+                ? context.l10n.outfitsOrganizedCount(updated)
+                : context.l10n.outfitsOrganizedNone,
           ),
         ),
       );
@@ -339,7 +345,7 @@ class _FolderChipsState extends State<_FolderChips> {
       if (!mounted) return;
       if (!handleBillingException(context, e)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Klasörleme hatası: $e')),
+          SnackBar(content: Text(context.l10n.outfitsOrganizeError('$e'))),
         );
       }
     } finally {
@@ -352,20 +358,20 @@ class _FolderChipsState extends State<_FolderChips> {
     final newName = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Klasörü Yeniden Adlandır'),
+        title: Text(ctx.l10n.outfitsRenameFolderTitle),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(labelText: 'Yeni klasör adı'),
+          decoration: InputDecoration(labelText: ctx.l10n.outfitsRenameFolderLabel),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Kaydet'),
+            child: Text(ctx.l10n.commonSave),
           ),
         ],
       ),
@@ -411,15 +417,15 @@ class _OutfitList extends StatelessWidget {
               child: GardropEmptyState(
                 icon: hasFilters ? LucideIcons.filterX : LucideIcons.layers,
                 title: hasFilters
-                    ? 'Filtrelerle eşleşen kombin yok'
-                    : 'Henüz kayıtlı kombinin yok',
+                    ? context.l10n.outfitsNoFilterMatch
+                    : context.l10n.outfitsEmptyTitle,
                 message: hasFilters
-                    ? 'Filtreleri değiştirerek yeniden deneyebilirsin'
-                    : 'İlk kombinini oluştur ya da bugünkü havaya göre birlikte birkaç fikir çıkaralım',
+                    ? context.l10n.outfitsNoFilterMatchSub
+                    : context.l10n.outfitsEmptySub,
                 primaryAction: hasFilters
                     ? OutlinedButton(
                         onPressed: outfitProvider.clearFilters,
-                        child: const Text('Filtreleri Temizle'),
+                        child: Text(context.l10n.commonClearFilters),
                       )
                     : FilledButton.icon(
                         onPressed: () {
@@ -430,7 +436,7 @@ class _OutfitList extends StatelessWidget {
                           );
                         },
                         icon: const Icon(LucideIcons.plus, size: 17),
-                        label: const Text('İlk Kombinini Oluştur'),
+                        label: Text(context.l10n.outfitsCreateFirst),
                       ),
               ),
             ),
@@ -496,7 +502,7 @@ class _OutfitCardState extends State<_OutfitCard> {
     final ok = await confirmCreditAction(
       context,
       credits: 2,
-      actionLabel: 'Bu kombinin manken fotoğrafı yeniden oluşturulacak.',
+      actionLabel: context.l10n.outfitsRegenConfirm,
     );
     if (!ok || !mounted) return;
     final approved = await showMannequinPreviewDialog(
@@ -527,9 +533,10 @@ class _OutfitCardState extends State<_OutfitCard> {
     final showingMannequin = hasMannequin && !_preferLayout;
 
     final meta = [
-      if (outfit.folder != null && outfit.folder!.isNotEmpty) outfit.folder!,
-      if (outfit.occasion != null) outfit.occasion!,
-      if (outfit.season != null) outfit.season!,
+      if (outfit.folder != null && outfit.folder!.isNotEmpty)
+        context.locTaxonomy(outfit.folder!),
+      if (outfit.occasion != null) context.locTaxonomy(outfit.occasion!),
+      if (outfit.season != null) context.locTaxonomy(outfit.season!),
     ].join(' • ');
 
     return InkWell(
@@ -603,8 +610,8 @@ class _OutfitCardState extends State<_OutfitCard> {
                               ? LucideIcons.layoutGrid
                               : LucideIcons.shirt,
                           tooltip: showingMannequin
-                              ? 'Kolaj görünümüne geç'
-                              : 'Manken görünümüne geç',
+                              ? context.l10n.outfitsToCollage
+                              : context.l10n.outfitsToMannequin,
                           onPressed: () {
                             HapticFeedback.selectionClick();
                             setState(() => _preferLayout = !_preferLayout);
@@ -619,7 +626,7 @@ class _OutfitCardState extends State<_OutfitCard> {
                           size: 30,
                           iconSize: 13,
                           icon: LucideIcons.refreshCw,
-                          tooltip: 'Mankeni Yeniden Oluştur',
+                          tooltip: context.l10n.outfitsRegenMannequin,
                           onPressed: _regenerateMannequin,
                         ),
                       ),

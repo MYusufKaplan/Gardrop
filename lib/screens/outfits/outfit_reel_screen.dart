@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -153,9 +154,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
         .toList();
     if (unlocked.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Karıştırmak için en az bir kilitsiz katman bırak'),
-        ),
+        SnackBar(content: Text(context.l10n.reelNeedUnlockedSlot)),
       );
       return;
     }
@@ -222,27 +221,27 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
 
   Future<void> _saveOutfit(List<ClothingItem> pieces) async {
     if (pieces.isEmpty || _saving) return;
-    final nameCtrl = TextEditingController(text: 'Stüdyo Kombini');
+    final nameCtrl = TextEditingController(text: context.l10n.reelDefaultName);
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kombini Kaydet'),
+        title: Text(ctx.l10n.outfitSaveTitle),
         content: TextField(
           controller: nameCtrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Kombin adı',
-            hintText: 'ör. Günlük Rahat',
+          decoration: InputDecoration(
+            labelText: ctx.l10n.outfitNameLabel,
+            hintText: ctx.l10n.reelNameHint,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(ctx.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, nameCtrl.text.trim()),
-            child: const Text('Kaydet'),
+            child: Text(ctx.l10n.commonSave),
           ),
         ],
       ),
@@ -260,9 +259,9 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('"$name" kombinlerine kaydedildi'),
+          content: Text(context.l10n.commonSavedToOutfits(name)),
           action: SnackBarAction(
-            label: 'Görüntüle',
+            label: context.l10n.commonView,
             onPressed: () {
               Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(
@@ -276,7 +275,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kaydetme hatası: $e')),
+        SnackBar(content: Text(context.l10n.commonSaveError('$e'))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -302,16 +301,15 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
 
     if (!hasSeparates && !hasDress) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Kombin Karıştırıcı')),
+        appBar: AppBar(title: Text(context.l10n.reelTitle)),
         body: GardropEmptyState(
           icon: LucideIcons.shuffle,
           iconColor: cs.secondary,
-          title: 'Karıştırmak için birkaç parçaya daha ihtiyacımız var',
-          message:
-              'En az bir üst ve alt giyim ya da bir elbise eklediğinde kombinleri burada kaydırarak eşleştirebilirsin',
+          title: context.l10n.reelEmptyTitle,
+          message: context.l10n.reelEmptyMsg,
           primaryAction: OutlinedButton(
             onPressed: () => Navigator.maybePop(context),
-            child: const Text('Geri Dön'),
+            child: Text(context.l10n.commonGoBack),
           ),
         ),
       );
@@ -345,15 +343,15 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
     final highlightText =
         (breakdown != null && breakdown.highlights.isNotEmpty)
         ? breakdown.highlights.first
-        : 'Parçaları sağa sola kaydırarak uyumu canlı gör';
+        : context.l10n.reelSwipeHint;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kombin Karıştırıcı'),
+        title: Text(context.l10n.reelTitle),
         actions: [
           if (BillingProvider.maybeOf(context)?.isUnlimited == true)
             IconButton(
-              tooltip: 'Mankende Gör',
+              tooltip: context.l10n.commonMannequinView,
               icon: const Icon(LucideIcons.shirt, size: 20),
               onPressed: activePieces.isEmpty
                   ? null
@@ -364,12 +362,12 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
               padding: const EdgeInsets.only(right: 4),
               child: TextButton.icon(
                 icon: const Icon(LucideIcons.shirt, size: 17),
-                label: const Row(
+                label: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Manken'),
-                    SizedBox(width: 6),
-                    CreditCostPill(credits: 2),
+                    Text(context.l10n.commonMannequin),
+                    const SizedBox(width: 6),
+                    const CreditCostPill(credits: 2),
                   ],
                 ),
                 onPressed: activePieces.isEmpty
@@ -432,7 +430,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Canlı Uyum',
+                        context.l10n.reelLiveHarmony,
                         style: GardropTypography.eyebrow(
                           context,
                           fontSize: 9.5,
@@ -458,15 +456,15 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
             AtelierTabRow<_ReelBaseMode>(
               selected: _baseMode,
               onChanged: (v) => setState(() => _baseMode = v),
-              segments: const [
+              segments: [
                 (
                   value: _ReelBaseMode.separates,
-                  label: 'Üst + Alt',
+                  label: context.l10n.reelSeparates,
                   count: null,
                 ),
                 (
                   value: _ReelBaseMode.dress,
-                  label: 'Elbise',
+                  label: context.locTaxonomy('Elbise'),
                   count: null,
                 ),
               ],
@@ -518,7 +516,9 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                         ),
                         child: Center(
                           child: Text(
-                            selected ? '✓ $cat' : '+ $cat',
+                            selected
+                                ? '✓ ${context.locTaxonomy(cat)}'
+                                : '+ ${context.locTaxonomy(cat)}',
                             style: tt.labelSmall?.copyWith(
                               color: selected
                                   ? cs.surface
@@ -574,7 +574,9 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                             child: Row(
                               children: [
                                 Text(
-                                  GardropTypography.toUpperTr(cat),
+                                  context.isEn
+                                      ? context.locTaxonomy(cat).toUpperCase()
+                                      : GardropTypography.toUpperTr(cat),
                                   style: GardropTypography.eyebrow(
                                     context,
                                     fontSize: 9.5,
@@ -639,7 +641,9 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          isLocked ? 'Kilitli' : 'Kilitle',
+                                          isLocked
+                                              ? context.l10n.commonLocked
+                                              : context.l10n.commonLock,
                                           style: tt.labelSmall?.copyWith(
                                             color: isLocked
                                                 ? cs.secondary
@@ -719,7 +723,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
             secondary: OutlinedButton.icon(
               onPressed: _shuffling ? null : () => _shuffle(activeSlots, grouped),
               icon: const Icon(LucideIcons.shuffle, size: 16),
-              label: const Text('Karıştır'),
+              label: Text(context.l10n.commonShuffle),
             ),
             primary: FilledButton.icon(
               onPressed: (_saving || activePieces.isEmpty)
@@ -735,7 +739,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                       ),
                     )
                   : const Icon(LucideIcons.save, size: 16),
-              label: const Text('Kombini Kaydet'),
+              label: Text(context.l10n.outfitSaveTitle),
             ),
           ),
         ],

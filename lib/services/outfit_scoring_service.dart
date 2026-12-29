@@ -1,3 +1,4 @@
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import 'color_harmony_service.dart';
 import 'preference_learning_service.dart';
@@ -120,20 +121,64 @@ class OutfitScoringService {
     }
 
     final highlights = <String>[];
-    if (colorHarmony >= 0.85) highlights.add('Renk harmonisi çok güçlü');
-    if (proportion >= 0.90) highlights.add('60-30-10 renk dengesi ideal');
-    if (elongation >= 0.90) highlights.add('Dikey silüet uzatan ton geçişi');
-    if (silhouette >= 0.95) highlights.add('Dengeli kesim / hacim uyumu');
-    if (fabric >= 0.92 && pieces.any((p) => p.fabric != null)) {
-      highlights.add('Zengin doku ve kumaş uyumu');
+    if (colorHarmony >= 0.85) {
+      highlights.add(
+        AppLocale.pick('Renk harmonisi çok güçlü', 'Very strong color harmony'),
+      );
     }
-    if (formality >= 0.90) highlights.add('Ortam ve resmiyet tutarlı');
+    if (proportion >= 0.90) {
+      highlights.add(
+        AppLocale.pick(
+          '60-30-10 renk dengesi ideal',
+          'Ideal 60-30-10 color balance',
+        ),
+      );
+    }
+    if (elongation >= 0.90) {
+      highlights.add(
+        AppLocale.pick(
+          'Dikey silüet uzatan ton geçişi',
+          'Elongating tonal flow',
+        ),
+      );
+    }
+    if (silhouette >= 0.95) {
+      highlights.add(
+        AppLocale.pick(
+          'Dengeli kesim / hacim uyumu',
+          'Balanced cut and proportion',
+        ),
+      );
+    }
+    if (fabric >= 0.92 && pieces.any((p) => p.fabric != null)) {
+      highlights.add(
+        AppLocale.pick(
+          'Zengin doku ve kumaş uyumu',
+          'Rich texture and fabric pairing',
+        ),
+      );
+    }
+    if (formality >= 0.90) {
+      highlights.add(
+        AppLocale.pick(
+          'Ortam ve resmiyet tutarlı',
+          'Consistent formality for the occasion',
+        ),
+      );
+    }
     if (pattern >= 0.85 &&
         pieces.any((p) => p.patterns.any((pt) => pt != 'Düz'))) {
-      highlights.add('Temiz desen dengesi');
+      highlights.add(
+        AppLocale.pick('Temiz desen dengesi', 'Clean pattern balance'),
+      );
     }
     if (tasteScore != null && tasteScore >= 0.72) {
-      highlights.add('Beğendiğiniz tarza yakın');
+      highlights.add(
+        AppLocale.pick(
+          'Beğendiğiniz tarza yakın',
+          'Matches your saved taste',
+        ),
+      );
     }
 
     return OutfitScoreBreakdown(

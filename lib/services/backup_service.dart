@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'database_service.dart';
@@ -34,7 +35,7 @@ class BackupService {
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     await FileShareHelper.shareBytes(
       bytes: bytes,
-      filename: 'ruella_yedek_$dateStr.json',
+      filename: '${AppLocale.pick('ruella_yedek_', 'ruella_backup_')}$dateStr.json',
       mimeType: 'application/json',
       sharePositionOrigin: sharePositionOrigin,
     );
@@ -107,7 +108,7 @@ class BackupService {
 
     return ClothingItem(
       uid: map['uid'] as String? ?? const Uuid().v4(),
-      name: map['name'] as String? ?? 'İsimsiz',
+      name: map['name'] as String? ?? AppLocale.pick('İsimsiz', 'Untitled'),
       imagePath: map['imagePath'] as String? ?? '',
       category: map['category'] as String? ?? 'Diğer',
       subCategory: map['subCategory'] as String?,
@@ -139,7 +140,8 @@ class BackupService {
   static Outfit _outfitFromJson(Map<String, dynamic> map) {
     return Outfit(
       uid: map['uid'] as String? ?? const Uuid().v4(),
-      name: map['name'] as String? ?? 'İsimsiz Kombin',
+      name: map['name'] as String? ??
+          AppLocale.pick('İsimsiz Kombin', 'Untitled Outfit'),
       clothingItemUids: _parseStringList(map['clothingItemUids']),
       occasion: map['occasion'] as String?,
       season: map['season'] as String?,

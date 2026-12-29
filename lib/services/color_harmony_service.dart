@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../l10n/l10n_helper.dart';
+
 /// Renk uyumu servisi — OKLCH algısal renk uzayı, Matsuda harmoni şablonları
 /// ve HSL renk çarkı analizine dayalı.
 ///
@@ -481,13 +483,21 @@ class ColorHarmonyService {
     return (rawScore / 1.4 * 100).clamp(0, 100).round();
   }
 
-  /// Uyum açıklaması (Türkçe)
+  /// Uyum açıklaması (aktif dile göre)
   static String describeHarmony(int displayScore) {
-    if (displayScore >= 80) return 'Mükemmel uyum';
-    if (displayScore >= 65) return 'İyi uyum';
-    if (displayScore >= 50) return 'Kabul edilebilir';
-    if (displayScore >= 30) return 'Zayıf uyum';
-    return 'Uyumsuz';
+    if (displayScore >= 80) {
+      return AppLocale.pick('Mükemmel uyum', 'Excellent harmony');
+    }
+    if (displayScore >= 65) {
+      return AppLocale.pick('İyi uyum', 'Good harmony');
+    }
+    if (displayScore >= 50) {
+      return AppLocale.pick('Kabul edilebilir', 'Acceptable');
+    }
+    if (displayScore >= 30) {
+      return AppLocale.pick('Zayıf uyum', 'Weak harmony');
+    }
+    return AppLocale.pick('Uyumsuz', 'Clashing');
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -82,7 +83,9 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         actions: [
           if (!_showWishlist) ...[
             IconButton(
-              tooltip: searchOpen ? 'Aramayı kapat' : 'Ara',
+              tooltip: searchOpen
+                  ? context.l10n.wardrobeCloseSearch
+                  : context.l10n.commonSearch,
               icon: Icon(
                 searchOpen ? LucideIcons.x : LucideIcons.search,
                 size: 19,
@@ -106,7 +109,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
               alignment: Alignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Filtrele',
+                  tooltip: context.l10n.commonFilter,
                   icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
                   onPressed: () => _showFilterSheet(context),
                 ),
@@ -144,7 +147,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         filled: false,
-                        hintText: 'Dolabında ara...',
+                        hintText: context.l10n.wardrobeSearchHint,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 10,
@@ -190,12 +193,12 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
             segments: [
               (
                 value: false,
-                label: 'Dolabım',
+                label: context.l10n.wardrobeMyCloset,
                 count: ownedCount > 0 ? ownedCount : null,
               ),
               (
                 value: true,
-                label: 'Wishlist',
+                label: context.l10n.wardrobeWishlist,
                 count: wishlistCount > 0 ? wishlistCount : null,
               ),
             ],
@@ -203,7 +206,9 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
-              tooltip: _compactGrid ? '2\'li görünüm' : '3\'lü görünüm',
+              tooltip: _compactGrid
+                  ? context.l10n.wardrobeGrid2
+                  : context.l10n.wardrobeGrid3,
               icon: Icon(
                 _compactGrid ? LucideIcons.layoutGrid : LucideIcons.grid,
                 size: 17,
@@ -302,7 +307,7 @@ class _WeatherWhisper extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              'ÖNERİ →',
+              context.l10n.wardrobeWeatherCta,
               style: GardropTypography.eyebrow(
                 context,
                 fontSize: 9.5,
@@ -347,7 +352,7 @@ class _StarterProgressStrip extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'İLK ADIM  ·  $ownedCount/5 PARÇA',
+                  context.l10n.wardrobeStarterEyebrow(ownedCount),
                   style: GardropTypography.eyebrow(context, fontSize: 9.2),
                 ),
               ),
@@ -360,7 +365,7 @@ class _StarterProgressStrip extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
-                    'Ekle →',
+                    context.l10n.wardrobeStarterAdd,
                     style: tt.labelSmall?.copyWith(
                       color: cs.secondary,
                       fontWeight: FontWeight.w600,
@@ -393,7 +398,7 @@ class _StarterProgressStrip extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            '$remaining parça daha eklediğinde günlük kombin önerilerin açılır',
+            context.l10n.wardrobeStarterMsg(remaining),
             style: tt.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
               fontSize: 11.2,
@@ -424,9 +429,9 @@ class _CategoryRail extends StatelessWidget {
       selected: provider.selectedCategory,
       onSelected: provider.setCategory,
       items: [
-        (value: null, label: 'Tümü', onLongPress: null),
+        (value: null, label: context.l10n.commonAll, onLongPress: null),
         for (final category in visibleCategories)
-          (value: category, label: category, onLongPress: null),
+          (value: category, label: context.locTaxonomy(category), onLongPress: null),
       ],
     );
   }
@@ -470,22 +475,21 @@ class _ClothingGrid extends StatelessWidget {
               child: hasQueryOrFilter
                   ? GardropEmptyState(
                       icon: LucideIcons.search,
-                      title: 'Eşleşen parça bulunamadı',
-                      message: 'Filtreleri veya arama metnini temizlemeyi dene',
+                      title: context.l10n.wardrobeNoMatchTitle,
+                      message: context.l10n.wardrobeNoMatchMsg,
                       primaryAction: OutlinedButton(
                         onPressed: () {
                           onClearSearch();
                           provider.setCategory(null);
                           provider.clearFilters();
                         },
-                        child: const Text('Filtreleri Temizle'),
+                        child: Text(context.l10n.commonClearFilters),
                       ),
                     )
                   : GardropEmptyState(
                       icon: LucideIcons.shirt,
-                      title: 'Dolabını birlikte kuralım',
-                      message:
-                          'Önce en sık giydiğin 5 parçayla başlayalım, gerisi kolay',
+                      title: context.l10n.wardrobeEmptyTitle,
+                      message: context.l10n.wardrobeEmptyMsg,
                       primaryAction: FilledButton.icon(
                         onPressed: () {
                           Navigator.of(context, rootNavigator: true).push(
@@ -495,7 +499,7 @@ class _ClothingGrid extends StatelessWidget {
                           );
                         },
                         icon: const Icon(LucideIcons.plus, size: 17),
-                        label: const Text('İlk Parçayı Ekle'),
+                        label: Text(context.l10n.onboardingAddFirst),
                       ),
                     ),
             ),
@@ -557,9 +561,8 @@ class _WishlistView extends StatelessWidget {
       return GardropEmptyState(
         icon: LucideIcons.shoppingBag,
         iconColor: cs.secondary,
-        title: 'Henüz gözüne kestirdiğin bir parça yok',
-        message:
-            'Beğendiğin parçaları buraya ekle ya da fotoğrafını at — dolabınla gerçekten giyer misin birlikte bakalım',
+        title: context.l10n.wardrobeWishlistEmptyTitle,
+        message: context.l10n.wardrobeWishlistEmptyMsg,
         primaryAction: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: cs.secondary,
@@ -573,7 +576,7 @@ class _WishlistView extends StatelessWidget {
             );
           },
           icon: const Icon(LucideIcons.searchCheck, size: 17),
-          label: const Text('Almadan Kontrol Et'),
+          label: Text(context.l10n.wardrobeEvaluateBtn),
         ),
         secondaryAction: OutlinedButton.icon(
           onPressed: () {
@@ -584,7 +587,7 @@ class _WishlistView extends StatelessWidget {
             );
           },
           icon: const Icon(LucideIcons.plus, size: 17),
-          label: const Text('Wishlist\'e Ekle'),
+          label: Text(context.l10n.wardrobeAddToWishlist),
         ),
       );
     }
@@ -609,8 +612,8 @@ class _WishlistView extends StatelessWidget {
                     size: 16,
                     color: cs.secondary,
                   ),
-                  label: const Text(
-                    'Almadan Kontrol Et',
+                  label: Text(
+                    context.l10n.wardrobeEvaluateBtn,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -627,7 +630,7 @@ class _WishlistView extends StatelessWidget {
                   );
                 },
                 icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Ekle'),
+                label: Text(context.l10n.commonAdd),
               ),
             ],
           ),
@@ -771,7 +774,7 @@ class _ClothingCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        formatTry(item.price!),
+                        formatCurrency(item.price!, isEnglish: context.isEn),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10.5,
@@ -804,7 +807,7 @@ class _ClothingCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          item.subCategory ?? item.category,
+                          context.locTaxonomy(item.subCategory ?? item.category),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
@@ -864,27 +867,27 @@ class _WardrobeFilterSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('Filtrele & Sırala', style: tt.titleMedium),
+                Text(context.l10n.wardrobeFilterSortTitle, style: tt.titleMedium),
                 const Spacer(),
                 if (provider.hasActiveFilters)
                   TextButton(
                     onPressed: provider.clearFilters,
-                    child: const Text('Temizle'),
+                    child: Text(context.l10n.commonClear),
                   ),
               ],
             ),
             const SizedBox(height: 8),
-            Text('Sıralama', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(context.l10n.wardrobeSortLabel, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
-                for (final opt in const [
-                  (WardrobeSort.newest, 'En Yeni'),
-                  (WardrobeSort.mostWorn, 'En Çok Giyilen'),
-                  (WardrobeSort.leastWorn, 'En Az Giyilen'),
-                  (WardrobeSort.name, 'A–Z'),
+                for (final opt in [
+                  (WardrobeSort.newest, context.l10n.wardrobeSortNewest),
+                  (WardrobeSort.mostWorn, context.l10n.wardrobeSortMostWorn),
+                  (WardrobeSort.leastWorn, context.l10n.wardrobeSortLeastWorn),
+                  (WardrobeSort.name, context.l10n.wardrobeSortName),
                 ])
                   ChoiceChip(
                     label: Text(opt.$2),
@@ -895,14 +898,14 @@ class _WardrobeFilterSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text('Mevsim', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(context.l10n.commonSeason, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 ChoiceChip(
-                  label: const Text('Hepsi'),
+                  label: Text(context.l10n.commonAllOption),
                   showCheckmark: false,
                   selected: provider.selectedSeason == null,
                   onSelected: (_) => provider.setSeason(null),
@@ -911,7 +914,7 @@ class _WardrobeFilterSheet extends StatelessWidget {
                     .where((s) => s != 'Tüm Mevsimler')
                     .map(
                       (s) => ChoiceChip(
-                        label: Text(s),
+                        label: Text(context.locTaxonomy(s)),
                         showCheckmark: false,
                         selected: provider.selectedSeason == s,
                         onSelected: (_) => provider.setSeason(
@@ -924,13 +927,13 @@ class _WardrobeFilterSheet extends StatelessWidget {
             const SizedBox(height: 12),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Sadece Favoriler'),
+              title: Text(context.l10n.wardrobeFavoritesOnly),
               value: provider.showFavoritesOnly,
               onChanged: provider.setShowFavoritesOnly,
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Arşivlenmiş Parçaları Göster'),
+              title: Text(context.l10n.wardrobeShowArchived),
               value: provider.showArchived,
               onChanged: provider.setShowArchived,
             ),
@@ -939,7 +942,7 @@ class _WardrobeFilterSheet extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Uygula'),
+                child: Text(context.l10n.commonApply),
               ),
             ),
           ],

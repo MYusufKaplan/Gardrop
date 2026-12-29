@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/clothing_item.dart';
 import '../providers/billing_provider.dart';
 import '../services/api_service.dart';
@@ -116,7 +117,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
         children: [
           Icon(LucideIcons.shirt, size: 20, color: cs.primary),
           const SizedBox(width: 8),
-          const Text('Manken Görünümü'),
+          Text(context.l10n.mannequinTitle),
         ],
       ),
       content: SizedBox(
@@ -137,12 +138,12 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
                             const CircularProgressIndicator(),
                             const SizedBox(height: 16),
                             Text(
-                              'Manken giydiriliyor...',
+                              context.l10n.mannequinDressing,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Bu işlem birkaç saniye sürebilir',
+                              context.l10n.mannequinWaitSub,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: cs.onSurfaceVariant),
                             ),
@@ -161,7 +162,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Oluşturulamadı',
+                                context.l10n.mannequinFailed,
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               const SizedBox(height: 6),
@@ -187,7 +188,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Onaylarsan bu görsel kombin fotoğrafı olarak kaydedilir.',
+              context.l10n.mannequinSaveHint,
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -207,7 +208,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, null),
-          child: const Text('İptal'),
+          child: Text(context.l10n.commonCancel),
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -217,10 +218,10 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
               icon: const Icon(LucideIcons.refreshCw, size: 16),
               label: Text(
                 _error != null
-                    ? 'Tekrar Dene'
+                    ? context.l10n.commonRetry
                     : (BillingProvider.maybeOf(context)?.isUnlimited == true
-                        ? 'Tekrar'
-                        : 'Tekrar · 2 Kredi'),
+                        ? context.l10n.commonRetryShort
+                        : context.l10n.commonRetryCredits(2)),
               ),
             ),
             const SizedBox(width: 8),
@@ -229,7 +230,7 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
                   ? null
                   : () => Navigator.pop(context, _imagePath),
               icon: const Icon(LucideIcons.check, size: 16),
-              label: const Text('Kullan'),
+              label: Text(context.l10n.commonUse),
             ),
           ],
         ),
@@ -272,7 +273,7 @@ class _EphemeralMannequinPreviewDialogState
     final bytes = widget.candidateItem.localImageBytes;
     if (bytes == null || bytes.isEmpty) {
       setState(() {
-        _error = 'Aday fotoğraf verisi bulunamadı';
+        _error = context.l10n.mannequinMissingBytes;
         _loading = false;
       });
       return;
@@ -325,7 +326,7 @@ class _EphemeralMannequinPreviewDialogState
         children: [
           Icon(LucideIcons.shirt, size: 20, color: cs.primary),
           const SizedBox(width: 8),
-          const Text('Manken Görünümü'),
+          Text(context.l10n.mannequinTitle),
         ],
       ),
       content: SizedBox(
@@ -346,12 +347,12 @@ class _EphemeralMannequinPreviewDialogState
                             const CircularProgressIndicator(),
                             const SizedBox(height: 16),
                             Text(
-                              'Manken giydiriliyor...',
+                              context.l10n.mannequinDressing,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Bu işlem birkaç saniye sürebilir',
+                              context.l10n.mannequinWaitSub,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: cs.onSurfaceVariant),
                             ),
@@ -370,7 +371,7 @@ class _EphemeralMannequinPreviewDialogState
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Oluşturulamadı',
+                                context.l10n.mannequinFailed,
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               const SizedBox(height: 6),
@@ -393,7 +394,7 @@ class _EphemeralMannequinPreviewDialogState
             ),
             const SizedBox(height: 8),
             Text(
-              'Bu önizleme geçicidir, gardıroba kaydedilmez.',
+              context.l10n.mannequinEphemeralHint,
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -413,7 +414,7 @@ class _EphemeralMannequinPreviewDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, null),
-          child: const Text('İptal'),
+          child: Text(context.l10n.commonCancel),
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -423,10 +424,10 @@ class _EphemeralMannequinPreviewDialogState
               icon: const Icon(LucideIcons.refreshCw, size: 16),
               label: Text(
                 _error != null
-                    ? 'Tekrar Dene'
+                    ? context.l10n.commonRetry
                     : (BillingProvider.maybeOf(context)?.isUnlimited == true
-                        ? 'Tekrar'
-                        : 'Tekrar · 2 Kredi'),
+                        ? context.l10n.commonRetryShort
+                        : context.l10n.commonRetryCredits(2)),
               ),
             ),
             const SizedBox(width: 8),
@@ -435,7 +436,7 @@ class _EphemeralMannequinPreviewDialogState
                   ? null
                   : () => Navigator.pop(context, _imageBytes),
               icon: const Icon(LucideIcons.check, size: 16),
-              label: const Text('Kullan'),
+              label: Text(context.l10n.commonUse),
             ),
           ],
         ),

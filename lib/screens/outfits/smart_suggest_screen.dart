@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
+import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -87,18 +88,20 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
       appBar: AppBar(
         title: Text(
           widget.wishlistMode
-              ? 'Wishlist Kombin Denemesi'
+              ? context.l10n.suggestTitleWishlist
               : widget.weather != null
-              ? 'Bugün Ne Giysem?'
+              ? context.l10n.suggestTitleWeather
               : widget.pinnedItem != null
-              ? 'Parça ile Öneri'
-              : 'Akıllı Öneri',
+              ? context.l10n.suggestTitlePinned
+              : context.l10n.suggestTitleDefault,
         ),
         actions: [
           IconButton(
             icon: Icon(_swipeView ? LucideIcons.list : LucideIcons.layers),
             onPressed: () => setState(() => _swipeView = !_swipeView),
-            tooltip: _swipeView ? 'Liste Görünümü' : 'Kart (Kaydır) Görünümü',
+            tooltip: _swipeView
+                ? context.l10n.suggestListView
+                : context.l10n.suggestSwipeView,
           ),
           if (_excludedItemUids.isNotEmpty)
             Badge(
@@ -106,13 +109,13 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               child: IconButton(
                 icon: const Icon(LucideIcons.userX),
                 onPressed: _showExcludedSheet,
-                tooltip: 'Hariç Tutulanlar',
+                tooltip: context.l10n.suggestExcludedTitle,
               ),
             ),
           IconButton(
             icon: const Icon(LucideIcons.userX),
             onPressed: _showExcludePickerSheet,
-            tooltip: 'Kıyafet Hariç Tut',
+            tooltip: context.l10n.suggestExcludeTooltip,
           ),
         ],
       ),
@@ -140,7 +143,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   Expanded(
                     child: Text(
                       '${widget.weather!.city}: ${widget.weather!.tempC.toStringAsFixed(0)}°C, ${widget.weather!.conditionText}'
-                      '${_rainSafe ? ' • Yağmura uygun ayakkabılar seçildi' : ''}',
+                      '${_rainSafe ? context.l10n.suggestRainSafe : ''}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -180,8 +183,12 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                         ),
                         Text(
                           widget.wishlistMode
-                              ? 'Sadece giyeceğin kombinleri yıldızla puanla'
-                              : 'Sabitlenen parça: ${widget.pinnedItem!.category}',
+                              ? context.l10n.suggestWishlistHint
+                              : context.l10n.suggestPinnedLabel(
+                                  context.locTaxonomy(
+                                    widget.pinnedItem!.category,
+                                  ),
+                                ),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.outline,
                           ),
@@ -203,21 +210,27 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                     child: Row(
                       children: [
                         if (_targetOccasion != null)
-                          _activeFilterPill(_targetOccasion!),
+                          _activeFilterPill(
+                            context.locTaxonomy(_targetOccasion!),
+                          ),
                         if (_targetSeason != null)
-                          _activeFilterPill(_targetSeason!),
+                          _activeFilterPill(
+                            context.locTaxonomy(_targetSeason!),
+                          ),
                         if (_hijabiMode && !context.watch<ProfileProvider>().isMen)
-                          _activeFilterPill('Tesettür'),
-                        if (_includeOuterwear) _activeFilterPill('Dış Giyim'),
-                        if (_includeBag) _activeFilterPill('Çanta'),
+                          _activeFilterPill(context.l10n.commonHijabi),
+                        if (_includeOuterwear)
+                          _activeFilterPill(context.locTaxonomy('Dış Giyim')),
+                        if (_includeBag)
+                          _activeFilterPill(context.locTaxonomy('Çanta')),
                         if (!_includeAccessories)
-                          _activeFilterPill('Aksesuarsız'),
+                          _activeFilterPill(context.l10n.suggestNoAccessories),
                         _activeFilterPill(
                           _mode == SuggestionMode.bruteForce
-                              ? 'Tam Arama'
+                              ? context.l10n.suggestModeBrute
                               : _mode == SuggestionMode.anchorMatch
-                              ? 'Ankraj'
-                              : 'Renk Önce',
+                              ? context.l10n.suggestModeAnchor
+                              : context.l10n.suggestModeColor,
                           neutral: true,
                         ),
                       ],
@@ -236,7 +249,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   ),
                   onPressed: _showSuggestFiltersSheet,
                   icon: const Icon(LucideIcons.slidersHorizontal, size: 15),
-                  label: const Text('Filtreler'),
+                  label: Text(context.l10n.suggestFiltersBtn),
                 ),
               ],
             ),
@@ -324,7 +337,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(
-            'Tüm olası kombinler gösterildi',
+            context.l10n.suggestAllShown,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.outline,
             ),
@@ -348,7 +361,9 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 )
               : const Icon(LucideIcons.plus),
           label: Text(
-            _suggestions.isEmpty ? 'Öneriler Oluştur' : 'Daha Fazla Öneri',
+            _suggestions.isEmpty
+                ? context.l10n.suggestGenerateBtn
+                : context.l10n.suggestLoadMoreBtn,
           ),
         ),
       ),
@@ -370,7 +385,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Filtrelerini seç, hazır olduğunda dolabından birkaç fikir çıkaralım',
+              context.l10n.suggestEmptyMsg,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                 color: cs.onSurfaceVariant,
@@ -384,7 +399,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               ),
               onPressed: _generateMore,
               icon: const Icon(LucideIcons.sparkles),
-              label: const Text('Öneriler Oluştur'),
+              label: Text(context.l10n.suggestGenerateBtn),
             ),
           ],
         ),
@@ -442,7 +457,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Öneri Filtreleri',
+                      ctx.l10n.suggestFiltersTitle,
                       style: Theme.of(ctx).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
@@ -451,19 +466,19 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: _targetOccasion,
-                            decoration: const InputDecoration(
-                              labelText: 'Kullanım',
+                            decoration: InputDecoration(
+                              labelText: ctx.l10n.commonOccasion,
                             ),
                             isExpanded: true,
                             items: [
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: null,
-                                child: Text('Hepsi'),
+                                child: Text(ctx.l10n.commonAllOption),
                               ),
                               ...Occasions.all.map(
                                 (o) => DropdownMenuItem(
                                   value: o,
-                                  child: Text(o),
+                                  child: Text(ctx.locTaxonomy(o)),
                                 ),
                               ),
                             ],
@@ -475,19 +490,19 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: _targetSeason,
-                            decoration: const InputDecoration(
-                              labelText: 'Mevsim',
+                            decoration: InputDecoration(
+                              labelText: ctx.l10n.commonSeason,
                             ),
                             isExpanded: true,
                             items: [
-                              const DropdownMenuItem(
+                              DropdownMenuItem(
                                 value: null,
-                                child: Text('Hepsi'),
+                                child: Text(ctx.l10n.commonAllOption),
                               ),
                               ...Seasons.all.map(
                                 (s) => DropdownMenuItem(
                                   value: s,
-                                  child: Text(s),
+                                  child: Text(ctx.locTaxonomy(s)),
                                 ),
                               ),
                             ],
@@ -503,7 +518,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Parçalar',
+                      ctx.l10n.suggestPiecesLabel,
                       style: Theme.of(ctx).textTheme.labelLarge,
                     ),
                     const SizedBox(height: 8),
@@ -513,26 +528,26 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                       children: [
                         if (!isMen)
                           FilterChip(
-                            label: const Text('Tesettür'),
+                            label: Text(ctx.l10n.commonHijabi),
                             showCheckmark: false,
                             selected: _hijabiMode,
                             onSelected: (v) => update(() => _hijabiMode = v),
                           ),
                         FilterChip(
-                          label: const Text('Dış Giyim'),
+                          label: Text(ctx.locTaxonomy('Dış Giyim')),
                           showCheckmark: false,
                           selected: _includeOuterwear,
                           onSelected: (v) =>
                               update(() => _includeOuterwear = v),
                         ),
                         FilterChip(
-                          label: const Text('Çanta'),
+                          label: Text(ctx.locTaxonomy('Çanta')),
                           showCheckmark: false,
                           selected: _includeBag,
                           onSelected: (v) => update(() => _includeBag = v),
                         ),
                         FilterChip(
-                          label: const Text('Aksesuar'),
+                          label: Text(ctx.locTaxonomy('Aksesuar')),
                           showCheckmark: false,
                           selected: _includeAccessories,
                           onSelected: (v) =>
@@ -542,7 +557,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Öneri Modu',
+                      ctx.l10n.suggestModeLabel,
                       style: Theme.of(ctx).textTheme.labelLarge,
                     ),
                     const SizedBox(height: 8),
@@ -550,20 +565,20 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                       padding: EdgeInsets.zero,
                       selected: _mode,
                       onChanged: (m) => update(() => _mode = m),
-                      segments: const [
+                      segments: [
                         (
                           value: SuggestionMode.bruteForce,
-                          label: 'Tam Arama',
+                          label: ctx.l10n.suggestModeBrute,
                           icon: null,
                         ),
                         (
                           value: SuggestionMode.anchorMatch,
-                          label: 'Ankraj',
+                          label: ctx.l10n.suggestModeAnchor,
                           icon: null,
                         ),
                         (
                           value: SuggestionMode.colorFirst,
-                          label: 'Renk Önce',
+                          label: ctx.l10n.suggestModeColor,
                           icon: null,
                         ),
                       ],
@@ -583,7 +598,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                           _generateMore();
                         },
                         icon: const Icon(LucideIcons.sparkles, size: 17),
-                        label: const Text('Önerileri Yenile'),
+                        label: Text(ctx.l10n.suggestRefreshBtn),
                       ),
                     ),
                   ],
@@ -618,8 +633,8 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               const SizedBox(height: 12),
               Text(
                 _exhausted
-                    ? 'Tüm olası kombinler incelendi'
-                    : 'Bu turdaki kombinler tamamlandı',
+                    ? context.l10n.suggestAllReviewed
+                    : context.l10n.suggestRoundDone,
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
@@ -628,14 +643,14 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 FilledButton.icon(
                   onPressed: _isGenerating ? null : _generateMore,
                   icon: const Icon(LucideIcons.sparkles),
-                  label: const Text('Daha Fazla Getir'),
+                  label: Text(context.l10n.suggestFetchMore),
                 ),
               if (_swipeIndex > 0) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: () => setState(() => _swipeIndex--),
                   icon: const Icon(LucideIcons.undo2),
-                  label: const Text('Öncekine Dön'),
+                  label: Text(context.l10n.suggestGoPrev),
                 ),
               ],
             ],
@@ -655,7 +670,10 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
           Row(
             children: [
               Text(
-                'Kart ${_swipeIndex + 1} / ${_suggestions.length}',
+                context.l10n.suggestCardCounter(
+                  _swipeIndex + 1,
+                  _suggestions.length,
+                ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
@@ -665,7 +683,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 TextButton.icon(
                   onPressed: () => setState(() => _swipeIndex--),
                   icon: const Icon(LucideIcons.undo2, size: 16),
-                  label: const Text('Geri Al'),
+                  label: Text(context.l10n.commonUndo),
                 ),
             ],
           ),
@@ -702,7 +720,9 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      widget.wishlistMode ? '4★ Giyerim' : 'Kaydet',
+                      widget.wishlistMode
+                          ? context.l10n.suggestRate4
+                          : context.l10n.commonSave,
                       style: TextStyle(
                         color: GardropColors.success(context),
                         fontWeight: FontWeight.bold,
@@ -718,13 +738,13 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   color: Colors.red.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(LucideIcons.x, color: Colors.red, size: 32),
-                    SizedBox(height: 4),
+                    const Icon(LucideIcons.x, color: Colors.red, size: 32),
+                    const SizedBox(height: 4),
                     Text(
-                      'Geç',
+                      context.l10n.commonSkipShort,
                       style: TextStyle(
                         color: Colors.red,
                         fontWeight: FontWeight.bold,
@@ -807,7 +827,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                 OutlinedButton.icon(
                   onPressed: _advanceSwipe,
                   icon: const Icon(LucideIcons.x, size: 16),
-                  label: const Text('Giyilmez'),
+                  label: Text(context.l10n.suggestUnwearable),
                 ),
                 const SizedBox(width: 12),
                 ...List.generate(5, (i) {
@@ -837,7 +857,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _advanceSwipe,
                     icon: const Icon(LucideIcons.x),
-                    label: const Text('Geç'),
+                    label: Text(context.l10n.commonSkipShort),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -848,7 +868,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                       _advanceSwipe();
                     },
                     icon: const Icon(LucideIcons.heart),
-                    label: const Text('Kaydet'),
+                    label: Text(context.l10n.commonSave),
                   ),
                 ),
               ],
@@ -939,7 +959,9 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
     await provider.upsertRatedOutfit(
       clothingItemUids: suggestion.pieces.map((p) => p.uid).toList(),
       rating: nextRating,
-      name: '${widget.pinnedItem?.name ?? 'Wishlist'} Kombini',
+      name: context.l10n.suggestWishlistOutfit(
+        widget.pinnedItem?.name ?? context.l10n.wardrobeWishlist,
+      ),
       occasion: _targetOccasion,
       season: _targetSeason,
     );
@@ -948,7 +970,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
   Future<void> _saveOutfit(ScoredOutfit suggestion) async {
     final provider = context.read<OutfitProvider>();
     final created = await provider.createOutfit(
-      name: 'Akıllı Öneri',
+      name: context.l10n.suggestDefaultOutfit,
       clothingItemUids: suggestion.pieces.map((p) => p.uid).toList(),
       occasion: _targetOccasion,
       season: _targetSeason,
@@ -956,9 +978,9 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
     provider.autoNameIfDefault(created, userProvidedName: false);
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kombin kaydedildi ✓')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.stylistOutfitSaved)),
+      );
     }
   }
 
@@ -981,7 +1003,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
               child: Row(
                 children: [
                   Text(
-                    'Hariç Tutulan Kıyafetler',
+                    ctx.l10n.suggestExcludedTitle,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const Spacer(),
@@ -993,15 +1015,15 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                       });
                       Navigator.pop(ctx);
                     },
-                    child: const Text('Tümünü Kaldır'),
+                    child: Text(ctx.l10n.suggestRemoveAll),
                   ),
                 ],
               ),
             ),
             if (excludedItems.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Hariç tutulan kıyafet yok'),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(ctx.l10n.suggestNoExcluded),
               )
             else
               SizedBox(
@@ -1095,7 +1117,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Hariç Tutulacak Kıyafeti Seç',
+                ctx.l10n.suggestPickExclude,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -1120,9 +1142,11 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
-                          content: Text('${item.name} hariç tutuldu'),
+                          content: Text(
+                            context.l10n.suggestExcludedSnack(item.name),
+                          ),
                           action: SnackBarAction(
-                            label: 'Geri Al',
+                            label: context.l10n.commonUndo,
                             onPressed: () {
                               setState(() {
                                 _excludedItemUids.remove(item.uid);
@@ -1228,7 +1252,7 @@ class _SuggestionCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Yakında giyildi',
+                              context.l10n.suggestRecentlyWorn,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 10,
@@ -1312,9 +1336,9 @@ class _SuggestionCard extends StatelessWidget {
                         ),
                         onPressed: onSave,
                         icon: const Icon(LucideIcons.save, size: 15),
-                        label: const Text(
-                          'Kaydet',
-                          style: TextStyle(fontSize: 12),
+                        label: Text(
+                          context.l10n.commonSave,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),
