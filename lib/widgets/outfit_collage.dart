@@ -83,7 +83,7 @@ class OutfitCollage extends StatelessWidget {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final canvasBg = isDark ? const Color(0xFF22202A) : const Color(0xFFF6F5F8);
+    final canvasBg = isDark ? const Color(0xFF25221F) : const Color(0xFFEDEBE8);
 
     final rows = <({int flex, Widget child})>[];
 
@@ -191,7 +191,7 @@ class OutfitCollage extends StatelessWidget {
 
   Widget _buildLegacyGrid(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final canvasBg = isDark ? const Color(0xFF22202A) : const Color(0xFFF6F5F8);
+    final canvasBg = isDark ? const Color(0xFF25221F) : const Color(0xFFEDEBE8);
     final mainPieces = <ClothingItem>[];
     final layers = <ClothingItem>[];
     final smallPieces = <ClothingItem>[];

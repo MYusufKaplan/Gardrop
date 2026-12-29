@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:gardrop/design_system/gardrop_theme.dart';
 import 'package:gardrop/providers/custom_tags_provider.dart';
 import 'package:gardrop/providers/profile_provider.dart';
 import 'package:gardrop/providers/wardrobe_provider.dart';
@@ -15,6 +16,7 @@ Widget _wrapAddItem({bool initialIsWishlist = false}) {
       ChangeNotifierProvider(create: (_) => WardrobeProvider()),
     ],
     child: MaterialApp(
+      theme: gardropLightTheme(),
       home: AddItemScreen(initialIsWishlist: initialIsWishlist),
     ),
   );
@@ -30,21 +32,18 @@ void main() {
     expect(find.text('Çek'), findsOneWidget);
   });
 
-  testWidgets('link fetch card remains visible when toggling wishlist', (
+  testWidgets('link fetch card remains visible across mode toggle', (
     tester,
   ) async {
     await tester.pumpWidget(_wrapAddItem());
     await tester.pumpAndSettle();
 
-    final toggle = find.byType(SwitchListTile);
-    expect(toggle, findsOneWidget);
-
-    await tester.tap(toggle);
+    await tester.tap(find.text('Wishlist'));
     await tester.pumpAndSettle();
     expect(find.text('Linkten Otomatik Çek'), findsOneWidget);
     expect(find.text('Çek'), findsOneWidget);
 
-    await tester.tap(toggle);
+    await tester.tap(find.text('Dolabıma Ekle'));
     await tester.pumpAndSettle();
     expect(find.text('Linkten Otomatik Çek'), findsOneWidget);
     expect(find.text('Çek'), findsOneWidget);

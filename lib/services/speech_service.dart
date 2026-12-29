@@ -1,4 +1,5 @@
 import 'speech_service_stub.dart'
+    if (dart.library.io) 'speech_service_io.dart'
     if (dart.library.js_interop) 'speech_service_web.dart' as impl;
 
 /// Tarayıcı içi Türkçe Ses-Metin (Web Speech API, tr-TR) servisi.

@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/weather_service.dart';
-import '../../widgets/quick_wear_log_sheet.dart';
+import '../../utils/currency_format.dart';
+import '../../widgets/hanger_peek_sheet.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/skeleton_grid.dart';
 import '../add_item/add_item_screen.dart';
-import '../add_item/bulk_upload_screen.dart';
 import '../outfits/smart_suggest_screen.dart';
-import '../outfits/voice_stylist_screen.dart';
 import 'clothing_detail_screen.dart';
 import 'evaluate_addition_screen.dart';
 
@@ -25,12 +27,30 @@ class WardrobeScreen extends StatefulWidget {
 }
 
 class _WardrobeScreenState extends State<WardrobeScreen> {
+  final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   WeatherSnapshot? _weather;
+  bool _showWishlist = false;
+  bool _compactGrid = false;
+  bool _showSearch = false;
+  bool _dismissedStarterStrip = false;
 
   @override
   void initState() {
     super.initState();
     _loadWeather();
+    final existing = context.read<WardrobeProvider>().searchQuery;
+    if (existing.isNotEmpty) {
+      _searchController.text = existing;
+      _showSearch = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
   }
 
   Future<void> _loadWeather() async {
@@ -42,229 +62,352 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final wishlistCount = context.watch<WardrobeProvider>().wishlistItems.length;
+    final cs = Theme.of(context).colorScheme;
+    final provider = context.watch<WardrobeProvider>();
+    final ownedCount = provider.ownedItems.length;
+    final wishlistCount = provider.wishlistItems.length;
+    final activeFilterCount = provider.activeFilterCount;
+    final searchOpen = _showSearch || provider.searchQuery.isNotEmpty;
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Gardırobum'),
-          actions: [
-            IconButton(
-              icon: const Icon(LucideIcons.searchCheck),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const EvaluateAdditionScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Dolabıma Yakışır mı?',
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.layers),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const BulkUploadScreen()),
-                );
-              },
-              tooltip: 'Toplu Ekle',
-            ),
-            IconButton(
-              icon: const Icon(LucideIcons.search),
-              onPressed: () => _showSearch(context),
-              tooltip: 'Ara',
-            ),
-            PopupMenuButton<String>(
-              icon: const Icon(LucideIcons.filter),
-              tooltip: 'Filtrele',
-              onSelected: (value) {
-                final provider = context.read<WardrobeProvider>();
-                if (value == 'favorites') {
-                  provider.setShowFavoritesOnly(!provider.showFavoritesOnly);
-                } else if (value == 'archived') {
-                  provider.setShowArchived(!provider.showArchived);
-                }
-              },
-              itemBuilder: (context) {
-                final provider = context.read<WardrobeProvider>();
-                return [
-                  CheckedPopupMenuItem(
-                    value: 'favorites',
-                    checked: provider.showFavoritesOnly,
-                    child: const Text('Sadece Favoriler'),
-                  ),
-                  CheckedPopupMenuItem(
-                    value: 'archived',
-                    checked: provider.showArchived,
-                    child: const Text('Arşivlenmiş'),
-                  ),
-                ];
-              },
-            ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              const Tab(text: 'Gardırop'),
-              Tab(
-                text: wishlistCount > 0
-                    ? 'Wishlist ($wishlistCount)'
-                    : 'Wishlist',
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'Ruella',
+          style: GardropTypography.editorial(
+            context,
+            fontSize: 24,
+            fontWeight: FontWeight.w500,
           ),
         ),
-        body: TabBarView(
-          children: [
-            Column(
+        actions: [
+          if (!_showWishlist) ...[
+            IconButton(
+              tooltip: searchOpen ? 'Aramayı kapat' : 'Ara',
+              icon: Icon(
+                searchOpen ? LucideIcons.x : LucideIcons.search,
+                size: 19,
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                if (searchOpen) {
+                  _searchController.clear();
+                  provider.setSearchQuery('');
+                  _searchFocusNode.unfocus();
+                  setState(() => _showSearch = false);
+                } else {
+                  setState(() => _showSearch = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _searchFocusNode.requestFocus();
+                  });
+                }
+              },
+            ),
+            Stack(
+              alignment: Alignment.center,
               children: [
-                if (_weather != null) _WeatherBanner(weather: _weather!),
-                _CategoryChips(),
-                const Expanded(child: _ClothingGrid()),
+                IconButton(
+                  tooltip: 'Filtrele',
+                  icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
+                  onPressed: () => _showFilterSheet(context),
+                ),
+                if (activeFilterCount > 0)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: cs.secondary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
               ],
             ),
-            const _WishlistView(),
           ],
-        ),
+          const GardropSettingsAvatarButton(),
+        ],
+      ),
+      body: Column(
+        children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: (!_showWishlist && searchOpen)
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      onChanged: provider.setSearchQuery,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        filled: false,
+                        hintText: 'Dolabında ara...',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
+                        prefixIcon: Icon(
+                          LucideIcons.search,
+                          size: 15,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        suffixIcon: provider.searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(LucideIcons.x, size: 14),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  provider.setSearchQuery('');
+                                },
+                              )
+                            : null,
+                        border: UnderlineInputBorder(
+                          borderSide: BorderSide(color: cs.outlineVariant),
+                        ),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: cs.outlineVariant),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: cs.onSurface,
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          AtelierTabRow<bool>(
+            selected: _showWishlist,
+            onChanged: (v) => setState(() => _showWishlist = v),
+            segments: [
+              (
+                value: false,
+                label: 'Dolabım',
+                count: ownedCount > 0 ? ownedCount : null,
+              ),
+              (
+                value: true,
+                label: 'Wishlist',
+                count: wishlistCount > 0 ? wishlistCount : null,
+              ),
+            ],
+            trailing: IconButton(
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              tooltip: _compactGrid ? '2\'li görünüm' : '3\'lü görünüm',
+              icon: Icon(
+                _compactGrid ? LucideIcons.layoutGrid : LucideIcons.grid,
+                size: 17,
+                color: cs.onSurfaceVariant,
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                setState(() => _compactGrid = !_compactGrid);
+              },
+            ),
+          ),
+          Expanded(
+            child: _showWishlist
+                ? _WishlistView(compactGrid: _compactGrid)
+                : Column(
+                    children: [
+                      if (_weather != null) _WeatherWhisper(weather: _weather!),
+                      if (ownedCount > 0 &&
+                          ownedCount < 5 &&
+                          !_dismissedStarterStrip)
+                        _StarterProgressStrip(
+                          ownedCount: ownedCount,
+                          onDismiss: () =>
+                              setState(() => _dismissedStarterStrip = true),
+                        ),
+                      const _CategoryRail(),
+                      Expanded(
+                        child: _ClothingGrid(
+                          compactGrid: _compactGrid,
+                          onClearSearch: () {
+                            _searchController.clear();
+                            provider.setSearchQuery('');
+                            setState(() => _showSearch = false);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }
 
-  void _showSearch(BuildContext context) {
-    showSearch(context: context, delegate: _ClothingSearchDelegate());
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => const _WardrobeFilterSheet(),
+    );
   }
 }
 
-class _WeatherBanner extends StatelessWidget {
+class _WeatherWhisper extends StatelessWidget {
   final WeatherSnapshot weather;
 
-  const _WeatherBanner({required this.weather});
+  const _WeatherWhisper({required this.weather});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            cs.surfaceContainerLow,
-            cs.primary.withValues(alpha: 0.14),
+    final tt = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(
+            builder: (_) => SmartSuggestScreen(weather: weather),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: cs.outlineVariant, width: 1),
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(
+              '${weather.tempC.toStringAsFixed(0)}°C',
+              style: tt.bodySmall?.copyWith(
+                color: cs.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                weather.stylistNote,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'ÖNERİ →',
+              style: GardropTypography.eyebrow(
+                context,
+                fontSize: 9.5,
+                color: cs.secondary,
+              ).copyWith(letterSpacing: 1.0),
+            ),
           ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: 0.28),
-          width: 1,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 540;
-          final weatherInfo = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  weather.isRainy ? LucideIcons.cloudRain : LucideIcons.sun,
-                  size: 20,
-                  color: cs.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${weather.city} • ${weather.tempC.toStringAsFixed(0)}°C',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${weather.conditionText} • ${weather.recommendedSeason}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-
-          final actions = Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          VoiceStylistScreen(initialWeather: weather),
-                    ),
-                  );
-                },
-                icon: const Icon(LucideIcons.mic, size: 16),
-                label: const Text('Sesli Stilist'),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SmartSuggestScreen(weather: weather),
-                    ),
-                  );
-                },
-                icon: const Icon(LucideIcons.sparkles, size: 16),
-                label: const Text('Bugün Ne Giysem?'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => showQuickWearLogSheet(context),
-                icon: const Icon(LucideIcons.calendarCheck, size: 16),
-                label: const Text('Bugün Giydim'),
-              ),
-            ],
-          );
-
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                weatherInfo,
-                const SizedBox(height: 10),
-                actions,
-              ],
-            );
-          }
-
-          return Row(
-            children: [
-              Expanded(child: weatherInfo),
-              const SizedBox(width: 12),
-              actions,
-            ],
-          );
-        },
       ),
     );
   }
 }
 
-class _CategoryChips extends StatelessWidget {
+class _StarterProgressStrip extends StatelessWidget {
+  final int ownedCount;
+  final VoidCallback onDismiss;
+
+  const _StarterProgressStrip({
+    required this.ownedCount,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final remaining = (5 - ownedCount).clamp(0, 5);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: isDark ? GardropColors.darkCard : GardropColors.lightSubtle,
+        border: Border(
+          bottom: BorderSide(color: cs.outlineVariant, width: 1),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ATÖLYE BAŞLANGICI  ·  $ownedCount/5 PARÇA',
+                  style: GardropTypography.eyebrow(context, fontSize: 9.2),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(builder: (_) => const AddItemScreen()),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    'Ekle →',
+                    style: tt.labelSmall?.copyWith(
+                      color: cs.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  LucideIcons.x,
+                  size: 14,
+                  color: cs.onSurfaceVariant,
+                ),
+                onPressed: onDismiss,
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: (ownedCount / 5).clamp(0.0, 1.0),
+              minHeight: 2.5,
+              backgroundColor: cs.outlineVariant,
+              color: cs.secondary,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '$remaining parça daha eklediğinde günlük kombin önerilerin açılır',
+            style: tt.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              fontSize: 11.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryRail extends StatelessWidget {
+  const _CategoryRail();
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WardrobeProvider>();
@@ -277,152 +420,166 @@ class _CategoryChips extends StatelessWidget {
           usedCategories.contains(c),
     );
 
-    return SizedBox(
-      height: 50,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: const Text('Tümü'),
-              selected: provider.selectedCategory == null,
-              onSelected: (_) => provider.setCategory(null),
-            ),
-          ),
-          ...visibleCategories.map(
-            (category) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Text(category),
-                selected: provider.selectedCategory == category,
-                onSelected: (_) => provider.setCategory(
-                  provider.selectedCategory == category ? null : category,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AtelierCategoryRail(
+      selected: provider.selectedCategory,
+      onSelected: provider.setCategory,
+      items: [
+        (value: null, label: 'Tümü', onLongPress: null),
+        for (final category in visibleCategories)
+          (value: category, label: category, onLongPress: null),
+      ],
     );
   }
 }
 
 class _ClothingGrid extends StatelessWidget {
-  const _ClothingGrid();
+  final bool compactGrid;
+  final VoidCallback onClearSearch;
+
+  const _ClothingGrid({
+    required this.compactGrid,
+    required this.onClearSearch,
+  });
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WardrobeProvider>();
     if (provider.isLoading) {
-      return const SkeletonGrid(itemCount: 8, childAspectRatio: 0.68);
+      return SkeletonGrid(
+        itemCount: compactGrid ? 9 : 6,
+        crossAxisCount: compactGrid ? 3 : 2,
+        childAspectRatio: compactGrid ? 0.70 : 0.72,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      );
     }
+
     final items = provider.items;
+    final hasQueryOrFilter =
+        provider.hasActiveFilters ||
+        provider.searchQuery.isNotEmpty ||
+        provider.selectedCategory != null;
 
     if (items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              LucideIcons.shirt,
-              size: 80,
-              color: Theme.of(context).colorScheme.outline,
+      return RefreshIndicator(
+        onRefresh: provider.loadItems,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: SizedBox(
+              height: constraints.maxHeight,
+              child: hasQueryOrFilter
+                  ? GardropEmptyState(
+                      icon: LucideIcons.search,
+                      title: 'Eşleşen parça bulunamadı',
+                      message: 'Filtreleri veya arama metnini temizlemeyi dene',
+                      primaryAction: OutlinedButton(
+                        onPressed: () {
+                          onClearSearch();
+                          provider.setCategory(null);
+                          provider.clearFilters();
+                        },
+                        child: const Text('Filtreleri Temizle'),
+                      ),
+                    )
+                  : GardropEmptyState(
+                      icon: LucideIcons.shirt,
+                      title: 'Dolabını birlikte kuralım',
+                      message:
+                          'Önce en sık giydiğin 5 parçayla başlayalım, gerisi kolay',
+                      primaryAction: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AddItemScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(LucideIcons.plus, size: 17),
+                        label: const Text('İlk Parçayı Ekle'),
+                      ),
+                    ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Gardırobun boş',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'İlk kıyafetini eklemek için + butonuna bas',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 200,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.68,
+    return RefreshIndicator(
+      onRefresh: provider.loadItems,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final crossAxisCount = w >= 1100
+              ? 5
+              : w >= 840
+              ? 4
+              : w >= 600
+              ? 3
+              : (compactGrid ? 3 : 2);
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: compactGrid ? 8 : 11,
+              mainAxisSpacing: compactGrid ? 12 : 16,
+              childAspectRatio: compactGrid ? 0.66 : 0.70,
+            ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => _ClothingCard(
+                    item: items[index],
+                    railItems: items,
+                    compact: compactGrid,
+                  ),
+          );
+        },
       ),
-      itemCount: items.length,
-      itemBuilder: (context, index) => _ClothingCard(item: items[index]),
     );
   }
 }
 
 class _WishlistView extends StatelessWidget {
-  const _WishlistView();
+  final bool compactGrid;
+
+  const _WishlistView({required this.compactGrid});
 
   @override
   Widget build(BuildContext context) {
-    final wishlistItems = context.watch<WardrobeProvider>().wishlistItems;
+    final cs = Theme.of(context).colorScheme;
+    final provider = context.watch<WardrobeProvider>();
+    final wishlistItems = provider.wishlistItems;
 
     if (wishlistItems.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                LucideIcons.shoppingBag,
-                size: 80,
-                color: Theme.of(context).colorScheme.outline,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Wishlist boş',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Almayı düşündüğün parçaları ekleyip gardırobunla kaç kombin çıkaracağını görebilirsin',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const AddItemScreen(initialIsWishlist: true),
-                    ),
-                  );
-                },
-                icon: const Icon(LucideIcons.plus),
-                label: const Text('Wishlist\'e Ekle'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const EvaluateAdditionScreen(),
-                    ),
-                  );
-                },
-                icon: const Icon(LucideIcons.searchCheck, size: 18),
-                label: const Text('Alınır mı? Hızlı Kontrol'),
-              ),
-            ],
+      return GardropEmptyState(
+        icon: LucideIcons.shoppingBag,
+        iconColor: cs.secondary,
+        title: 'Henüz gözüne kestirdiğin bir parça yok',
+        message:
+            'Beğendiğin parçaları buraya ekle ya da fotoğrafını at — dolabınla gerçekten giyer misin birlikte bakalım',
+        primaryAction: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.secondary,
+            foregroundColor: cs.onSecondary,
           ),
+          onPressed: () {
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(
+                builder: (_) => const EvaluateAdditionScreen(),
+              ),
+            );
+          },
+          icon: const Icon(LucideIcons.searchCheck, size: 17),
+          label: const Text('Almadan Kontrol Et'),
+        ),
+        secondaryAction: OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(
+                builder: (_) => const AddItemScreen(initialIsWishlist: true),
+              ),
+            );
+          },
+          icon: const Icon(LucideIcons.plus, size: 17),
+          label: const Text('Wishlist\'e Ekle'),
         ),
       );
     }
@@ -430,54 +587,77 @@ class _WishlistView extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
                   onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const AddItemScreen(initialIsWishlist: true),
-                      ),
-                    );
-                  },
-                  icon: const Icon(LucideIcons.plus, size: 18),
-                  label: const Text('Wishlist\'e Parça Ekle'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
+                    Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute(
                         builder: (_) => const EvaluateAdditionScreen(),
                       ),
                     );
                   },
-                  icon: const Icon(LucideIcons.searchCheck, size: 18),
-                  label: const Text('Alınır mı? Hızlı Kontrol'),
+                  icon: Icon(
+                    LucideIcons.searchCheck,
+                    size: 16,
+                    color: cs.secondary,
+                  ),
+                  label: const Text(
+                    'Almadan Kontrol Et',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const AddItemScreen(initialIsWishlist: true),
+                    ),
+                  );
+                },
+                icon: const Icon(LucideIcons.plus, size: 16),
+                label: const Text('Ekle'),
+              ),
+            ],
           ),
         ),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.68,
+          child: RefreshIndicator(
+            onRefresh: provider.loadItems,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final crossAxisCount = w >= 1100
+                    ? 5
+                    : w >= 840
+                    ? 4
+                    : w >= 600
+                    ? 3
+                    : (compactGrid ? 3 : 2);
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: compactGrid ? 8 : 11,
+                    mainAxisSpacing: compactGrid ? 12 : 16,
+                    childAspectRatio: compactGrid ? 0.66 : 0.70,
+                  ),
+                  itemCount: wishlistItems.length,
+                  itemBuilder: (context, index) => _ClothingCard(
+                    item: wishlistItems[index],
+                    railItems: wishlistItems,
+                    showPriceBadge: true,
+                    compact: compactGrid,
+                  ),
+                );
+              },
             ),
-            itemCount: wishlistItems.length,
-            itemBuilder: (context, index) {
-              final item = wishlistItems[index];
-              return _ClothingCard(item: item, showPriceBadge: true);
-            },
           ),
         ),
       ],
@@ -487,98 +667,136 @@ class _WishlistView extends StatelessWidget {
 
 class _ClothingCard extends StatelessWidget {
   final ClothingItem item;
+  final List<ClothingItem>? railItems;
   final bool showPriceBadge;
+  final bool compact;
 
-  const _ClothingCard({required this.item, this.showPriceBadge = false});
+  const _ClothingCard({
+    required this.item,
+    this.railItems,
+    this.showPriceBadge = false,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => ClothingDetailScreen(item: item)),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ServerImage(
-                    imagePath: item.imagePath,
-                    fit: BoxFit.cover,
-                  ),
-                  if (showPriceBadge && item.price != null)
-                    Positioned(
-                      bottom: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '₺${item.price!.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (item.isFavorite)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: Colors.redAccent,
-                          size: 14,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    final provider = context.read<WardrobeProvider>();
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(GardropRadii.gallery),
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(
+            builder: (_) => ClothingDetailScreen(
+              item: item,
+              railItems: railItems,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
+          ),
+        );
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        showHangerPeekSheet(context, item: item);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Hero(
+                  tag: 'clothing-${item.uid}',
+                  child: GardropStudioWell(
+                    radius: GardropRadii.gallery,
+                    padding: EdgeInsets.all(compact ? 4 : 7),
+                    child: ServerImage(
+                      imagePath: item.imagePath,
+                      thumbnail: true,
+                      fit: BoxFit.contain,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      provider.toggleFavorite(item);
+                    },
+                    child: Container(
+                      width: compact ? 26 : 30,
+                      height: compact ? 26 : 30,
+                      decoration: BoxDecoration(
+                        color: item.isFavorite
+                            ? Colors.black.withValues(alpha: 0.56)
+                            : Colors.black.withValues(alpha: 0.24),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        item.isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: item.isFavorite
+                            ? const Color(0xFFE06C6C)
+                            : Colors.white,
+                        size: compact ? 13 : 15,
+                      ),
+                    ),
+                  ),
+                ),
+                if (showPriceBadge && item.price != null)
+                  Positioned(
+                    bottom: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        formatTry(item.price!),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(2, compact ? 5 : 7, 2, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: compact ? 11.5 : 12.5,
+                    color: cs.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (!compact) ...[
+                  const SizedBox(height: 2),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
                           item.subCategory ?? item.category,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -587,7 +805,10 @@ class _ClothingCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: item.colors.take(3).map((c) {
-                            final v = int.tryParse('FF${c.hex}', radix: 16);
+                            final v = int.tryParse(
+                              'FF${c.hex.replaceAll('#', '')}',
+                              radix: 16,
+                            );
                             return Container(
                               margin: const EdgeInsets.only(left: 3),
                               width: 8,
@@ -597,7 +818,7 @@ class _ClothingCard extends StatelessWidget {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: cs.outlineVariant,
-                                  width: 0.8,
+                                  width: 0.7,
                                 ),
                               ),
                             );
@@ -606,79 +827,114 @@ class _ClothingCard extends StatelessWidget {
                     ],
                   ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ClothingSearchDelegate extends SearchDelegate<ClothingItem?> {
-  _ClothingSearchDelegate() : super(searchFieldLabel: 'Kıyafet ara...');
+class _WardrobeFilterSheet extends StatelessWidget {
+  const _WardrobeFilterSheet();
 
   @override
-  List<Widget>? buildActions(BuildContext context) {
-    return [
-      IconButton(icon: const Icon(LucideIcons.x), onPressed: () => query = ''),
-    ];
-  }
+  Widget build(BuildContext context) {
+    final provider = context.watch<WardrobeProvider>();
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
 
-  @override
-  Widget? buildLeading(BuildContext context) {
-    return IconButton(
-      icon: const Icon(LucideIcons.arrowLeft),
-      onPressed: () => close(context, null),
-    );
-  }
-
-  @override
-  Widget buildResults(BuildContext context) => _buildSearchResults(context);
-
-  @override
-  Widget buildSuggestions(BuildContext context) => _buildSearchResults(context);
-
-  Widget _buildSearchResults(BuildContext context) {
-    final provider = context.read<WardrobeProvider>();
-    final allItems = provider.allItems.where((item) {
-      if (query.isEmpty) return false;
-      final q = query.toLowerCase();
-      return item.name.toLowerCase().contains(q) ||
-          item.category.toLowerCase().contains(q) ||
-          (item.brand?.toLowerCase().contains(q) ?? false);
-    }).toList();
-
-    if (allItems.isEmpty) {
-      return const Center(child: Text('Sonuç bulunamadı'));
-    }
-
-    return ListView.builder(
-      itemCount: allItems.length,
-      itemBuilder: (context, index) {
-        final item = allItems[index];
-        return ListTile(
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: ServerImage(
-              imagePath: item.imagePath,
-              width: 50,
-              height: 50,
-              fit: BoxFit.cover,
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('Filtrele & Sırala', style: tt.titleMedium),
+                const Spacer(),
+                if (provider.hasActiveFilters)
+                  TextButton(
+                    onPressed: provider.clearFilters,
+                    child: const Text('Temizle'),
+                  ),
+              ],
             ),
-          ),
-          title: Text(item.name),
-          subtitle: Text(item.category),
-          onTap: () {
-            close(context, item);
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ClothingDetailScreen(item: item),
+            const SizedBox(height: 8),
+            Text('Sıralama', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final opt in const [
+                  (WardrobeSort.newest, 'En Yeni'),
+                  (WardrobeSort.mostWorn, 'En Çok Giyilen'),
+                  (WardrobeSort.leastWorn, 'En Az Giyilen'),
+                  (WardrobeSort.name, 'A–Z'),
+                ])
+                  ChoiceChip(
+                    label: Text(opt.$2),
+                    showCheckmark: false,
+                    selected: provider.sort == opt.$1,
+                    onSelected: (_) => provider.setSort(opt.$1),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('Mevsim', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Hepsi'),
+                  showCheckmark: false,
+                  selected: provider.selectedSeason == null,
+                  onSelected: (_) => provider.setSeason(null),
+                ),
+                ...Seasons.all
+                    .where((s) => s != 'Tüm Mevsimler')
+                    .map(
+                      (s) => ChoiceChip(
+                        label: Text(s),
+                        showCheckmark: false,
+                        selected: provider.selectedSeason == s,
+                        onSelected: (_) => provider.setSeason(
+                          provider.selectedSeason == s ? null : s,
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sadece Favoriler'),
+              value: provider.showFavoritesOnly,
+              onChanged: provider.setShowFavoritesOnly,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Arşivlenmiş Parçaları Göster'),
+              value: provider.showArchived,
+              onChanged: provider.setShowArchived,
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Uygula'),
               ),
-            );
-          },
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

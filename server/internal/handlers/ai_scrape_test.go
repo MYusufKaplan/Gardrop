@@ -85,7 +85,7 @@ func TestExtractProductImageURL_Fallbacks(t *testing.T) {
 	}
 }
 
-func makeTestPNG(t *testing.T) []byte {
+func makeScrapeTestPNG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
 	for y := 0; y < 64; y++ {
@@ -109,7 +109,7 @@ func makeTestPNG(t *testing.T) []byte {
 }
 
 func TestDownloadImageToUploads_SavesCompressedAndThumb(t *testing.T) {
-	pngBytes := makeTestPNG(t)
+	pngBytes := makeScrapeTestPNG(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ok.png":

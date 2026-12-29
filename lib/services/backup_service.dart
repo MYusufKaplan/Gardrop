@@ -1,20 +1,20 @@
 import 'dart:convert';
 
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
-
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import 'database_service.dart';
+import 'file_share_helper.dart';
 
-/// Yedekleme ve geri yükleme servisi (web uyumlu)
+/// Yedekleme ve geri yükleme servisi (web & mobil uyumlu)
 class BackupService {
   static final _db = DatabaseService();
 
-  /// Tüm verileri JSON olarak dışa aktar — web'de dosya indirme olarak çalışır
+  /// Tüm verileri JSON olarak dışa aktar — web'de indirme, mobilde paylaşım olarak çalışır
   static Future<void> exportBackup() async {
     final clothes = await _db.getAllClothingItems();
     final outfits = await _db.getAllOutfits();
@@ -28,17 +28,15 @@ class BackupService {
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
 
-    // Web: trigger download
-    final bytes = utf8.encode(jsonStr);
-    final blob = html.Blob([bytes], 'application/json');
-    final url = html.Url.createObjectUrlFromBlob(blob);
+    final bytes = Uint8List.fromList(utf8.encode(jsonStr));
     final now = DateTime.now();
     final dateStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final anchor = html.AnchorElement(href: url)
-      ..setAttribute('download', 'gardrop_yedek_$dateStr.json')
-      ..click();
-    html.Url.revokeObjectUrl(url);
+    await FileShareHelper.shareBytes(
+      bytes: bytes,
+      filename: 'ruella_yedek_$dateStr.json',
+      mimeType: 'application/json',
+    );
   }
 
   /// JSON yedek dosyasını içe aktar

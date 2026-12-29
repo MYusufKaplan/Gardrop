@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
+import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -10,11 +13,14 @@ import '../../providers/wardrobe_provider.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
+import '../../widgets/share_cards/atelier_share_cards.dart';
+import '../../widgets/share_cards/atelier_share_sheet.dart';
 import 'outfit_detail_screen.dart';
+import 'smart_suggest_screen.dart';
 
 enum _CalendarViewMode { weekly, monthly }
 
-/// Haftalık (7 günlük hava durumlu) ve Aylık (minik görsel önizlemeli) kombin takvimi (#21, #24, #26).
+/// Haftalık (7 günlük şerit seçicili + hava durumlu) ve Aylık kombin takvimi.
 class CalendarTab extends StatefulWidget {
   const CalendarTab({super.key});
 
@@ -70,11 +76,14 @@ class _CalendarTabState extends State<CalendarTab> {
     return null;
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Widget _miniOutfitThumb(
     Outfit outfit,
     WardrobeProvider wardrobe, {
-    double? width = 44,
-    double? height = 54,
+    double? width = 56,
+    double? height = 74,
   }) {
     final pieces = wardrobe.getItemsByUids(outfit.clothingItemUids);
     final collageHeight = (height != null && height.isFinite) ? height : null;
@@ -82,11 +91,12 @@ class _CalendarTabState extends State<CalendarTab> {
             outfit.mannequinImagePath!.isNotEmpty)
         ? ServerImage(
             imagePath: outfit.mannequinImagePath!,
+            thumbnail: true,
             fit: BoxFit.cover,
           )
         : OutfitCollage(items: pieces, height: collageHeight);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(10),
       child: (width == null || height == null)
           ? SizedBox.expand(child: image)
           : SizedBox(width: width, height: height, child: image),
@@ -104,28 +114,21 @@ class _CalendarTabState extends State<CalendarTab> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-          child: SegmentedButton<_CalendarViewMode>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: _CalendarViewMode.weekly,
-                icon: Icon(LucideIcons.calendarDays, size: 15),
-                label: Text('Haftalık Plan'),
-              ),
-              ButtonSegment(
-                value: _CalendarViewMode.monthly,
-                icon: Icon(LucideIcons.calendar, size: 15),
-                label: Text('Aylık Takvim'),
-              ),
-            ],
-            selected: {_viewMode},
-            onSelectionChanged: (s) {
-              HapticFeedback.selectionClick();
-              setState(() => _viewMode = s.first);
-            },
-          ),
+        AtelierTabRow<_CalendarViewMode>(
+          selected: _viewMode,
+          onChanged: (v) => setState(() => _viewMode = v),
+          segments: const [
+            (
+              value: _CalendarViewMode.weekly,
+              label: 'Haftalık',
+              count: null,
+            ),
+            (
+              value: _CalendarViewMode.monthly,
+              label: 'Aylık',
+              count: null,
+            ),
+          ],
         ),
         Expanded(
           child: _viewMode == _CalendarViewMode.weekly
@@ -153,168 +156,400 @@ class _CalendarTabState extends State<CalendarTab> {
     Map<String, Outfit> outfitMap,
   ) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final days = List.generate(7, (i) => today.add(Duration(days: i)));
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: days.length,
-      itemBuilder: (context, index) {
-        final date = days[index];
-        final isToday = index == 0;
-        final forecast = _forecastFor(date);
-        final entries = calendarProvider.entriesForDate(date);
-        final dayLabel = isToday
-            ? 'Bugün'
-            : '${_weekDays[date.weekday - 1]} ${date.day} ${_monthNames[date.month - 1]}';
+    // Keep selected date inside the 7-day window if user switched from monthly.
+    final activeDate = days.any((d) => _isSameDay(d, _selectedDate))
+        ? _selectedDate
+        : today;
+    final forecast = _forecastFor(activeDate);
+    final entries = calendarProvider.entriesForDate(activeDate);
+    final isToday = _isSameDay(activeDate, today);
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      dayLabel,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isToday ? cs.primary : null,
-                      ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 104),
+      children: [
+        // 7-day selector strip
+        SizedBox(
+          height: 92,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: days.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final d = days[index];
+              final selected = _isSameDay(d, activeDate);
+              final f = _forecastFor(d);
+              final hasPlanned = calendarProvider.entriesForDate(d).isNotEmpty;
+
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedDate = d);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 58,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? cs.primary
+                        : GardropStudioWell.defaultColor(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected ? cs.primary : cs.outlineVariant,
                     ),
-                    const SizedBox(width: 8),
-                    if (forecast != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _weekDays[d.weekday - 1],
+                        style: tt.labelSmall?.copyWith(
+                          color: selected
+                              ? cs.onPrimary.withValues(alpha: 0.8)
+                              : cs.onSurfaceVariant,
+                          fontSize: 10.5,
                         ),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(10),
+                      ),
+                      Text(
+                        '${d.day}',
+                        style: tt.titleMedium?.copyWith(
+                          color: selected ? cs.onPrimary : cs.onSurface,
+                          fontWeight: FontWeight.w700,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      ),
+                      if (f != null)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              forecast.isRainy
+                              f.isRainy
                                   ? LucideIcons.cloudRain
                                   : LucideIcons.sun,
-                              size: 13,
-                              color: forecast.isRainy
-                                  ? Colors.blue
-                                  : Colors.amber,
+                              size: 11,
+                              color: selected
+                                  ? cs.onPrimary
+                                  : (f.isRainy ? cs.secondary : cs.tertiary),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 2),
                             Text(
-                              '${forecast.minTempC.round()}° / ${forecast.maxTempC.round()}°',
-                              style: const TextStyle(fontSize: 11),
+                              '${f.maxTempC.round()}°',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: selected
+                                    ? cs.onPrimary
+                                    : cs.onSurfaceVariant,
+                              ),
                             ),
                           ],
+                        )
+                      else
+                        const SizedBox(height: 12),
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasPlanned
+                              ? (selected ? cs.onPrimary : cs.secondary)
+                              : Colors.transparent,
                         ),
                       ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () {
-                        setState(() => _selectedDate = date);
-                        _pickOutfitForDate(context, date);
-                      },
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: const Text('Planla'),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // Selected Day Hero Card
+        GardropSectionCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (isToday)
+                          Text(
+                            'BUGÜN',
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.secondary,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                        Text(
+                          '${activeDate.day} ${_monthNames[activeDate.month - 1]}, ${_weekDays[activeDate.weekday - 1]}',
+                          style: GardropTypography.editorial(
+                            context,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (forecast != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.secondaryContainer.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: cs.secondary.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            forecast.isRainy
+                                ? LucideIcons.cloudRain
+                                : LucideIcons.sun,
+                            size: 13,
+                            color: cs.secondary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${forecast.minTempC.round()}° / ${forecast.maxTempC.round()}°',
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                ],
+              ),
+              if (forecast != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  forecast.conditionText,
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                if (entries.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Henüz kombin atanmadı',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: cs.outline),
-                    ),
-                  )
-                else
-                  ...entries.map((entry) {
-                    final o = outfitMap[entry.outfitUid];
-                    if (o == null) return const SizedBox.shrink();
-                    final pieces = wardrobeProvider.getItemsByUids(
-                      o.clothingItemUids,
-                    );
-                    final repeated = calendarProvider.recentlyWornMainPieces(
-                      pieces,
-                      outfitProvider.allOutfits,
-                      referenceDate: date,
-                    );
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => OutfitDetailScreen(outfit: o),
+              ],
+              const SizedBox(height: 16),
+              if (entries.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: GardropStudioWell.defaultColor(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        LucideIcons.sparkles,
+                        size: 26,
+                        color: cs.secondary,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Bu gün için henüz plan yok',
+                        style: tt.titleSmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Kayıtlı kombinlerinden seç ya da havaya göre öneri al',
+                        style: tt.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _pickOutfitForDate(context, activeDate),
+                              icon: const Icon(LucideIcons.plus, size: 16),
+                              label: const Text('Planla'),
                             ),
-                          );
-                        },
-                        child: Row(
-                          children: [
-                            _miniOutfitThumb(o, wardrobeProvider),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    o.name,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleSmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: cs.secondary,
+                                foregroundColor: cs.onSecondary,
+                              ),
+                              onPressed: () {
+                                WeatherSnapshot? wx;
+                                if (forecast != null) {
+                                  final avg =
+                                      (forecast.maxTempC + forecast.minTempC) /
+                                      2;
+                                  wx = WeatherSnapshot(
+                                    city: WeatherService.getSavedCity(),
+                                    tempC: avg,
+                                    maxTempC: forecast.maxTempC,
+                                    minTempC: forecast.minTempC,
+                                    weatherCode: forecast.weatherCode,
+                                    conditionText: forecast.conditionText,
+                                    isRainy: forecast.isRainy,
+                                    recommendedSeason:
+                                        WeatherService.recommendSeasonForTemp(
+                                          avg,
+                                        ),
+                                    needsOuterwear: avg < 19 || forecast.isRainy,
+                                  );
+                                }
+                                Navigator.of(context, rootNavigator: true).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        SmartSuggestScreen(weather: wx),
                                   ),
-                                  if (repeated.isNotEmpty)
-                                    Text(
-                                      'Tekrar uyarısı: ${repeated.first.name}',
-                                      style: const TextStyle(
-                                        color: Colors.orange,
-                                        fontSize: 11,
+                                );
+                              },
+                              icon: const Icon(LucideIcons.sparkles, size: 15),
+                              label: const Text(
+                                'Öneri Al',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                ...entries.map((entry) {
+                  final o = outfitMap[entry.outfitUid];
+                  if (o == null) return const SizedBox.shrink();
+                  final pieces = wardrobeProvider.getItemsByUids(
+                    o.clothingItemUids,
+                  );
+                  final repeated = calendarProvider.recentlyWornMainPieces(
+                    pieces,
+                    outfitProvider.allOutfits,
+                    referenceDate: activeDate,
+                  );
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: GardropStudioWell.defaultColor(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(
+                            builder: (_) => OutfitDetailScreen(outfit: o),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        children: [
+                          _miniOutfitThumb(
+                            o,
+                            wardrobeProvider,
+                            width: 68,
+                            height: 92,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  o.name,
+                                  style: tt.titleSmall,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  [
+                                    if (o.occasion != null) o.occasion!,
+                                    '${pieces.length} parça',
+                                  ].join(' • '),
+                                  style: tt.bodySmall?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (repeated.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: GardropColors.warning(
+                                        context,
+                                      ).withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'Yakında giyildi: ${repeated.first.name}',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: GardropColors.warning(context),
+                                        fontWeight: FontWeight.w600,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                    )
-                                  else if (o.occasion != null)
-                                    Text(
-                                      o.occasion!,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(color: cs.outline),
                                     ),
+                                  ),
                                 ],
-                              ),
+                              ],
                             ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.trash2, size: 17),
-                              onPressed: () =>
-                                  calendarProvider.deleteEntry(entry),
+                          ),
+                          IconButton(
+                            tooltip: 'Planı kaldır',
+                            icon: Icon(
+                              LucideIcons.trash2,
+                              size: 17,
+                              color: cs.onSurfaceVariant,
                             ),
-                          ],
-                        ),
+                            onPressed: () =>
+                                calendarProvider.deleteEntry(entry),
+                          ),
+                        ],
                       ),
-                    );
-                  }),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _pickOutfitForDate(context, activeDate),
+                    icon: const Icon(LucideIcons.plus, size: 15),
+                    label: const Text('Bir Kombin Daha Planla'),
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
@@ -324,6 +559,7 @@ class _CalendarTabState extends State<CalendarTab> {
     WardrobeProvider wardrobeProvider,
     Map<String, Outfit> outfitMap,
   ) {
+    final cs = Theme.of(context).colorScheme;
     final daysInMonth = DateUtils.getDaysInMonth(
       _focusedMonth.year,
       _focusedMonth.month,
@@ -369,6 +605,51 @@ class _CalendarTabState extends State<CalendarTab> {
                     ),
                   ),
                   IconButton(
+                    icon: const Icon(LucideIcons.share2, size: 17),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Aylık OOTD Posterini Paylaş',
+                    onPressed: () {
+                      final monthEntries = <({int day, Outfit outfit, List<ClothingItem> pieces})>[];
+                      for (var d = 1; d <= daysInMonth; d++) {
+                        final list = calendarProvider.entriesForDate(
+                          DateTime(_focusedMonth.year, _focusedMonth.month, d),
+                        );
+                        if (list.isEmpty) continue;
+                        final outfit = outfitMap[list.first.outfitUid];
+                        if (outfit == null) continue;
+                        monthEntries.add((
+                          day: d,
+                          outfit: outfit,
+                          pieces: wardrobeProvider.getItemsByUids(
+                            outfit.clothingItemUids,
+                          ),
+                        ));
+                      }
+                      if (monthEntries.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Bu ayda paylaşılacak kayıtlı kombin yok',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      showAtelierShareSheet(
+                        context,
+                        title: 'Aylık OOTD Posterini Paylaş',
+                        filePrefix: 'ruella_aylik',
+                        initialTheme: AtelierPosterTheme.parchment,
+                        cardBuilder: (theme, _) => MonthlyOotdShareCard(
+                          monthLabel:
+                              '${_monthNames[_focusedMonth.month - 1]} ${_focusedMonth.year}',
+                          entries: monthEntries,
+                          theme: theme,
+                        ),
+                      );
+                    },
+                  ),
+                  IconButton(
                     icon: const Icon(LucideIcons.chevronRight),
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
@@ -393,9 +674,7 @@ class _CalendarTabState extends State<CalendarTab> {
                           child: Text(
                             d,
                             style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.outline,
-                                ),
+                                ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ),
                       ),
@@ -426,15 +705,9 @@ class _CalendarTabState extends State<CalendarTab> {
                     _focusedMonth.month,
                     day,
                   );
-                  final isSelected =
-                      date.year == _selectedDate.year &&
-                      date.month == _selectedDate.month &&
-                      date.day == _selectedDate.day;
+                  final isSelected = _isSameDay(date, _selectedDate);
                   final now = DateTime.now();
-                  final isToday =
-                      date.year == now.year &&
-                      date.month == now.month &&
-                      date.day == now.day;
+                  final isToday = _isSameDay(date, now);
                   final dayEntries = calendarProvider.entriesForDate(date);
                   final firstOutfit = dayEntries.isNotEmpty
                       ? outfitMap[dayEntries.first.outfitUid]
@@ -442,23 +715,20 @@ class _CalendarTabState extends State<CalendarTab> {
 
                   return InkWell(
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () => setState(() => _selectedDate = date),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedDate = date);
+                    },
                     child: Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.22)
+                            ? cs.secondary.withValues(alpha: 0.16)
                             : isToday
-                            ? Theme.of(context).colorScheme.primaryContainer
-                                  .withValues(alpha: 0.45)
+                            ? GardropStudioWell.defaultColor(context)
                             : null,
                         border: isSelected
-                            ? Border.all(
-                                color: Theme.of(context).colorScheme.primary,
-                                width: 1.5,
-                              )
+                            ? Border.all(color: cs.secondary, width: 1.5)
                             : null,
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -472,6 +742,7 @@ class _CalendarTabState extends State<CalendarTab> {
                               fontWeight: isSelected || isToday
                                   ? FontWeight.bold
                                   : FontWeight.normal,
+                              color: isSelected ? cs.secondary : cs.onSurface,
                             ),
                           ),
                           const SizedBox(height: 1),
@@ -491,7 +762,7 @@ class _CalendarTabState extends State<CalendarTab> {
                 },
               ),
             ),
-            const Divider(height: 10),
+            const Divider(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -504,7 +775,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   TextButton.icon(
                     onPressed: () =>
                         _pickOutfitForDate(context, _selectedDate),
-                    icon: const Icon(LucideIcons.plus, size: 18),
+                    icon: const Icon(LucideIcons.plus, size: 17),
                     label: const Text('Kombin Planla'),
                   ),
                 ],
@@ -516,12 +787,12 @@ class _CalendarTabState extends State<CalendarTab> {
                       child: Text(
                         'Bu gün için planlanmış kombin yok',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                       itemCount: selectedEntries.length,
                       itemBuilder: (context, index) {
                         final entry = selectedEntries[index];
@@ -536,36 +807,63 @@ class _CalendarTabState extends State<CalendarTab> {
                             ),
                           );
                         }
-                        return Card(
+                        return GardropSectionCard(
                           margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.all(8),
-                            leading: _miniOutfitThumb(
-                              outfit,
-                              wardrobeProvider,
-                              width: 48,
-                              height: 60,
-                            ),
-                            title: Text(outfit.name),
-                            subtitle: Text(
-                              [
-                                if (outfit.occasion != null) outfit.occasion!,
-                                if (outfit.rating > 0) '${outfit.rating}/5 ★',
-                              ].join(' • '),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(LucideIcons.trash2, size: 18),
-                              onPressed: () =>
-                                  calendarProvider.deleteEntry(entry),
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      OutfitDetailScreen(outfit: outfit),
+                          padding: const EdgeInsets.all(8),
+                          onTap: () {
+                            Navigator.of(context, rootNavigator: true).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    OutfitDetailScreen(outfit: outfit),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              _miniOutfitThumb(
+                                outfit,
+                                wardrobeProvider,
+                                width: 48,
+                                height: 60,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      outfit.name,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    Text(
+                                      [
+                                        if (outfit.occasion != null)
+                                          outfit.occasion!,
+                                        if (outfit.rating > 0)
+                                          '${outfit.rating}/5 ★',
+                                      ].join(' • '),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                              );
-                            },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  LucideIcons.trash2,
+                                  size: 17,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                onPressed: () =>
+                                    calendarProvider.deleteEntry(entry),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -595,6 +893,7 @@ class _CalendarTabState extends State<CalendarTab> {
     final picked = await showModalBottomSheet<Outfit>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: DraggableScrollableSheet(
           initialChildSize: 0.65,
@@ -604,7 +903,7 @@ class _CalendarTabState extends State<CalendarTab> {
           builder: (_, controller) => Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
                   '${date.day} ${_monthNames[date.month - 1]} için kombin seç',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -625,26 +924,46 @@ class _CalendarTabState extends State<CalendarTab> {
                       outfitProvider.allOutfits,
                       referenceDate: date,
                     );
-                    return Card(
+                    return GardropSectionCard(
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: _miniOutfitThumb(
-                          o,
-                          wardrobeProvider,
-                          width: 44,
-                          height: 54,
-                        ),
-                        title: Text(o.name),
-                        subtitle: repeated.isNotEmpty
-                            ? Text(
-                                'Son ${calendarProvider.noRepeatDays} günde giyildi: ${repeated.first.name}',
-                                style: const TextStyle(
-                                  color: Colors.orange,
-                                  fontSize: 11,
+                      padding: const EdgeInsets.all(8),
+                      onTap: () => Navigator.pop(ctx, o),
+                      child: Row(
+                        children: [
+                          _miniOutfitThumb(
+                            o,
+                            wardrobeProvider,
+                            width: 44,
+                            height: 56,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  o.name,
+                                  style: Theme.of(context).textTheme.titleSmall,
                                 ),
-                              )
-                            : (o.occasion != null ? Text(o.occasion!) : null),
-                        onTap: () => Navigator.pop(ctx, o),
+                                if (repeated.isNotEmpty)
+                                  Text(
+                                    'Son ${calendarProvider.noRepeatDays} günde giyildi: ${repeated.first.name}',
+                                    style: TextStyle(
+                                      color: GardropColors.warning(context),
+                                      fontSize: 11,
+                                    ),
+                                  )
+                                else if (o.occasion != null)
+                                  Text(
+                                    o.occasion!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -661,7 +980,7 @@ class _CalendarTabState extends State<CalendarTab> {
       await calendarProvider.logOutfitForDate(date, picked.uid);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Takvime eklendi ✓')),
+          const SnackBar(content: Text('Takvime eklendi')),
         );
       }
     }

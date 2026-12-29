@@ -10,17 +10,25 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"gardrop-server/internal/ai"
 	authmw "gardrop-server/internal/middleware"
 )
 
-const gardropTaxonomyPrompt = `Gardrop uygulaması sabit Türkçe taksonomisi:
+const gardropVoicePrompt = `Ruella üslup ve ses tonu ("samimi, şık ve dürüst en yakın arkadaş"):
+- Doğal Türkçe kullan ve kullanıcıya "sen" diye hitap et.
+- Sıcak, gözlemci ve açık sözlü ol; soğuk/robotik bir sistem ya da aşırı resmi bir danışman gibi konuşma.
+- Abartılı ünlem, ergen argosu, yapay iltifat veya emoji spamı kullanma.
+- Sıfır suçluluk duygusu: giyilmeyen parçalar veya eksikler için asla yargılayıcı olma, teşvik edici ve hafif bir dil kullan.
+- Alışveriş kontrollerinde dürüst ol: iyi parçayı destekle ama benzeri dolapta varsa veya kullanım alanı darsa çekinmeden söyle.
+- Varsayılan dil cinsiyet açısından doğal olsun; erkek gardırobu veya farklı tarzlarda da tamamen doğal duyulsun.`
+
+const gardropTaxonomyPrompt = `Ruella uygulaması sabit Türkçe taksonomisi:
 - category: ["Üst Giyim", "Alt Giyim", "Elbise", "Dış Giyim", "Ayakkabı", "Çanta", "Aksesuar", "Eşarp", "Spor Giyim", "Diğer"]
 - subCategory örnekleri:
   Üst Giyim: ["Tişört", "Gömlek", "Bluz", "Kazak", "Hırka", "Sweatshirt", "Crop Top", "Atlet"]
@@ -173,11 +181,11 @@ func (h *Handler) loadOwnedWardrobe(owner string) ([]ClothingItem, error) {
 }
 
 func (h *Handler) readUploadedImage(imagePath string) ([]byte, string, error) {
-	clean := filepath.Base(strings.TrimSpace(imagePath))
-	if clean == "" || clean == "." || clean == ".." {
+	fullPath, _, ok := ResolveUploadPath(h.uploadsDir, imagePath)
+	if !ok {
 		return nil, "", fmt.Errorf("invalid image path")
 	}
-	data, err := os.ReadFile(filepath.Join(h.uploadsDir, clean))
+	data, err := os.ReadFile(fullPath)
 	if err != nil {
 		return nil, "", err
 	}
@@ -258,7 +266,7 @@ Marka, fiyat veya satın alma tarihini ASLA tahmin etme veya döndürme.
 JSON şeması:
 {"name":"kısa Türkçe ad (ör. Bej Keten Blazer)","category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":82,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":12,"role":"secondary"},{"name":"Beyaz","hex":"F5F5F5","percentage":6,"role":"accent"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa 1 cümlelik görsel detay notu (yaka, baskı, astar, dikiş vb.)"}`
 
-	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, "Bu kıyafeti etiketle.", imgBytes, mimeType, 0.2)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "auto_tag"), sysPrompt, "Bu kıyafeti etiketle.", imgBytes, mimeType, 0.2)
 	if err != nil {
 		http.Error(w, "AI etiketleme başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -349,6 +357,7 @@ func (h *Handler) AICritiqueOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen zarif, destekleyici ve detaycı bir kişisel moda stilistisin. Türkçe konuş ve sadece JSON döndür.
+` + gardropVoicePrompt + `
 ÖNEMLİ STİL KURALI: Sandviç kuralını (üst/eşarp ile ayakkabıyı aynı renk yapma) ÖNERME; bunun yerine boyu uzun gösteren dikey renk geçişlerini ve kumaş/silüet dengesini dikkate al.
 Eğer kombin zaten çok iyiyse swapRecommendation alanını null yap. Değişim önerirsen replaceUid mutlaka mevcut kombinden, withUid ise mutlaka gardıroptaki mevcut parçalardan gerçek bir uid olmalı.`
 
@@ -357,7 +366,7 @@ Eğer kombin zaten çok iyiyse swapRecommendation alanını null yap. Değişim 
 		req.Occasion, req.Season, strings.Join(outfitLines, "\n"), strings.Join(candidateLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.3)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "critique_outfit"), sysPrompt, userPrompt, 0.3)
 	if err != nil {
 		http.Error(w, "AI yorumu alınamadı: "+err.Error(), http.StatusBadGateway)
 		return
@@ -520,6 +529,7 @@ func (h *Handler) AIOutfitChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen kullanıcının kişisel gardırobunu ezbere bilen üst düzey bir Türkçe moda stilistisin.
+` + gardropVoicePrompt + `
 Kurallar:
 1. Yalnızca aşağıda verilen gardırop listesinde gerçek ` + "`uid`" + ` değeri olan parçaları kullan. Asla uydurma ` + "`uid`" + ` yazma.
 2. Her kombinde mantıklı tam bir set kur: (Üst Giyim + Alt Giyim) veya (Elbise), mümkünse uygun Ayakkabı, serin/soğuk/yağışlı havada Dış Giyim, istenirse Çanta. Gardıropta uyumlu Aksesuar varsa 1-2 adet ekle (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet, ör. 2 kolye veya 2 saat koyma).
@@ -538,7 +548,7 @@ Kurallar:
 		strings.Join(convLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.35)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "outfit_chat"), sysPrompt, userPrompt, 0.35)
 	if err != nil {
 		http.Error(w, "AI stilist yanıt veremedi: "+err.Error(), http.StatusBadGateway)
 		return
@@ -761,12 +771,12 @@ JSON şeması:
 	var err error
 	if savedImagePath != "" {
 		if imgBytes, mimeType, readErr := h.readUploadedImage(savedImagePath); readErr == nil {
-			raw, err = h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, userPrompt, imgBytes, mimeType, 0.2)
+			raw, err = h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, imgBytes, mimeType, 0.2)
 		} else {
-			raw, err = h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.2)
+			raw, err = h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, 0.2)
 		}
 	} else {
-		raw, err = h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.2)
+		raw, err = h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, 0.2)
 	}
 
 	if err != nil {
@@ -816,7 +826,7 @@ func (h *Handler) downloadImageToUploads(r *http.Request, client *http.Client, i
 		return ""
 	}
 
-	filename, err := saveCompressedAndThumb(h.uploadsDir, ext, data)
+	filename, err := saveCompressedAndThumbForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, data)
 	if err != nil {
 		return ""
 	}
@@ -868,13 +878,14 @@ func (h *Handler) AIWardrobeGaps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen stratejik bir kapsül gardırop danışmanısın. Kullanıcının mevcut gardırobunu analiz edip en yüksek kombin çarpanını sağlayacak 3 veya 4 eksik parçayı öner. Sadece JSON döndür.
+` + gardropVoicePrompt + `
 ` + gardropTaxonomyPrompt + `
 JSON şeması:
 {"summary":"2 cümlelik gardırop genel özeti","gaps":[{"title":"Eksik parça adı (ör. Ekru Bol Paça Kumaş Pantolon)","category":"...","subCategory":"...","colorName":"...","colorHex":"F5F5DC","fabric":"...","fit":"...","reason":"neden mevcut parçalarla çok kombin açtığı (1-2 cümle)","estimatedNewOutfits":12}]}`
 
 	userPrompt := "Mevcut Gardırop:\n" + strings.Join(wardrobeLines, "\n")
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.3)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "wardrobe_gaps"), sysPrompt, userPrompt, 0.3)
 	if err != nil {
 		http.Error(w, "Gardırop analizi başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -951,7 +962,7 @@ JSON şeması:
 	subCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	raw, err := h.gemini.GenerateJSONWithImage(subCtx, sysPrompt, prompt, imgBytes, mimeType, 0.2)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(subCtx, "backfill_missing"), sysPrompt, prompt, imgBytes, mimeType, 0.2)
 	if err != nil {
 		return false
 	}
@@ -1109,7 +1120,7 @@ JSON şeması:
 			}
 
 			prompt := fmt.Sprintf("Mevcut ad: %q, kategori: %q. Bu kıyafetin eksik özelliklerini tahmin et.", item.Name, item.Category)
-			raw, aiErr := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, prompt, imgBytes, mimeType, 0.2)
+			raw, aiErr := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "backfill_missing"), sysPrompt, prompt, imgBytes, mimeType, 0.2)
 			if aiErr != nil {
 				res.failed = true
 				results[i] = res

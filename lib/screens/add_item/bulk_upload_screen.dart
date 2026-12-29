@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
@@ -38,7 +40,7 @@ class _UploadEntry {
   void dispose() => nameController.dispose();
 }
 
-/// #1 Toplu Fotoğraf Yükleme Kuyruğu (Upload + opsiyonel Stüdyo + AI Etiketleme)
+/// Toplu fotoğraf yükleme kuyruğu (Warm Atelier styling + sticky bottom save bar).
 class BulkUploadScreen extends StatefulWidget {
   const BulkUploadScreen({super.key});
 
@@ -98,9 +100,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
           setState(() => entry.status = _QueueStatus.touchUp);
           try {
             entry.imagePath = await ApiService.touchUpImage(uploadedPath);
-          } catch (_) {
-            // Stüdyo başarısız olursa orijinal fotoğrafla devam et
-          }
+          } catch (_) {}
         }
 
         if (!mounted) break;
@@ -108,9 +108,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
         try {
           final data = await ApiService.autoTagImage(entry.imagePath!);
           _applyAutoTag(entry, data);
-        } catch (_) {
-          // Etiketleme başarısız olsa da kaydetme anında inline tamamlanır
-        }
+        } catch (_) {}
 
         if (mounted) setState(() => entry.status = _QueueStatus.ready);
       } catch (e) {
@@ -172,15 +170,18 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
 
     final pats = data['patterns'] as List<dynamic>?;
     if (pats != null) {
-      entry.patterns = pats.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+      entry.patterns =
+          pats.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
     }
     final seas = data['seasons'] as List<dynamic>?;
     if (seas != null) {
-      entry.seasons = seas.map((e) => e.toString()).where(Seasons.all.contains).toList();
+      entry.seasons =
+          seas.map((e) => e.toString()).where(Seasons.all.contains).toList();
     }
     final occs = data['occasions'] as List<dynamic>?;
     if (occs != null) {
-      entry.occasions = occs.map((e) => e.toString()).where(Occasions.all.contains).toList();
+      entry.occasions =
+          occs.map((e) => e.toString()).where(Occasions.all.contains).toList();
     }
     final notes = (data['notes'] as String?)?.trim();
     if (notes != null && notes.isNotEmpty) entry.notes = notes;
@@ -231,7 +232,7 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
     HapticFeedback.mediumImpact();
     setState(() => _isSaving = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$savedCount kıyafet gardıroba eklendi ✓')),
+      SnackBar(content: Text('$savedCount kıyafet dolabına eklendi')),
     );
     if (_entries.every((e) => e.status == _QueueStatus.saved)) {
       Navigator.pop(context);
@@ -247,36 +248,21 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
         _entries.where((e) => e.status == _QueueStatus.ready).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Toplu Fotoğraf Ekle'),
-        actions: [
-          if (readyCount > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                onPressed: _isSaving ? null : _saveAllReady,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.check, size: 16),
-                label: Text('Kaydet ($readyCount)'),
-              ),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Toplu Fotoğraf Ekle')),
       body: Column(
         children: [
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          GardropSectionCard(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            color: cs.secondaryContainer.withValues(alpha: 0.30),
+            borderColor: cs.secondary.withValues(alpha: 0.28),
             child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: const Text('AI Stüdyo Fotoğrafı Uygula'),
               subtitle: const Text(
-                'Yüklenen her fotoğrafı stüdyo arka planına dönüştürür (ekstra AI süresi/maliyeti)',
+                'Her fotoğrafı temiz stüdyo arka planına dönüştürür',
               ),
-              secondary: const Icon(LucideIcons.wand2),
+              secondary: Icon(LucideIcons.wand2, color: cs.secondary),
               value: _applyTouchUp,
               onChanged: _isProcessing
                   ? null
@@ -284,12 +270,12 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
                 onPressed: _pickPhotos,
-                icon: const Icon(LucideIcons.layers),
+                icon: const Icon(LucideIcons.layers, size: 17),
                 label: Text(
                   _entries.isEmpty
                       ? 'Galeriden Çoklu Fotoğraf Seç'
@@ -298,151 +284,138 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
           Expanded(
             child: _entries.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.layers,
-                            size: 56,
-                            color: cs.outline,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Birden fazla kıyafet fotoğrafını tek seferde seçip AI ile sırayla etiketle',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
+                ? GardropEmptyState(
+                    icon: LucideIcons.layers,
+                    iconColor: cs.secondary,
+                    title: 'Dolabını hızla dolduralım',
+                    message:
+                        'Birden fazla fotoğraf seç — sırayla yükleyip etiketleyeyim, sen sadece onaylayıp kaydet',
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                     itemCount: _entries.length,
                     itemBuilder: (context, index) {
                       final entry = _entries[index];
-                      return Card(
+                      return GardropSectionCard(
                         margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: SizedBox(
-                                  width: 72,
-                                  height: 88,
-                                  child: entry.imagePath != null
-                                      ? ServerImage(
-                                          imagePath: entry.imagePath!,
-                                          fit: BoxFit.cover,
+                        padding: const EdgeInsets.all(10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 74,
+                              height: 92,
+                              child: GardropStudioWell(
+                                radius: 10,
+                                padding: const EdgeInsets.all(4),
+                                child: entry.imagePath != null
+                                    ? ServerImage(
+                                        imagePath: entry.imagePath!,
+                                        thumbnail: true,
+                                        fit: BoxFit.contain,
+                                      )
+                                    : Image.memory(
+                                        entry.file.bytes,
+                                        fit: BoxFit.contain,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _statusBadge(entry, cs),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: entry.nameController,
+                                    enabled: entry.status == _QueueStatus.ready,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Ad',
+                                      isDense: true,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<String>(
+                                    initialValue:
+                                        allowedCats.contains(entry.category)
+                                        ? entry.category
+                                        : allowedCats.first,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Kategori',
+                                      isDense: true,
+                                    ),
+                                    items: allowedCats
+                                        .map(
+                                          (c) => DropdownMenuItem(
+                                            value: c,
+                                            child: Text(c),
+                                          ),
                                         )
-                                      : Image.memory(
-                                          entry.file.bytes,
-                                          fit: BoxFit.cover,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _statusBadge(entry, cs),
-                                    const SizedBox(height: 6),
-                                    TextField(
-                                      controller: entry.nameController,
-                                      enabled: entry.status == _QueueStatus.ready,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Ad',
-                                        isDense: true,
-                                        border: OutlineInputBorder(),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    DropdownButtonFormField<String>(
-                                      initialValue: allowedCats.contains(entry.category)
-                                          ? entry.category
-                                          : allowedCats.first,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Kategori',
-                                        isDense: true,
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      items: allowedCats
-                                          .map(
-                                            (c) => DropdownMenuItem(
-                                              value: c,
-                                              child: Text(c),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: entry.status == _QueueStatus.ready
-                                          ? (v) {
-                                              if (v != null) {
-                                                setState(() {
-                                                  entry.category = v;
-                                                  entry.subCategory = null;
-                                                });
-                                              }
+                                        .toList(),
+                                    onChanged:
+                                        entry.status == _QueueStatus.ready
+                                        ? (v) {
+                                            if (v != null) {
+                                              setState(() {
+                                                entry.category = v;
+                                                entry.subCategory = null;
+                                              });
                                             }
-                                          : null,
+                                          }
+                                        : null,
+                                  ),
+                                  if (entry.colors.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: entry.colors.map((c) {
+                                        final colVal = int.tryParse(
+                                          'FF${c.hex}',
+                                          radix: 16,
+                                        );
+                                        return Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 5.5,
+                                              backgroundColor: colVal != null
+                                                  ? Color(colVal)
+                                                  : Colors.grey,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              c.percentage != null
+                                                  ? '${c.name} %${c.percentage}'
+                                                  : c.name,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      }).toList(),
                                     ),
-                                    if (entry.colors.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        children: entry.colors.map((c) {
-                                          final colVal = int.tryParse(
-                                            'FF${c.hex}',
-                                            radix: 16,
-                                          );
-                                          return Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              CircleAvatar(
-                                                radius: 6,
-                                                backgroundColor: colVal != null
-                                                    ? Color(colVal)
-                                                    : Colors.grey,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                c.percentage != null
-                                                    ? '${c.name} %${c.percentage}'
-                                                    : c.name,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ],
                                   ],
-                                ),
+                                ],
                               ),
-                              if (entry.status != _QueueStatus.saved &&
-                                  !_isProcessing)
-                                IconButton(
-                                  icon: const Icon(LucideIcons.x, size: 18),
-                                  onPressed: () {
-                                    setState(() {
-                                      _entries.removeAt(index).dispose();
-                                    });
-                                  },
-                                ),
-                            ],
-                          ),
+                            ),
+                            if (entry.status != _QueueStatus.saved &&
+                                !_isProcessing)
+                              IconButton(
+                                icon: const Icon(LucideIcons.x, size: 17),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  setState(() {
+                                    _entries.removeAt(index).dispose();
+                                  });
+                                },
+                              ),
+                          ],
                         ),
                       );
                     },
@@ -450,46 +423,87 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: readyCount > 0
+          ? GardropBottomActionBar(
+              primary: FilledButton.icon(
+                onPressed: _isSaving ? null : _saveAllReady,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.check, size: 17),
+                label: Text('Tümünü Kaydet ($readyCount)'),
+              ),
+            )
+          : null,
     );
   }
 
   Widget _statusBadge(_UploadEntry entry, ColorScheme cs) {
     switch (entry.status) {
       case _QueueStatus.pending:
-        return Text('Sırada...', style: TextStyle(color: cs.outline, fontSize: 12));
+        return Text(
+          'Sırada...',
+          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+        );
       case _QueueStatus.uploading:
-        return const Row(
+        return Row(
           children: [
-            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: 6),
-            Text('Yükleniyor...', style: TextStyle(fontSize: 12)),
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
+            ),
+            const SizedBox(width: 6),
+            const Text('Yükleniyor...', style: TextStyle(fontSize: 12)),
           ],
         );
       case _QueueStatus.touchUp:
-        return const Row(
+        return Row(
           children: [
-            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: 6),
-            Text('Stüdyo fotoğrafı hazırlanıyor...', style: TextStyle(fontSize: 12)),
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
+            ),
+            const SizedBox(width: 6),
+            const Text(
+              'Stüdyo hazırlanıyor...',
+              style: TextStyle(fontSize: 12),
+            ),
           ],
         );
       case _QueueStatus.tagging:
-        return const Row(
+        return Row(
           children: [
-            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: 6),
-            Text('AI etiketliyor...', style: TextStyle(fontSize: 12)),
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2, color: cs.secondary),
+            ),
+            const SizedBox(width: 6),
+            const Text('AI etiketliyor...', style: TextStyle(fontSize: 12)),
           ],
         );
       case _QueueStatus.ready:
-        return const Text(
-          'Kayda hazır ✓',
-          style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600, fontSize: 12),
+        return Text(
+          'Kayda hazır',
+          style: TextStyle(
+            color: GardropColors.success(context),
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+          ),
         );
       case _QueueStatus.saved:
-        return const Text(
-          'Gardıroba eklendi ✓',
-          style: TextStyle(color: Colors.teal, fontWeight: FontWeight.w600, fontSize: 12),
+        return Text(
+          'Dolabına eklendi',
+          style: TextStyle(
+            color: cs.tertiary,
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+          ),
         );
       case _QueueStatus.error:
         return Text(

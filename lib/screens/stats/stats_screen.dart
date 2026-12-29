@@ -1,19 +1,81 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
-import '../../providers/wardrobe_provider.dart';
 import '../../providers/outfit_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
+import '../../utils/currency_format.dart';
+import '../../widgets/server_image.dart';
+import '../../widgets/share_cards/atelier_share_cards.dart';
+import '../../widgets/share_cards/atelier_share_sheet.dart';
 import '../add_item/add_item_screen.dart';
 import '../outfits/smart_suggest_screen.dart';
 import '../wardrobe/clothing_detail_screen.dart';
 
 class StatsScreen extends StatefulWidget {
-  const StatsScreen({super.key});
+  final Map<String, dynamic>? debugInitialGapAnalysis;
+  final Future<bool> Function(Uri uri)? debugUrlLauncher;
+
+  const StatsScreen({
+    super.key,
+    this.debugInitialGapAnalysis,
+    this.debugUrlLauncher,
+  });
+
+  /// Builds a Turkish Google Search URL for a Dolap Boşlukları suggestion.
+  static Uri buildGapGoogleSearchUri(
+    Map<String, dynamic> gap, {
+    bool isMen = false,
+  }) {
+    String lowerTr(String s) =>
+        s.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+
+    final title = (gap['title'] as String? ?? '').trim();
+    final colorName = (gap['colorName'] as String? ?? '').trim();
+    final fabric = (gap['fabric'] as String? ?? '').trim();
+    final fit = (gap['fit'] as String? ?? '').trim();
+    final subCategory = (gap['subCategory'] as String? ?? '').trim();
+    final category = (gap['category'] as String? ?? '').trim();
+
+    final parts = <String>[];
+    if (title.isNotEmpty) {
+      parts.add(title);
+      if (colorName.isNotEmpty &&
+          !lowerTr(parts.join(' ')).contains(lowerTr(colorName))) {
+        parts.add(colorName);
+      }
+      if (fabric.isNotEmpty &&
+          !lowerTr(parts.join(' ')).contains(lowerTr(fabric))) {
+        parts.add(fabric);
+      }
+    } else {
+      for (final token in [colorName, fit, fabric, subCategory, category]) {
+        if (token.isNotEmpty) parts.add(token);
+      }
+    }
+
+    var query = parts.join(' ').trim();
+    final lowerQuery = lowerTr(query);
+    final genderWord = isMen ? 'erkek' : 'kadın';
+    if (query.isNotEmpty &&
+        !lowerQuery.contains('kadın') &&
+        !lowerQuery.contains('erkek')) {
+      query = '$query $genderWord';
+    }
+    if (query.isEmpty) {
+      query = 'kıyafet';
+    }
+
+    return Uri.https('www.google.com', '/search', {'q': query, 'hl': 'tr'});
+  }
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -26,7 +88,15 @@ class _StatsScreenState extends State<StatsScreen> {
   bool _isLoadingDna = false;
 
   @override
+  void initState() {
+    super.initState();
+    _gapAnalysis = widget.debugInitialGapAnalysis;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final wardrobe = context.watch<WardrobeProvider>();
     final outfits = context.watch<OutfitProvider>();
 
@@ -36,13 +106,11 @@ class _StatsScreenState extends State<StatsScreen> {
         .where((o) => !o.clothingItemUids.any(wishlistUids.contains))
         .toList();
 
-    // Kategori dağılımı
     final categoryCount = <String, int>{};
     for (final item in allItems) {
       categoryCount[item.category] = (categoryCount[item.category] ?? 0) + 1;
     }
 
-    // Renk dağılımı
     final colorCount = <String, int>{};
     for (final item in allItems) {
       for (final color in item.colors) {
@@ -52,529 +120,611 @@ class _StatsScreenState extends State<StatsScreen> {
     final sortedColors = colorCount.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    // En çok giyilenler
     final mostWorn = [...allItems]
       ..sort((a, b) => b.timesWorn.compareTo(a.timesWorn));
-
-    // En az giyilenler
     final leastWorn = [...allItems]
       ..sort((a, b) => a.timesWorn.compareTo(b.timesWorn));
 
-    // Toplam değer
     final totalValue = allItems.fold<double>(
       0,
       (sum, item) => sum + (item.price ?? 0),
     );
-
-    // Ortalama giyim başına maliyet (#14)
     final pricedItems = allItems.where((i) => i.price != null && i.price! > 0);
     final totalPricedCost = pricedItems.fold<double>(0, (s, i) => s + i.price!);
     final totalPricedWears = pricedItems.fold<int>(0, (s, i) => s + i.timesWorn);
-    final avgCpw = totalPricedWears > 0 ? totalPricedCost / totalPricedWears : null;
+    final avgCpw =
+        totalPricedWears > 0 ? totalPricedCost / totalPricedWears : null;
+
+    final now = DateTime.now();
+    final forgotten =
+        allItems.where((i) {
+            if (i.timesWorn == 0) return false;
+            return now.difference(i.updatedAt).inDays > 30;
+          }).toList()
+          ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('İstatistikler')),
+      appBar: AppBar(
+        title: Text(
+          'Analiz',
+          style: GardropTypography.editorial(
+            context,
+            fontSize: 24,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        actions: [
+          if (allItems.isNotEmpty)
+            IconButton(
+              icon: const Icon(LucideIcons.share2, size: 19),
+              tooltip: 'Dolap Özetini Paylaş',
+              onPressed: () {
+                showAtelierShareSheet(
+                  context,
+                  title: 'Dolap Özetini Paylaş',
+                  filePrefix: 'ruella_dolap_ozeti',
+                  initialTheme: AtelierPosterTheme.espresso,
+                  toggles: const [
+                    (key: 'hidePrice', label: 'Fiyatı Gizle', initial: false),
+                  ],
+                  cardBuilder: (theme, options) => ClosetWrappedShareCard(
+                    ownedItems: allItems,
+                    outfitCount: allOutfits.length,
+                    totalValue: totalValue,
+                    archetype: _styleDna?['archetype'] as String?,
+                    hidePrice: options['hidePrice'] ?? false,
+                    theme: theme,
+                  ),
+                );
+              },
+            ),
+          const GardropSettingsAvatarButton(),
+        ],
+      ),
       body: allItems.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    LucideIcons.barChart2,
-                    size: 80,
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Henüz istatistik yok',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Kıyafet ekledikçe burada istatistiklerin görünecek',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ],
+          ? GardropEmptyState(
+              icon: LucideIcons.barChart2,
+              iconColor: cs.secondary,
+              title: 'Dolabın doldukça stil özetin burada şekillenecek',
+              message:
+                  'İlk birkaç parçanı eklediğinde renk haritan, en çok giydiklerin ve stil DNA\'n hazır olacak',
+              primaryAction: FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(builder: (_) => const AddItemScreen()),
+                  );
+                },
+                icon: const Icon(LucideIcons.plus, size: 17),
+                label: const Text('Parça Ekle'),
               ),
             )
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 920),
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 108),
                   children: [
-                // Genel özet
-                _SummaryCards(
-                  totalItems: allItems.length,
-                  totalOutfits: allOutfits.length,
-                  totalValue: totalValue,
-                  archivedCount: wardrobe.allItems
-                      .where((i) => i.isArchived)
-                      .length,
-                ),
-
-                const SizedBox(height: 24),
-
-                // Kategori dağılımı
-                Text(
-                  'Kategori Dağılımı',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                ...Categories.all
-                    .where((c) => categoryCount.containsKey(c))
-                    .map((category) {
-                      final count = categoryCount[category]!;
-                      final percentage = count / allItems.length;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _BarRow(
-                          label: category,
-                          count: count,
-                          percentage: percentage,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      );
-                    }),
-
-                const SizedBox(height: 24),
-
-                // Renk dağılımı
-                if (sortedColors.isNotEmpty) ...[
-                  Text(
-                    'Renk Dağılımı',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  ...sortedColors.take(10).map((entry) {
-                    final percentage = entry.value / allItems.length;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _BarRow(
-                        label: entry.key,
-                        count: entry.value,
-                        percentage: percentage.clamp(0.0, 1.0),
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    );
-                  }),
-                ],
-
-                const SizedBox(height: 24),
-
-                // En çok giyilenler
-                if (mostWorn.any((i) => i.timesWorn > 0)) ...[
-                  Text(
-                    'En Çok Giyilenler',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  ...mostWorn
-                      .where((i) => i.timesWorn > 0)
-                      .take(5)
-                      .map(
-                        (item) => ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(item.name),
-                          subtitle: Text(item.category),
-                          trailing: Text(
-                            '${item.timesWorn} kez',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                          ),
-                        ),
-                      ),
-                ],
-
-                const SizedBox(height: 24),
-
-                // Hiç giyilmeyenler
-                if (leastWorn.any((i) => i.timesWorn == 0)) ...[
-                  Text(
-                    'Hiç Giyilmeyenler',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${leastWorn.where((i) => i.timesWorn == 0).length} parça hiç giyilmemiş',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...leastWorn
-                      .where((i) => i.timesWorn == 0)
-                      .take(5)
-                      .map(
-                        (item) => ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(item.name),
-                          subtitle: Text(item.category),
-                          trailing: TextButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      SmartSuggestScreen(pinnedItem: item),
-                                ),
-                              );
-                            },
-                            child: const Text('Kombin Öner'),
-                          ),
-                        ),
-                      ),
-                ],
-
-                const SizedBox(height: 24),
-
-                // Giyim başına maliyet (en verimli parçalar)
-                if (allItems.any(
-                  (i) => i.price != null && i.timesWorn > 0,
-                )) ...[
-                  Row(
-                    children: [
-                      Text(
-                        'Giyim Başına Maliyet',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      if (avgCpw != null)
-                        Chip(
-                          label: Text(
-                            'Ort. ₺${avgCpw.toStringAsFixed(1)}/giyim',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'En verimli parçaların (fiyat ÷ giyilme)',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...(() {
-                    final withCost =
-                        allItems
-                            .where((i) => i.price != null && i.timesWorn > 0)
-                            .toList()
-                          ..sort(
-                            (a, b) => (a.price! / a.timesWorn).compareTo(
-                              b.price! / b.timesWorn,
-                            ),
-                          );
-                    return withCost.take(5).map((item) {
-                      final costPerWear = item.price! / item.timesWorn;
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(item.name),
-                        subtitle: Text(
-                          '${item.timesWorn} kez giyildi • ₺${item.price!.toStringAsFixed(0)}',
-                        ),
-                        trailing: Text(
-                          '₺${costPerWear.toStringAsFixed(1)}/giyim',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Colors.green,
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                      );
-                    });
-                  })(),
-                ],
-
-                const SizedBox(height: 24),
-
-                // Mevsimsel özet
-                Builder(
-                  builder: (context) {
-                    final now = DateTime.now();
-                    final currentSeason = _getCurrentSeason(now.month);
-                    final seasonItems = allItems
-                        .where(
-                          (i) =>
-                              i.seasons.contains(currentSeason) ||
-                              i.seasons.isEmpty,
-                        )
-                        .toList();
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bu Mevsim: $currentSeason',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${seasonItems.length} parça bu mevsime uygun',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 8,
-                          children: Categories.all
-                              .map((cat) {
-                                final count = seasonItems
-                                    .where((i) => i.category == cat)
-                                    .length;
-                                if (count == 0) return null;
-                                return Chip(
-                                  label: Text('$cat: $count'),
-                                  visualDensity: VisualDensity.compact,
-                                );
-                              })
-                              .whereType<Widget>()
-                              .toList(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // Uzun süredir giyilmeyenler
-                Builder(
-                  builder: (context) {
-                    final now = DateTime.now();
-                    final forgotten =
-                        allItems.where((i) {
-                            if (i.timesWorn == 0) {
-                              return false; // Zaten "hiç giyilmeyenler"de
-                            }
-                            final daysSinceAdded = now
-                                .difference(i.updatedAt)
-                                .inDays;
-                            return daysSinceAdded > 30;
-                          }).toList()
-                          ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-
-                    if (forgotten.isEmpty) return const SizedBox.shrink();
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Unutulan Parçalar',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '30+ gündür giyilmemiş',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.outline,
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        ...forgotten.take(5).map((item) {
-                          final days = now.difference(item.updatedAt).inDays;
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(item.name),
-                            subtitle: Text('${item.category} • $days gün'),
-                            trailing: TextButton(
-                              onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        SmartSuggestScreen(pinnedItem: item),
-                                  ),
-                                );
-                              },
-                              child: const Text('Kombin Öner'),
-                            ),
-                          );
-                        }),
-                      ],
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // #15 Görsel Renk Haritası (Hue × Açıklık)
-                if (allItems.any((i) => i.colors.isNotEmpty)) ...[
-                  Text(
-                    'Gardırop Renk Haritası',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Sol şerit nötrler, sağ alan ise ton × açıklık dağılımını gösterir',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _WardrobeColorMap(items: allItems),
-                  const SizedBox(height: 24),
-                ],
-
-                // #7 Kişisel Stil DNA Kartı
-                _buildStyleDnaCard(),
-                const SizedBox(height: 24),
-
-                // AI Gardırop Eksikleri (#8)
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              LucideIcons.sparkles,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'AI Gardırop Eksikleri',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            FilledButton.tonal(
-                              onPressed: _isAnalyzingGaps
-                                  ? null
-                                  : _analyzeGaps,
-                              child: Text(
-                                _isAnalyzingGaps
-                                    ? 'Analiz...'
-                                    : _gapAnalysis == null
-                                    ? 'Analiz Et'
-                                    : 'Yenile',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        if (_gapAnalysis == null)
+                    // 1) Almanac Valuation Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'Gardırobundaki renk ve kategori dengesini inceleyip en çok yeni kombin açacak eksik parçaları bul.',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.outline,
+                            'DOLAP ALMANAĞI  ·  TOPLAM DEĞER',
+                            style: GardropTypography.eyebrow(context),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            formatTry(totalValue),
+                            style: GardropTypography.numericEditorial(
+                              context,
+                              fontSize: 44,
+                            ).copyWith(height: 1.02),
+                          ),
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.only(top: 12),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                top: BorderSide(
+                                  color: cs.outlineVariant,
+                                  width: 1,
                                 ),
-                          )
-                        else ...[
-                          Text(_gapAnalysis!['summary'] as String? ?? ''),
-                          const SizedBox(height: 10),
-                          ...((_gapAnalysis!['gaps'] as List<dynamic>? ??
-                                  const [])
-                              .whereType<Map<String, dynamic>>()
-                              .map((gap) {
-                                final title = gap['title'] as String? ?? '';
-                                final reason = gap['reason'] as String? ?? '';
-                                final est =
-                                    (gap['estimatedNewOutfits'] as num?)
-                                        ?.toInt() ??
-                                    0;
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 8),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _AlmanacMetric(
+                                    value: '${allItems.length}',
+                                    label: 'PARÇA',
+                                  ),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 30,
+                                  color: cs.outlineVariant,
+                                ),
+                                Expanded(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                title,
-                                                style: Theme.of(
-                                                  context,
-                                                ).textTheme.titleSmall,
-                                              ),
-                                            ),
-                                            if (est > 0)
-                                              Chip(
-                                                label: Text('+$est kombin'),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                              ),
-                                          ],
-                                        ),
-                                        if (reason.isNotEmpty) ...[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            reason,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                        ],
-                                        const SizedBox(height: 8),
-                                        Align(
-                                          alignment: Alignment.centerRight,
-                                          child: OutlinedButton.icon(
-                                            onPressed: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) => AddItemScreen(
-                                                    initialIsWishlist: true,
-                                                    initialName: title,
-                                                    initialCategory:
-                                                        gap['category']
-                                                            as String?,
-                                                    initialSubCategory:
-                                                        gap['subCategory']
-                                                            as String?,
-                                                    initialFit:
-                                                        gap['fit'] as String?,
-                                                    initialFabric:
-                                                        gap['fabric']
-                                                            as String?,
-                                                    initialColorName:
-                                                        gap['colorName']
-                                                            as String?,
-                                                    initialColorHex:
-                                                        gap['colorHex']
-                                                            as String?,
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                            icon: const Icon(
-                                              LucideIcons.shoppingBag,
-                                              size: 16,
-                                            ),
-                                            label: const Text(
-                                              'Wishlist\'e Ekle',
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                    padding: const EdgeInsets.only(left: 14),
+                                    child: _AlmanacMetric(
+                                      value: '${allOutfits.length}',
+                                      label: 'KOMBİN',
                                     ),
                                   ),
-                                );
-                              })),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 30,
+                                  color: cs.outlineVariant,
+                                ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 14),
+                                    child: _AlmanacMetric(
+                                      value:
+                                          '${wardrobe.allItems.where((i) => i.isArchived).length}',
+                                      label: 'ARŞİV',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                    const AtelierHairlineRule(),
 
-                const SizedBox(height: 32),
+                    // 2) Proportional Color DNA Ribbon
+                    Builder(
+                      builder: (context) {
+                        final toneCount =
+                            ColorDnaAnalyzer.analyze(allItems).length;
+                        if (toneCount == 0) return const SizedBox.shrink();
+                        return Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'RENK DNA ŞERİDİ',
+                                          style: GardropTypography.eyebrow(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '$toneCount TON',
+                                        style: GardropTypography.eyebrow(
+                                          context,
+                                          fontSize: 9.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  AtelierColorDnaRibbon(items: allItems),
+                                ],
+                              ),
+                            ),
+                            const AtelierHairlineRule(),
+                          ],
+                        );
+                      },
+                    ),
+
+                    // 3) Dramatic Matte Espresso Stil DNA Folio Spread
+                    _buildStyleDnaFolio(),
+
+                    // 4) Full-bleed Warm Linen Dolap Boşlukları Band
+                    _buildGapsBand(),
+
+                    // 5) En Çok Giyilenler (Numbered Editorial Index)
+                    if (mostWorn.any((i) => i.timesWorn > 0)) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'EN ÇOK GİYİLENLER',
+                              style: GardropTypography.eyebrow(context),
+                            ),
+                            const SizedBox(height: 4),
+                            ...(() {
+                              final top = mostWorn
+                                  .where((i) => i.timesWorn > 0)
+                                  .take(5)
+                                  .toList();
+                              return List.generate(top.length, (idx) {
+                                final item = top[idx];
+                                return AtelierIndexRow(
+                                  number: '${idx + 1}'.padLeft(2, '0'),
+                                  title: item.name,
+                                  subtitle: item.category,
+                                  serifTitle: false,
+                                  showDivider: idx < top.length - 1,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                  ),
+                                  leadingThumb: SizedBox(
+                                    width: 38,
+                                    height: 46,
+                                    child: GardropStudioWell(
+                                      radius: 4,
+                                      padding: const EdgeInsets.all(3),
+                                      child: ServerImage(
+                                        imagePath: item.imagePath,
+                                        thumbnail: true,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
+                                  trailing: Text(
+                                    '${item.timesWorn} KEZ',
+                                    style: GardropTypography.eyebrow(
+                                      context,
+                                      fontSize: 9.5,
+                                      color: cs.onSurfaceVariant,
+                                    ).copyWith(letterSpacing: 0.6),
+                                  ),
+                                  onTap: () {
+                                    Navigator.of(
+                                      context,
+                                      rootNavigator: true,
+                                    ).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            ClothingDetailScreen(item: item),
+                                      ),
+                                    );
+                                  },
+                                );
+                              });
+                            })(),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Henüz Hiç Giyilmemişler
+                    if (leastWorn.any((i) => i.timesWorn == 0)) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'HENÜZ HİÇ GİYİLMEMİŞLER',
+                              style: GardropTypography.eyebrow(context),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${leastWorn.where((i) => i.timesWorn == 0).length} parça sırasını bekliyor — birine şans vermek ister misin?',
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ...leastWorn
+                                .where((i) => i.timesWorn == 0)
+                                .take(5)
+                                .map(
+                                  (item) => _ItemStatRow(
+                                    item: item,
+                                    subtitle: item.category,
+                                    trailing: TextButton(
+                                      onPressed: () {
+                                        Navigator.of(
+                                          context,
+                                          rootNavigator: true,
+                                        ).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => SmartSuggestScreen(
+                                              pinnedItem: item,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: const Text('Kombin Öner'),
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Giyim Başına Maliyet
+                    if (allItems.any(
+                      (i) => i.price != null && i.timesWorn > 0,
+                    )) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'GİYİM BAŞINA MALİYET',
+                                    style: GardropTypography.eyebrow(context),
+                                  ),
+                                ),
+                                if (avgCpw != null)
+                                  Text(
+                                    'ORT. ${formatTry(avgCpw, decimals: 1)}',
+                                    style: GardropTypography.eyebrow(
+                                      context,
+                                      fontSize: 9.5,
+                                      color: cs.tertiary,
+                                    ).copyWith(letterSpacing: 0.6),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'En verimli parçaların (fiyat ÷ giyilme)',
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ...(() {
+                              final withCost =
+                                  allItems
+                                      .where(
+                                        (i) =>
+                                            i.price != null && i.timesWorn > 0,
+                                      )
+                                      .toList()
+                                    ..sort(
+                                      (a, b) => (a.price! / a.timesWorn)
+                                          .compareTo(b.price! / b.timesWorn),
+                                    );
+                              return withCost
+                                  .take(5)
+                                  .map(
+                                    (item) => _ItemStatRow(
+                                      item: item,
+                                      subtitle:
+                                          '${item.timesWorn} kez • ${formatTry(item.price!)}',
+                                      trailing: Text(
+                                        formatTry(
+                                          item.price! / item.timesWorn,
+                                          decimals: 1,
+                                        ),
+                                        style: tt.labelLarge?.copyWith(
+                                          color: cs.tertiary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList();
+                            })(),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Uzun süredir dolapta bekleyenler
+                    if (forgotten.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'UZUN SÜREDİR DOLAPTA BEKLEYENLER',
+                              style: GardropTypography.eyebrow(context),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '30 günü aşkın süredir giyilmemiş — belki bugün yeniden hatırlarsın',
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ...forgotten.take(5).map((item) {
+                              final days =
+                                  now.difference(item.updatedAt).inDays;
+                              return _ItemStatRow(
+                                item: item,
+                                subtitle: '${item.category} • $days gün',
+                                trailing: TextButton(
+                                  onPressed: () {
+                                    Navigator.of(
+                                      context,
+                                      rootNavigator: true,
+                                    ).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => SmartSuggestScreen(
+                                          pinnedItem: item,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: const Text('Kombin Öner'),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Gardırop Renk Haritası
+                    if (allItems.any((i) => i.colors.isNotEmpty)) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'GARDIROP RENK HARİTASI',
+                              style: GardropTypography.eyebrow(context),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sol şerit nötrler, sağ alan ton × açıklık dağılımı',
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            _WardrobeColorMap(items: allItems),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Kategori Dağılımı
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'KATEGORİ DAĞILIMI',
+                            style: GardropTypography.eyebrow(context),
+                          ),
+                          const SizedBox(height: 12),
+                          ...Categories.all
+                              .where((c) => categoryCount.containsKey(c))
+                              .map((category) {
+                                final count = categoryCount[category]!;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 9),
+                                  child: _BarRow(
+                                    label: category,
+                                    count: count,
+                                    percentage: count / allItems.length,
+                                    color: cs.primary,
+                                  ),
+                                );
+                              }),
+                        ],
+                      ),
+                    ),
+                    const AtelierHairlineRule(),
+
+                    // Renk Dağılımı
+                    if (sortedColors.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'RENK DAĞILIMI',
+                              style: GardropTypography.eyebrow(context),
+                            ),
+                            const SizedBox(height: 12),
+                            ...sortedColors.take(8).map((entry) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 9),
+                                child: _BarRow(
+                                  label: entry.key,
+                                  count: entry.value,
+                                  percentage: (entry.value / allItems.length)
+                                      .clamp(0.0, 1.0),
+                                  color: cs.secondary,
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const AtelierHairlineRule(),
+                    ],
+
+                    // Mevsimsel Özet
+                    Builder(
+                      builder: (context) {
+                        final currentSeason = _getCurrentSeason(now.month);
+                        final seasonItems = allItems
+                            .where(
+                              (i) =>
+                                  i.seasons.contains(currentSeason) ||
+                                  i.seasons.isEmpty,
+                            )
+                            .toList();
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'BU MEVSİM  ·  ${GardropTypography.toUpperTr(currentSeason)}',
+                                style: GardropTypography.eyebrow(context),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${seasonItems.length} parça bu mevsime uygun',
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: Categories.all
+                                    .map((cat) {
+                                      final count = seasonItems
+                                          .where((i) => i.category == cat)
+                                          .length;
+                                      if (count == 0) return null;
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            GardropRadii.chip,
+                                          ),
+                                          border: Border.all(
+                                            color: cs.outlineVariant,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '$cat  ·  $count',
+                                          style: tt.labelSmall?.copyWith(
+                                            color: cs.onSurface,
+                                          ),
+                                        ),
+                                      );
+                                    })
+                                    .whereType<Widget>()
+                                    .toList(),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -582,13 +732,298 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
+  Widget _buildGapsBand() {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bandBg = isDark ? GardropColors.darkCard : GardropColors.lightSubtle;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        color: bandBg,
+        border: Border.symmetric(
+          horizontal: BorderSide(color: cs.outlineVariant, width: 1),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'DOLAP BOŞLUKLARI',
+                  style: GardropTypography.eyebrow(context),
+                ),
+              ),
+              InkWell(
+                onTap: _isAnalyzingGaps ? null : _analyzeGaps,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    _isAnalyzingGaps
+                        ? 'ANALİZ...'
+                        : _gapAnalysis == null
+                        ? 'Analiz Et →'
+                        : 'Yenile →',
+                    style: tt.labelMedium?.copyWith(
+                      color: cs.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'En çok kombin açacak eksikler',
+            style: GardropTypography.editorial(
+              context,
+              fontSize: 19,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (_gapAnalysis == null)
+            Text(
+              'Gardırobundaki renk ve kategori dengesini inceleyip en yüksek etkiyi yaratacak eksik parçaları çıkaralım.',
+              style: tt.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+                height: 1.4,
+              ),
+            )
+          else ...[
+            Text(
+              _gapAnalysis!['summary'] as String? ?? '',
+              style: tt.bodySmall?.copyWith(color: cs.onSurface, height: 1.42),
+            ),
+            const SizedBox(height: 10),
+            ...((_gapAnalysis!['gaps'] as List<dynamic>? ?? const [])
+                .whereType<Map<String, dynamic>>()
+                .toList()
+                .asMap()
+                .entries
+                .map((entry) {
+                  final gap = entry.value;
+                  final title = gap['title'] as String? ?? '';
+                  final reason = gap['reason'] as String? ?? '';
+                  final est =
+                      (gap['estimatedNewOutfits'] as num?)?.toInt() ?? 0;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: cs.outlineVariant, width: 1),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(title, style: tt.titleSmall),
+                            ),
+                            if (est > 0)
+                              Text(
+                                '+$est KOMBİN',
+                                style: GardropTypography.eyebrow(
+                                  context,
+                                  fontSize: 9.5,
+                                  color: cs.secondary,
+                                ).copyWith(letterSpacing: 0.6),
+                              ),
+                          ],
+                        ),
+                        if (reason.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            reason,
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _searchGapOnGoogle(gap),
+                            icon: const Icon(LucideIcons.search, size: 14),
+                            label: const Text("Google'da Ara"),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                })),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStyleDnaFolio() {
+    final tt = Theme.of(context).textTheme;
+
+    return AtelierEspressoFolio(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      eyebrow: 'STİL DNA\'M',
+      action: InkWell(
+        onTap: _isLoadingDna ? null : _loadStyleDna,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(
+            _isLoadingDna
+                ? 'Çıkarılıyor...'
+                : _styleDna == null
+                ? 'Oluştur →'
+                : 'Yenile →',
+            style: tt.labelMedium?.copyWith(
+              color: GardropColors.darkAccent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+      child: _styleDna == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kişisel stil imzanı çıkaralım',
+                  style: GardropTypography.italicEditorial(
+                    context,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w400,
+                    color: GardropColors.espressoInk,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Favori kombinlerinden ve en sık giydiğin parçalardan renk, kesim ve doku profilin ortaya çıksın.',
+                  style: tt.bodySmall?.copyWith(
+                    color: GardropColors.espressoMuted,
+                    height: 1.42,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _styleDna!['archetype'] as String? ?? '',
+                  style: GardropTypography.italicEditorial(
+                    context,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w400,
+                    color: GardropColors.espressoInk,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _styleDna!['summary'] as String? ?? '',
+                  style: tt.bodySmall?.copyWith(
+                    color: GardropColors.espressoMuted,
+                    height: 1.42,
+                  ),
+                ),
+                if ((_styleDna!['signatureColors'] as List<dynamic>?)
+                        ?.isNotEmpty ==
+                    true) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: (_styleDna!['signatureColors'] as List<dynamic>)
+                        .whereType<Map<String, dynamic>>()
+                        .map((c) {
+                          final hex = (c['hex'] as String? ?? '808080')
+                              .replaceAll('#', '');
+                          final v = int.tryParse('FF$hex', radix: 16);
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: v != null ? Color(v) : Colors.grey,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white24,
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                c['name'] as String? ?? '',
+                                style: tt.labelSmall?.copyWith(
+                                  color: GardropColors.espressoInk,
+                                ),
+                              ),
+                            ],
+                          );
+                        })
+                        .toList(),
+                  ),
+                ],
+                if ((_styleDna!['styleTips'] as List<dynamic>?)?.isNotEmpty ==
+                    true) ...[
+                  const SizedBox(height: 10),
+                  ...(_styleDna!['styleTips'] as List<dynamic>).map(
+                    (t) => Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        '· $t',
+                        style: tt.bodySmall?.copyWith(
+                          color: GardropColors.espressoMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+
+  Future<void> _searchGapOnGoogle(Map<String, dynamic> gap) async {
+    var isMen = false;
+    try {
+      isMen = context.read<ProfileProvider>().isMen;
+    } catch (_) {}
+    final uri = StatsScreen.buildGapGoogleSearchUri(gap, isMen: isMen);
+    var launched = false;
+    try {
+      if (widget.debugUrlLauncher != null) {
+        launched = await widget.debugUrlLauncher!(uri);
+      } else {
+        launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (!launched) {
+          launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+        }
+      }
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tarayıcı açılamadı')),
+      );
+    }
+  }
+
   Future<void> _analyzeGaps() async {
     setState(() => _isAnalyzingGaps = true);
     try {
       final res = await ApiService.analyzeWardrobeGaps();
-      if (mounted) {
-        setState(() => _gapAnalysis = res);
-      }
+      if (mounted) setState(() => _gapAnalysis = res);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -598,126 +1033,6 @@ class _StatsScreenState extends State<StatsScreen> {
     } finally {
       if (mounted) setState(() => _isAnalyzingGaps = false);
     }
-  }
-
-  Widget _buildStyleDnaCard() {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.fingerprint,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Stil DNA\'m',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                FilledButton.tonal(
-                  onPressed: _isLoadingDna ? null : _loadStyleDna,
-                  child: Text(
-                    _isLoadingDna
-                        ? 'Çıkarılıyor...'
-                        : _styleDna == null
-                        ? 'Oluştur'
-                        : 'Yenile',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (_styleDna == null)
-              Text(
-                'Favori kombinlerinden ve en çok giydiğin parçalardan kişisel stil profilini çıkar.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              )
-            else ...[
-              Text(
-                _styleDna!['archetype'] as String? ?? '',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(_styleDna!['summary'] as String? ?? ''),
-              const SizedBox(height: 10),
-              if ((_styleDna!['signatureColors'] as List<dynamic>?)
-                      ?.isNotEmpty ==
-                  true) ...[
-                Text(
-                  'İmza Renklerin',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: (_styleDna!['signatureColors'] as List<dynamic>)
-                      .whereType<Map<String, dynamic>>()
-                      .map((c) {
-                        final hex = (c['hex'] as String? ?? '808080')
-                            .replaceAll('#', '');
-                        final v = int.tryParse('FF$hex', radix: 16);
-                        return Chip(
-                          avatar: CircleAvatar(
-                            backgroundColor: v != null ? Color(v) : Colors.grey,
-                            radius: 10,
-                          ),
-                          label: Text(c['name'] as String? ?? ''),
-                          visualDensity: VisualDensity.compact,
-                        );
-                      })
-                      .toList(),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ...((_styleDna!['favoriteFits'] as List<dynamic>? ?? const [])
-                      .map((f) => Chip(
-                            label: Text('Kesim: $f'),
-                            visualDensity: VisualDensity.compact,
-                          ))),
-                  ...((_styleDna!['favoriteFabrics'] as List<dynamic>? ??
-                          const [])
-                      .map((f) => Chip(
-                            label: Text('Doku: $f'),
-                            visualDensity: VisualDensity.compact,
-                          ))),
-                ],
-              ),
-              if ((_styleDna!['styleTips'] as List<dynamic>?)?.isNotEmpty ==
-                  true) ...[
-                const SizedBox(height: 10),
-                ...(_styleDna!['styleTips'] as List<dynamic>).map(
-                  (t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      '• $t',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _loadStyleDna() async {
@@ -744,97 +1059,102 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 }
 
-class _SummaryCards extends StatelessWidget {
-  final int totalItems;
-  final int totalOutfits;
-  final double totalValue;
-  final int archivedCount;
+class _ItemStatRow extends StatelessWidget {
+  final ClothingItem item;
+  final String subtitle;
+  final Widget trailing;
 
-  const _SummaryCards({
-    required this.totalItems,
-    required this.totalOutfits,
-    required this.totalValue,
-    required this.archivedCount,
+  const _ItemStatRow({
+    required this.item,
+    required this.subtitle,
+    required this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.6,
-      children: [
-        _StatCard(
-          icon: LucideIcons.shirt,
-          label: 'Toplam Kıyafet',
-          value: '$totalItems',
-          color: Colors.blue,
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(builder: (_) => ClothingDetailScreen(item: item)),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: GardropStudioWell(
+                radius: 10,
+                padding: const EdgeInsets.all(3),
+                child: ServerImage(
+                  imagePath: item.imagePath,
+                  thumbnail: true,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            trailing,
+          ],
         ),
-        _StatCard(
-          icon: LucideIcons.sparkles,
-          label: 'Toplam Kombin',
-          value: '$totalOutfits',
-          color: Colors.purple,
-        ),
-        _StatCard(
-          icon: LucideIcons.banknote,
-          label: 'Toplam Değer',
-          value: '₺${totalValue.toStringAsFixed(0)}',
-          color: Colors.green,
-        ),
-        _StatCard(
-          icon: LucideIcons.archive,
-          label: 'Arşivde',
-          value: '$archivedCount',
-          color: Colors.orange,
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
+class _AlmanacMetric extends StatelessWidget {
   final String value;
-  final Color color;
+  final String label;
 
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _AlmanacMetric({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ],
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: cs.onSurface,
+          ),
         ),
-      ),
+        const SizedBox(height: 1),
+        Text(
+          label,
+          style: GardropTypography.eyebrow(context, fontSize: 9),
+        ),
+      ],
     );
   }
 }
@@ -857,26 +1177,33 @@ class _BarRow extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 100,
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          width: 96,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(5),
             child: LinearProgressIndicator(
-              value: percentage,
-              backgroundColor: color.withValues(alpha: 0.1),
+              value: percentage.clamp(0.0, 1.0),
+              backgroundColor: color.withValues(alpha: 0.12),
               color: color,
-              minHeight: 16,
+              minHeight: 6,
             ),
           ),
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 30,
+          width: 28,
           child: Text(
             '$count',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
             textAlign: TextAlign.right,
           ),
         ),
@@ -885,7 +1212,7 @@ class _BarRow extends StatelessWidget {
   }
 }
 
-/// #15 Gardırop Renk Haritası — OKLCH ton × açıklık dağılımını çizer.
+/// Gardırop Renk Haritası — OKLCH ton × açıklık dağılımını çizer.
 class _WardrobeColorMap extends StatelessWidget {
   final List<ClothingItem> items;
 
@@ -910,71 +1237,57 @@ class _WardrobeColorMap extends StatelessWidget {
       } catch (_) {}
     }
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            SizedBox(
-              height: 170,
-              width: double.infinity,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final w = constraints.maxWidth;
-                  const h = 170.0;
-                  return Stack(
-                    children: [
-                      CustomPaint(
-                        size: Size(w, h),
-                        painter: _ColorMapBgPainter(
-                          dividerColor: cs.outlineVariant,
-                          labelColor: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      ...dots.map(
-                        (d) => Positioned(
-                          left: (d.x * w - 9).clamp(0.0, w - 18),
-                          top: (d.y * h - 9).clamp(0.0, h - 18),
-                          child: Tooltip(
-                            message:
-                                '${d.item.name} (${d.item.colorNames.join(", ")})',
-                            child: GestureDetector(
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      ClothingDetailScreen(item: d.item),
-                                ),
-                              ),
-                              child: Container(
-                                width: 18,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                  color: d.color,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: cs.surface,
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.25),
-                                      blurRadius: 3,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+    return SizedBox(
+      height: 164,
+      width: double.infinity,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          const h = 164.0;
+          return Stack(
+            children: [
+              CustomPaint(
+                size: Size(w, h),
+                painter: _ColorMapBgPainter(
+                  dividerColor: cs.outlineVariant,
+                  labelColor: cs.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
-        ),
+              ...dots.map(
+                (d) => Positioned(
+                  left: (d.x * w - 9).clamp(0.0, w - 18),
+                  top: (d.y * h - 9).clamp(0.0, h - 18),
+                  child: Tooltip(
+                    message:
+                        '${d.item.name} (${d.item.colorNames.join(", ")})',
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute(
+                          builder: (_) => ClothingDetailScreen(item: d.item),
+                        ),
+                      ),
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: d.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: cs.surface, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.22),
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1022,7 +1335,7 @@ class _ColorMapBgPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset((size.width * 0.15 - tp.width) / 2, size.height - 16));
+    tp.paint(canvas, Offset((size.width * 0.15 - tp.width) / 2, size.height - 18));
   }
 
   @override

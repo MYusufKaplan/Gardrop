@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	authmw "gardrop-server/internal/middleware"
 
@@ -170,11 +169,11 @@ func (h *Handler) DeleteClothing(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if imagePath != "" {
-		fullPath := imagePath
-		if !filepath.IsAbs(imagePath) && !strings.HasPrefix(imagePath, h.uploadsDir) {
-			fullPath = filepath.Join(h.uploadsDir, filepath.Base(imagePath))
+		if fullPath, relPath, ok := ResolveUploadPath(h.uploadsDir, imagePath); ok {
+			_ = os.Remove(fullPath)
+			thumbFull := filepath.Join(filepath.Clean(h.uploadsDir), filepath.FromSlash(ThumbRelPath(relPath)))
+			_ = os.Remove(thumbFull)
 		}
-		os.Remove(fullPath)
 	}
 
 	w.WriteHeader(http.StatusNoContent)

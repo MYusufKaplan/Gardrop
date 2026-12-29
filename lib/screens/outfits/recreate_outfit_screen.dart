@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -166,76 +167,129 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          GestureDetector(
-            onTap: _loading ? null : _pickAndAnalyze,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                height: _imagePath == null ? 190 : 240,
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
-                child: _imagePath != null
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ServerImage(
-                            imagePath: _imagePath!,
-                            fit: BoxFit.contain,
-                          ),
-                          Positioned(
-                            bottom: 8,
-                            right: 8,
-                            child: FilledButton.tonalIcon(
-                              onPressed: _loading ? null : _pickAndAnalyze,
-                              icon: const Icon(LucideIcons.imagePlus, size: 16),
-                              label: const Text('Değiştir'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.imagePlus,
-                            size: 46,
-                            color: cs.primary,
-                          ),
-                          const SizedBox(height: 10),
+          if (_imagePath != null && _results.isNotEmpty)
+            GardropSectionCard(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 56,
+                    height: 70,
+                    child: GardropStudioWell(
+                      radius: 10,
+                      padding: const EdgeInsets.all(3),
+                      child: ServerImage(
+                        imagePath: _imagePath!,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'İlham Görseli',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        if (_summary != null && _summary!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            'Herhangi Bir Kombin Fotoğrafı Yükle',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Pinterest, Instagram veya galeriden seç — dolabınla en yakın halini kuralım',
-                            textAlign: TextAlign.center,
+                            _summary!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
-                      ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _loading ? null : _pickAndAnalyze,
+                    child: const Text('Değiştir'),
+                  ),
+                ],
+              ),
+            )
+          else
+            GestureDetector(
+              onTap: _loading ? null : _pickAndAnalyze,
+              child: SizedBox(
+                height: _imagePath == null ? 210 : 250,
+                child: GardropStudioWell(
+                  border: Border.all(color: cs.outlineVariant),
+                  padding: _imagePath != null
+                      ? const EdgeInsets.all(10)
+                      : const EdgeInsets.symmetric(horizontal: 20),
+                  child: _imagePath != null
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ServerImage(
+                              imagePath: _imagePath!,
+                              fit: BoxFit.contain,
+                            ),
+                            Positioned(
+                              bottom: 4,
+                              right: 4,
+                              child: GardropFrostedIconButton(
+                                icon: LucideIcons.camera,
+                                tooltip: 'Değiştir',
+                                onPressed: _loading ? null : _pickAndAnalyze,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: cs.secondary.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                LucideIcons.imagePlus,
+                                size: 26,
+                                color: cs.secondary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Beğendiğin bir kombini paylaş',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Pinterest, Instagram ya da galeriden seç — dolabındaki parçalarla en yakın halini birlikte kuralım',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
-          ),
           if (_loading) ...[
             const SizedBox(height: 24),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 10),
-            const Center(child: Text('Dolabındaki en benzer parçalar eşleştiriliyor...')),
+            const Center(child: Text('Dolabındaki en yakın parçaları eşleştiriyorum...')),
           ],
-          if (_summary != null && _summary!.isNotEmpty) ...[
+          if (_summary != null && _summary!.isNotEmpty && _results.isEmpty) ...[
             const SizedBox(height: 16),
             Card(
-              color: cs.primaryContainer.withValues(alpha: 0.45),
+              color: cs.secondaryContainer.withValues(alpha: 0.45),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.sparkles, color: cs.primary, size: 18),
+                    Icon(LucideIcons.sparkles, color: cs.secondary, size: 18),
                     const SizedBox(width: 10),
                     Expanded(child: Text(_summary!)),
                   ],

@@ -46,6 +46,91 @@ type GeminiClient struct {
 	tokenMu     sync.Mutex
 	cachedToken string
 	tokenExpiry time.Time
+
+	usageRecorderMu sync.RWMutex
+	usageRecorder   func(UsageEvent)
+}
+
+// SetUsageRecorder registers an optional callback invoked after every Gemini call.
+func (c *GeminiClient) SetUsageRecorder(fn func(UsageEvent)) {
+	c.usageRecorderMu.Lock()
+	c.usageRecorder = fn
+	c.usageRecorderMu.Unlock()
+}
+
+func (c *GeminiClient) resolveFeatureLabel(ctx context.Context, explicit string) string {
+	f := strings.TrimSpace(explicit)
+	if f == "" || f == "text_json" || f == "vision_json" {
+		if ctxFeat := FeatureFromContext(ctx); ctxFeat != "" {
+			return ctxFeat
+		}
+	}
+	if f == "" {
+		return "text_json"
+	}
+	return f
+}
+
+func (c *GeminiClient) recordUsage(
+	ctx context.Context,
+	feature, model, status string,
+	attempts int,
+	latency time.Duration,
+	meta *usageMetadata,
+	imagesGenerated int,
+) {
+	c.usageRecorderMu.RLock()
+	fn := c.usageRecorder
+	c.usageRecorderMu.RUnlock()
+	if fn == nil {
+		return
+	}
+	if attempts < 1 {
+		attempts = 1
+	}
+	ev := UsageEvent{
+		Owner:           OwnerFromContext(ctx),
+		Feature:         feature,
+		Model:           model,
+		Status:          status,
+		Attempts:        attempts,
+		ImagesGenerated: imagesGenerated,
+		PricingVersion:  PricingVersion,
+		LatencyMs:       latency.Milliseconds(),
+		CreatedAt:       time.Now().UTC(),
+	}
+	if ev.Owner == "" {
+		ev.Owner = "unknown"
+	}
+	if meta != nil {
+		var promptImg, outImg int
+		for _, d := range meta.PromptTokensDetails {
+			if strings.EqualFold(d.Modality, "IMAGE") {
+				promptImg += d.TokenCount
+			}
+		}
+		for _, d := range meta.CandidatesTokensDetails {
+			if strings.EqualFold(d.Modality, "IMAGE") {
+				outImg += d.TokenCount
+			}
+		}
+		promptText := meta.PromptTokenCount - promptImg
+		if promptText < 0 {
+			promptText = 0
+		}
+		outText := meta.CandidatesTokenCount - outImg
+		if outText < 0 {
+			outText = 0
+		}
+		ev.PromptImageTokens = promptImg
+		ev.PromptTextTokens = promptText
+		ev.OutputImageTokens = outImg
+		ev.OutputTextTokens = outText
+		ev.ThoughtTokens = meta.ThoughtsTokenCount
+		ev.CachedTokens = meta.CachedContentTokenCount
+	}
+	ev.CostMicrosUSD = CalculateCostMicros(model, ev)
+	fn(ev)
 }
 
 func NewGeminiClient() *GeminiClient {
@@ -204,7 +289,7 @@ func (c *GeminiClient) billingLabels(feature string) map[string]string {
 		return nil
 	}
 	return map[string]string{
-		"app":     "gardrop",
+		"app":     "ruella",
 		"feature": feature,
 	}
 }
@@ -228,18 +313,29 @@ type CallOptions struct {
 	Timeout       time.Duration // defaults to geminiCallTimeout
 }
 
+type modalityTokenCount struct {
+	Modality   string `json:"modality"`
+	TokenCount int    `json:"tokenCount"`
+}
+
+type usageMetadata struct {
+	PromptTokenCount        int                  `json:"promptTokenCount"`
+	CandidatesTokenCount    int                  `json:"candidatesTokenCount"`
+	TotalTokenCount         int                  `json:"totalTokenCount"`
+	ThoughtsTokenCount      int                  `json:"thoughtsTokenCount"`
+	CachedContentTokenCount int                  `json:"cachedContentTokenCount"`
+	PromptTokensDetails     []modalityTokenCount `json:"promptTokensDetails"`
+	CandidatesTokensDetails []modalityTokenCount `json:"candidatesTokensDetails"`
+}
+
 type geminiResponse struct {
 	Candidates []struct {
 		Content struct {
 			Parts []geminiPart `json:"parts"`
 		} `json:"content"`
 	} `json:"candidates"`
-	UsageMetadata *struct {
-		PromptTokenCount     int `json:"promptTokenCount"`
-		CandidatesTokenCount int `json:"candidatesTokenCount"`
-		TotalTokenCount      int `json:"totalTokenCount"`
-	} `json:"usageMetadata"`
-	Error *struct {
+	UsageMetadata *usageMetadata `json:"usageMetadata"`
+	Error         *struct {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
@@ -296,10 +392,7 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 		return "", fmt.Errorf("gemini API key not configured")
 	}
 
-	featureLabel := strings.TrimSpace(opts.FeatureLabel)
-	if featureLabel == "" {
-		featureLabel = "text_json"
-	}
+	featureLabel := c.resolveFeatureLabel(ctx, opts.FeatureLabel)
 	callTimeout := opts.Timeout
 	if callTimeout <= 0 {
 		callTimeout = geminiCallTimeout
@@ -338,14 +431,18 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 
 	backoff := 300 * time.Millisecond
 	var lastErr error
+	var lastElapsed time.Duration
+	attemptsMade := 0
 
 	for attempt := 1; attempt <= geminiMaxAttempts; attempt++ {
+		attemptsMade = attempt
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		start := time.Now()
 
 		req, err := http.NewRequestWithContext(callCtx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
+			c.recordUsage(ctx, featureLabel, c.model, "error", attemptsMade, time.Since(start), nil, 0)
 			return "", err
 		}
 		req.Header.Set("Content-Type", "application/json")
@@ -355,6 +452,7 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
+			lastElapsed = time.Since(start)
 			cancel()
 			lastErr = err
 			if attempt < geminiMaxAttempts {
@@ -368,6 +466,7 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		resp.Body.Close()
 		elapsed := time.Since(start)
+		lastElapsed = elapsed
 		cancel()
 
 		if readErr != nil {
@@ -386,23 +485,30 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 		}
 
 		if resp.StatusCode != 200 {
+			c.recordUsage(ctx, featureLabel, c.model, "error", attemptsMade, elapsed, nil, 0)
 			return "", fmt.Errorf("gemini HTTP %d: %s", resp.StatusCode, string(body))
 		}
 
 		var parsed geminiResponse
 		if err := json.Unmarshal(body, &parsed); err != nil {
+			c.recordUsage(ctx, featureLabel, c.model, "error", attemptsMade, elapsed, nil, 0)
 			return "", fmt.Errorf("decode gemini response: %w", err)
 		}
 		if parsed.Error != nil {
+			c.recordUsage(ctx, featureLabel, c.model, "error", attemptsMade, elapsed, parsed.UsageMetadata, 0)
 			return "", fmt.Errorf("gemini error %d: %s", parsed.Error.Code, parsed.Error.Message)
 		}
 
+		c.recordUsage(ctx, featureLabel, c.model, "ok", attemptsMade, elapsed, parsed.UsageMetadata, 0)
 		if parsed.UsageMetadata != nil {
 			slog.Info("gemini.call",
 				"model", c.model,
+				"feature", featureLabel,
+				"owner", OwnerFromContext(ctx),
 				"latency_ms", elapsed.Milliseconds(),
 				"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
 				"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
+				"thought_tokens", parsed.UsageMetadata.ThoughtsTokenCount,
 				"total_tokens", parsed.UsageMetadata.TotalTokenCount,
 			)
 		}
@@ -418,6 +524,7 @@ func (c *GeminiClient) callWithOptions(ctx context.Context, systemPrompt string,
 		return "", fmt.Errorf("empty gemini response")
 	}
 
+	c.recordUsage(ctx, featureLabel, c.model, "error", attemptsMade, lastElapsed, nil, 0)
 	return "", lastErr
 }
 
@@ -500,30 +607,38 @@ func (c *GeminiClient) GenerateImageEditWithLabel(
 
 	resp, err := imgClient.Do(req)
 	if err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", err
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
 	if err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", err
 	}
 	if resp.StatusCode != 200 {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", fmt.Errorf("gemini image HTTP %d: %s", resp.StatusCode, string(body))
 	}
 
 	var parsed geminiResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", fmt.Errorf("decode gemini image response: %w", err)
 	}
 	if parsed.Error != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), parsed.UsageMetadata, 0)
 		return nil, "", fmt.Errorf("gemini image error %d: %s", parsed.Error.Code, parsed.Error.Message)
 	}
 
+	elapsed := time.Since(start)
 	if parsed.UsageMetadata != nil {
 		slog.Info("gemini.image_edit",
 			"model", model,
-			"latency_ms", time.Since(start).Milliseconds(),
+			"feature", label,
+			"owner", OwnerFromContext(ctx),
+			"latency_ms", elapsed.Milliseconds(),
 			"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
 			"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
 			"total_tokens", parsed.UsageMetadata.TotalTokenCount,
@@ -535,16 +650,19 @@ func (c *GeminiClient) GenerateImageEditWithLabel(
 			if p.InlineData != nil && p.InlineData.Data != "" {
 				decoded, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
 				if err != nil {
+					c.recordUsage(ctx, label, model, "error", 1, elapsed, parsed.UsageMetadata, 0)
 					return nil, "", fmt.Errorf("decode output image: %w", err)
 				}
 				outMime := p.InlineData.MimeType
 				if outMime == "" {
 					outMime = "image/jpeg"
 				}
+				c.recordUsage(ctx, label, model, "ok", 1, elapsed, parsed.UsageMetadata, 1)
 				return decoded, outMime, nil
 			}
 		}
 	}
+	c.recordUsage(ctx, label, model, "error", 1, elapsed, parsed.UsageMetadata, 0)
 	return nil, "", fmt.Errorf("empty gemini image response")
 }
 
@@ -635,30 +753,38 @@ func (c *GeminiClient) GenerateMannequinImageWithLabel(
 
 	resp, err := imgClient.Do(req)
 	if err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", err
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
 	if err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", err
 	}
 	if resp.StatusCode != 200 {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", fmt.Errorf("gemini mannequin HTTP %d: %s", resp.StatusCode, string(body))
 	}
 
 	var parsed geminiResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), nil, 0)
 		return nil, "", fmt.Errorf("decode gemini mannequin response: %w", err)
 	}
 	if parsed.Error != nil {
+		c.recordUsage(ctx, label, model, "error", 1, time.Since(start), parsed.UsageMetadata, 0)
 		return nil, "", fmt.Errorf("gemini mannequin error %d: %s", parsed.Error.Code, parsed.Error.Message)
 	}
 
+	elapsed := time.Since(start)
 	if parsed.UsageMetadata != nil {
 		slog.Info("gemini.mannequin",
 			"model", model,
-			"latency_ms", time.Since(start).Milliseconds(),
+			"feature", label,
+			"owner", OwnerFromContext(ctx),
+			"latency_ms", elapsed.Milliseconds(),
 			"prompt_tokens", parsed.UsageMetadata.PromptTokenCount,
 			"candidate_tokens", parsed.UsageMetadata.CandidatesTokenCount,
 			"total_tokens", parsed.UsageMetadata.TotalTokenCount,
@@ -670,16 +796,19 @@ func (c *GeminiClient) GenerateMannequinImageWithLabel(
 			if p.InlineData != nil && p.InlineData.Data != "" {
 				decoded, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
 				if err != nil {
+					c.recordUsage(ctx, label, model, "error", 1, elapsed, parsed.UsageMetadata, 0)
 					return nil, "", fmt.Errorf("decode mannequin image: %w", err)
 				}
 				outMime := p.InlineData.MimeType
 				if outMime == "" {
 					outMime = "image/jpeg"
 				}
+				c.recordUsage(ctx, label, model, "ok", 1, elapsed, parsed.UsageMetadata, 1)
 				return decoded, outMime, nil
 			}
 		}
 	}
+	c.recordUsage(ctx, label, model, "error", 1, elapsed, parsed.UsageMetadata, 0)
 	return nil, "", fmt.Errorf("empty gemini mannequin response")
 }
 

@@ -1,17 +1,301 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Central API client for communicating with the Go backend.
 class ApiService {
-  static String get baseUrl =>
-      dotenv.env['API_URL'] ?? '';
+  static const _envApiUrl = String.fromEnvironment('API_URL');
+  static const defaultMobileBaseUrl =
+      'https://ruella-api-lcja37oraa-ew.a.run.app';
+
+  static String? _customBaseUrl;
+  static String? _authToken;
+  static VoidCallback? onUnauthorized;
+  static Future<String?> Function({bool forceRefresh})? tokenProvider;
+
+  @visibleForTesting
+  static http.Client? httpClient;
+
+  static void setAuthToken(String? token) {
+    final trimmed = token?.trim();
+    _authToken = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  static String? get authToken => _authToken;
+
+  static void setCustomBaseUrl(String? url) {
+    final trimmed = url?.trim().replaceAll(RegExp(r'/+$'), '');
+    _customBaseUrl = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  static String get baseUrl {
+    if (_envApiUrl.isNotEmpty) {
+      return _envApiUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (_customBaseUrl != null && _customBaseUrl!.isNotEmpty) {
+      return _customBaseUrl!;
+    }
+    final dotEnvUrl = dotenv.isInitialized ? (dotenv.env['API_URL'] ?? '').trim() : '';
+    if (dotEnvUrl.isNotEmpty) {
+      return dotEnvUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    return kIsWeb ? '' : defaultMobileBaseUrl;
+  }
+
+  /// Extracts the signed `gardrop_session` value from a `Set-Cookie` header
+  /// so mobile clients work against older servers that only emit session cookies.
+  @visibleForTesting
+  static String? extractSessionCookie(String? setCookieHeader) {
+    if (setCookieHeader == null || setCookieHeader.isEmpty) return null;
+    final match = RegExp(
+      r'(?:^|,\s*|;\s*)gardrop_session=([^;\s,]+)',
+    ).firstMatch(setCookieHeader);
+    final value = match?.group(1)?.trim();
+    return (value == null || value.isEmpty) ? null : value;
+  }
+
+  static Map<String, String> authHeaders({bool jsonContent = false}) {
+    final headers = <String, String>{};
+    if (jsonContent) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (_authToken != null && _authToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_authToken';
+      if (!kIsWeb) {
+        headers['Cookie'] = 'gardrop_session=$_authToken';
+      }
+    }
+    return headers;
+  }
+
+  static void _checkAuth(http.Response response) {
+    if (!kIsWeb &&
+        (response.statusCode == 401 || response.request?.url.path == '/login')) {
+      onUnauthorized?.call();
+    }
+  }
+
+  static Future<void> _ensureFreshToken({bool forceRefresh = false}) async {
+    final provider = tokenProvider;
+    if (provider == null) return;
+    try {
+      final token = await provider(forceRefresh: forceRefresh);
+      if (token != null && token.trim().isNotEmpty) {
+        setAuthToken(token);
+      }
+    } catch (_) {}
+  }
+
+  static Future<http.Response> _runWithAuthRetry(
+    Future<http.Response> Function() execute,
+  ) async {
+    await _ensureFreshToken();
+    var res = await execute();
+    if (!kIsWeb && res.statusCode == 401 && tokenProvider != null) {
+      await _ensureFreshToken(forceRefresh: true);
+      res = await execute();
+    }
+    _checkAuth(res);
+    return res;
+  }
+
+  static Future<http.StreamedResponse> _sendMultipart(
+    http.MultipartRequest request,
+  ) {
+    final client = httpClient;
+    return client != null ? client.send(request) : request.send();
+  }
+
+  static Future<http.Response> _get(String path) {
+    return _runWithAuthRetry(() {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = authHeaders();
+      final client = httpClient;
+      return client != null
+          ? client.get(uri, headers: headers)
+          : http.get(uri, headers: headers);
+    });
+  }
+
+  static Future<http.Response> _post(
+    String path, {
+    Object? body,
+    Duration? timeout,
+  }) {
+    return _runWithAuthRetry(() async {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = authHeaders(jsonContent: true);
+      final client = httpClient;
+      final future = client != null
+          ? client.post(uri, headers: headers, body: body)
+          : http.post(uri, headers: headers, body: body);
+      return timeout != null ? await future.timeout(timeout) : await future;
+    });
+  }
+
+  static Future<http.Response> _put(String path, {Object? body}) {
+    return _runWithAuthRetry(() {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = authHeaders(jsonContent: true);
+      final client = httpClient;
+      return client != null
+          ? client.put(uri, headers: headers, body: body)
+          : http.put(uri, headers: headers, body: body);
+    });
+  }
+
+  static Future<http.Response> _delete(
+    String path, {
+    Map<String, String>? extraHeaders,
+  }) {
+    return _runWithAuthRetry(() {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = <String, String>{
+        ...authHeaders(),
+        ...?extraHeaders,
+      };
+      final client = httpClient;
+      return client != null
+          ? client.delete(uri, headers: headers)
+          : http.delete(uri, headers: headers);
+    });
+  }
+
+  // ─── Auth ───
+
+  static Future<({String user, String token, bool isAdmin})> login({
+    required String username,
+    required String password,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/login'),
+          headers: const {'Content-Type': 'application/json'},
+          body: json.encode({'user': username, 'pass': password}),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 200) {
+      Map<String, dynamic> data = const {};
+      if (response.body.trim().isNotEmpty) {
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            data = decoded;
+          }
+        } catch (_) {}
+      }
+      var token = (data['token'] as String? ?? '').trim();
+      if (token.isEmpty) {
+        token = extractSessionCookie(response.headers['set-cookie']) ?? '';
+      }
+      final user = (data['user'] as String? ?? username).trim();
+      final isAdmin = (data['isAdmin'] as bool?) ?? false;
+      if (token.isEmpty) {
+        throw Exception('Sunucu oturum anahtarı döndürmedi');
+      }
+      return (user: user, token: token, isAdmin: isAdmin);
+    }
+    String msg = 'Giriş başarısız (${response.statusCode})';
+    try {
+      final err = json.decode(response.body) as Map<String, dynamic>;
+      if (err['error'] is String && (err['error'] as String).isNotEmpty) {
+        msg = err['error'] as String;
+      }
+    } catch (_) {}
+    throw Exception(msg);
+  }
+
+  static Future<
+      ({
+        String uid,
+        String user,
+        String displayName,
+        String email,
+        String provider,
+        bool isAdmin,
+      })?> fetchSessionInfo() async {
+    final response = await _get('/api/me');
+    if (response.statusCode == 200) {
+      try {
+        final data = json.decode(response.body);
+        if (data is Map<String, dynamic>) {
+          final uid = (data['uid'] as String? ?? data['user'] as String? ?? '')
+              .trim();
+          final user = (data['user'] as String? ?? uid).trim();
+          if (uid.isNotEmpty || user.isNotEmpty) {
+            return (
+              uid: uid.isNotEmpty ? uid : user,
+              user: user.isNotEmpty ? user : uid,
+              displayName: (data['displayName'] as String? ?? '').trim(),
+              email: (data['email'] as String? ?? '').trim(),
+              provider: (data['provider'] as String? ?? '').trim(),
+              isAdmin: (data['isAdmin'] as bool?) ?? false,
+            );
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static Future<void> deleteAccount() async {
+    final response = await _delete(
+      '/api/account',
+      extraHeaders: const {'X-Confirm-Delete': 'DELETE'},
+    );
+    if (response.statusCode == 200) {
+      return;
+    }
+    String msg = 'Hesap silinemedi (${response.statusCode})';
+    try {
+      final err = json.decode(response.body);
+      if (err is Map<String, dynamic> &&
+          err['error'] is String &&
+          (err['error'] as String).trim().isNotEmpty) {
+        msg = (err['error'] as String).trim();
+      }
+    } catch (_) {}
+    throw Exception(msg);
+  }
+
+  static Future<String?> checkSession() async {
+    final info = await fetchSessionInfo();
+    return info?.user;
+  }
+
+  static Future<Map<String, dynamic>> getAdminAiUsage({
+    String range = 'month',
+    String? month,
+  }) async {
+    final params = <String, String>{'range': range};
+    if (range == 'month' && month != null && month.trim().isNotEmpty) {
+      params['month'] = month.trim();
+    }
+    final qs = Uri(queryParameters: params).query;
+    final response = await _get('/api/admin/ai-usage?$qs');
+    if (response.statusCode == 200) {
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        }
+      } catch (_) {}
+      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+    }
+    if (response.statusCode == 403) {
+      throw Exception('Yönetici yetkisi gerekli');
+    }
+    if (response.statusCode == 404) {
+      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+    }
+    throw Exception('AI kullanım verisi yüklenemedi (${response.statusCode})');
+  }
 
   // ─── Clothing Items ───
 
   static Future<List<Map<String, dynamic>>> getAllClothingItems() async {
-    final response = await http.get(Uri.parse('$baseUrl/api/clothing'));
+    final response = await _get('/api/clothing');
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.cast<Map<String, dynamic>>();
@@ -20,7 +304,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>?> getClothingItemByUid(String uid) async {
-    final response = await http.get(Uri.parse('$baseUrl/api/clothing/$uid'));
+    final response = await _get('/api/clothing/$uid');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -36,9 +320,8 @@ class ApiService {
 
     if (id != null) {
       // Update
-      final response = await http.put(
-        Uri.parse('$baseUrl/api/clothing/$uid'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await _put(
+        '/api/clothing/$uid',
         body: json.encode(item),
       );
       if (response.statusCode == 200) {
@@ -47,9 +330,8 @@ class ApiService {
       throw Exception('Failed to update clothing item: ${response.statusCode}');
     } else {
       // Create
-      final response = await http.post(
-        Uri.parse('$baseUrl/api/clothing'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await _post(
+        '/api/clothing',
         body: json.encode(item),
       );
       if (response.statusCode == 201) {
@@ -65,7 +347,7 @@ class ApiService {
   }
 
   static Future<void> deleteClothingItem(String uid) async {
-    final response = await http.delete(Uri.parse('$baseUrl/api/clothing/$uid'));
+    final response = await _delete('/api/clothing/$uid');
     if (response.statusCode != 204) {
       throw Exception('Failed to delete clothing item: ${response.statusCode}');
     }
@@ -74,7 +356,7 @@ class ApiService {
   // ─── Outfits ───
 
   static Future<List<Map<String, dynamic>>> getAllOutfits() async {
-    final response = await http.get(Uri.parse('$baseUrl/api/outfits'));
+    final response = await _get('/api/outfits');
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.cast<Map<String, dynamic>>();
@@ -87,17 +369,15 @@ class ApiService {
     final id = outfit['id'] as int?;
 
     if (id != null) {
-      final response = await http.put(
-        Uri.parse('$baseUrl/api/outfits/$uid'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await _put(
+        '/api/outfits/$uid',
         body: json.encode(outfit),
       );
       if (response.statusCode == 200) return id;
       throw Exception('Failed to update outfit: ${response.statusCode}');
     } else {
-      final response = await http.post(
-        Uri.parse('$baseUrl/api/outfits'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await _post(
+        '/api/outfits',
         body: json.encode(outfit),
       );
       if (response.statusCode == 201) {
@@ -109,7 +389,7 @@ class ApiService {
   }
 
   static Future<void> deleteOutfit(String uid) async {
-    final response = await http.delete(Uri.parse('$baseUrl/api/outfits/$uid'));
+    final response = await _delete('/api/outfits/$uid');
     if (response.statusCode != 204) {
       throw Exception('Failed to delete outfit: ${response.statusCode}');
     }
@@ -118,7 +398,7 @@ class ApiService {
   // ─── Calendar ───
 
   static Future<List<Map<String, dynamic>>> getCalendarEntries() async {
-    final response = await http.get(Uri.parse('$baseUrl/api/calendar'));
+    final response = await _get('/api/calendar');
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.cast<Map<String, dynamic>>();
@@ -127,9 +407,8 @@ class ApiService {
   }
 
   static Future<int> saveCalendarEntry(Map<String, dynamic> entry) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/calendar'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/calendar',
       body: json.encode(entry),
     );
     if (response.statusCode == 201) {
@@ -140,7 +419,7 @@ class ApiService {
   }
 
   static Future<void> deleteCalendarEntry(String uid) async {
-    final response = await http.delete(Uri.parse('$baseUrl/api/calendar/$uid'));
+    final response = await _delete('/api/calendar/$uid');
     if (response.statusCode != 204) {
       throw Exception(
         'Failed to delete calendar entry: ${response.statusCode}',
@@ -151,7 +430,7 @@ class ApiService {
   // ─── Custom Tags ───
 
   static Future<Map<String, dynamic>> getCustomTags() async {
-    final response = await http.get(Uri.parse('$baseUrl/api/custom-tags'));
+    final response = await _get('/api/custom-tags');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -159,63 +438,52 @@ class ApiService {
   }
 
   static Future<void> addCustomColor(String name, String hex) async {
-    await http.post(
-      Uri.parse('$baseUrl/api/custom-tags/colors'),
-      headers: {'Content-Type': 'application/json'},
+    await _post(
+      '/api/custom-tags/colors',
       body: json.encode({'name': name, 'hex': hex}),
     );
   }
 
   static Future<void> removeCustomColor(String name) async {
-    await http.delete(
-      Uri.parse('$baseUrl/api/custom-tags/colors/${Uri.encodeComponent(name)}'),
-    );
+    await _delete('/api/custom-tags/colors/${Uri.encodeComponent(name)}');
   }
 
   static Future<void> addCustomPattern(String name) async {
-    await http.post(
-      Uri.parse('$baseUrl/api/custom-tags/patterns'),
-      headers: {'Content-Type': 'application/json'},
+    await _post(
+      '/api/custom-tags/patterns',
       body: json.encode({'name': name}),
     );
   }
 
   static Future<void> removeCustomPattern(String name) async {
-    await http.delete(
-      Uri.parse(
-        '$baseUrl/api/custom-tags/patterns/${Uri.encodeComponent(name)}',
-      ),
-    );
+    await _delete('/api/custom-tags/patterns/${Uri.encodeComponent(name)}');
   }
 
   static Future<void> addCustomCategory(String name) async {
-    await http.post(
-      Uri.parse('$baseUrl/api/custom-tags/categories'),
-      headers: {'Content-Type': 'application/json'},
+    await _post(
+      '/api/custom-tags/categories',
       body: json.encode({'name': name}),
     );
   }
 
   static Future<void> removeCustomCategory(String name) async {
-    await http.delete(
-      Uri.parse(
-        '$baseUrl/api/custom-tags/categories/${Uri.encodeComponent(name)}',
-      ),
-    );
+    await _delete('/api/custom-tags/categories/${Uri.encodeComponent(name)}');
   }
 
   // ─── Images ───
 
   /// Upload image bytes and return the server image path.
   static Future<String> uploadImage(Uint8List bytes, String filename) async {
-    final uri = Uri.parse('$baseUrl/api/images/upload');
-    final request = http.MultipartRequest('POST', uri);
-    request.files.add(
-      http.MultipartFile.fromBytes('image', bytes, filename: filename),
-    );
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
+    final response = await _runWithAuthRetry(() async {
+      final uri = Uri.parse('$baseUrl/api/images/upload');
+      final request = http.MultipartRequest('POST', uri)
+        ..headers.addAll(authHeaders());
+      request.files.add(
+        http.MultipartFile.fromBytes('image', bytes, filename: filename),
+      );
+      final streamedResponse = await _sendMultipart(request);
+      return http.Response.fromStream(streamedResponse);
+    });
 
     if (response.statusCode == 201) {
       final data = json.decode(response.body) as Map<String, dynamic>;
@@ -234,7 +502,7 @@ class ApiService {
   // ─── Profil ───
 
   static Future<Map<String, dynamic>> getProfile() async {
-    final response = await http.get(Uri.parse('$baseUrl/api/profile'));
+    final response = await _get('/api/profile');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -242,9 +510,8 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> updateProfile(String gender) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/api/profile'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _put(
+      '/api/profile',
       body: json.encode({'gender': gender}),
     );
     if (response.statusCode == 200) {
@@ -259,16 +526,14 @@ class ApiService {
     required String imagePath,
     required bool hijabiMode,
   }) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/ai/recreate-outfit'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'imagePath': imagePath,
-            'hijabiMode': hijabiMode,
-          }),
-        )
-        .timeout(const Duration(seconds: 45));
+    final response = await _post(
+      '/api/ai/recreate-outfit',
+      body: json.encode({
+        'imagePath': imagePath,
+        'hijabiMode': hijabiMode,
+      }),
+      timeout: const Duration(seconds: 45),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -280,9 +545,8 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> autoTagImage(String imagePath) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/auto-tag'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/auto-tag',
       body: json.encode({'imagePath': imagePath}),
     );
     if (response.statusCode == 200) {
@@ -296,13 +560,11 @@ class ApiService {
   }
 
   static Future<String> touchUpImage(String imagePath) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/ai/touch-up'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({'imagePath': imagePath}),
-        )
-        .timeout(const Duration(seconds: 60));
+    final response = await _post(
+      '/api/ai/touch-up',
+      body: json.encode({'imagePath': imagePath}),
+      timeout: const Duration(seconds: 60),
+    );
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       return data['imagePath'] as String;
@@ -319,17 +581,15 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/ai/mannequin'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'pieceUids': pieceUids,
-            'occasion': occasion ?? '',
-            'season': season ?? '',
-          }),
-        )
-        .timeout(const Duration(seconds: 75));
+    final response = await _post(
+      '/api/ai/mannequin',
+      body: json.encode({
+        'pieceUids': pieceUids,
+        'occasion': occasion ?? '',
+        'season': season ?? '',
+      }),
+      timeout: const Duration(seconds: 75),
+    );
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       return data['imagePath'] as String;
@@ -346,9 +606,8 @@ class ApiService {
     String? name,
     String? category,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/extract-colors'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/extract-colors',
       body: json.encode({
         'imagePath': imagePath,
         'name': name ?? '',
@@ -372,9 +631,8 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/critique-outfit'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/critique-outfit',
       body: json.encode({
         'outfitItemUids': outfitItemUids,
         'occasion': occasion ?? '',
@@ -396,9 +654,8 @@ class ApiService {
     required bool hijabiMode,
     Map<String, dynamic>? weather,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/outfit-chat'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/outfit-chat',
       body: json.encode({
         'messages': messages,
         'hijabiMode': hijabiMode,
@@ -419,9 +676,8 @@ class ApiService {
     String? url,
     String? imagePath,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/scrape-wishlist'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/scrape-wishlist',
       body: json.encode({
         'url': url ?? '',
         'imagePath': imagePath ?? '',
@@ -438,11 +694,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> analyzeWardrobeGaps() async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/wardrobe-gaps'),
-      headers: {'Content-Type': 'application/json'},
-      body: '{}',
-    );
+    final response = await _post('/api/ai/wardrobe-gaps', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -457,9 +709,8 @@ class ApiService {
     int limit = 10,
     List<String> skipUids = const [],
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/backfill-missing'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/backfill-missing',
       body: json.encode({'limit': limit, 'skipUids': skipUids}),
     );
     if (response.statusCode == 200) {
@@ -477,9 +728,8 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/name-outfit'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/name-outfit',
       body: json.encode({
         'pieceUids': pieceUids,
         'occasion': occasion ?? '',
@@ -500,9 +750,8 @@ class ApiService {
     required bool hijabiMode,
     Map<String, dynamic>? weather,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/voice-session'),
-      headers: {'Content-Type': 'application/json'},
+    final response = await _post(
+      '/api/ai/voice-session',
       body: json.encode({
         'utterance': utterance,
         'history': history,
@@ -522,11 +771,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> getStyleDna() async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/style-dna'),
-      headers: {'Content-Type': 'application/json'},
-      body: '{}',
-    );
+    final response = await _post('/api/ai/style-dna', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -538,11 +783,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> auditWardrobe() async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/audit-wardrobe'),
-      headers: {'Content-Type': 'application/json'},
-      body: '{}',
-    );
+    final response = await _post('/api/ai/audit-wardrobe', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -554,11 +795,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> organizeFolders() async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/ai/organize-folders'),
-      headers: {'Content-Type': 'application/json'},
-      body: '{}',
-    );
+    final response = await _post('/api/ai/organize-folders', body: '{}');
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -577,24 +814,28 @@ class ApiService {
     String? note,
     String? season,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition');
-    final request = http.MultipartRequest('POST', uri)
-      ..fields['hijabiMode'] = hijabiMode.toString()
-      ..files.add(
-        http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
-      );
-    if (price != null && price > 0) {
-      request.fields['price'] = price.toStringAsFixed(2);
-    }
-    if (note != null && note.trim().isNotEmpty) {
-      request.fields['note'] = note.trim();
-    }
-    if (season != null && season.trim().isNotEmpty) {
-      request.fields['season'] = season.trim();
-    }
+    final response = await _runWithAuthRetry(() async {
+      final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition');
+      final request = http.MultipartRequest('POST', uri)
+        ..headers.addAll(authHeaders())
+        ..fields['hijabiMode'] = hijabiMode.toString()
+        ..files.add(
+          http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
+        );
+      if (price != null && price > 0) {
+        request.fields['price'] = price.toStringAsFixed(2);
+      }
+      if (note != null && note.trim().isNotEmpty) {
+        request.fields['note'] = note.trim();
+      }
+      if (season != null && season.trim().isNotEmpty) {
+        request.fields['season'] = season.trim();
+      }
 
-    final streamed = await request.send().timeout(const Duration(seconds: 60));
-    final response = await http.Response.fromStream(streamed);
+      final streamed = await _sendMultipart(request)
+          .timeout(const Duration(seconds: 60));
+      return http.Response.fromStream(streamed);
+    });
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     }
@@ -612,23 +853,27 @@ class ApiService {
     String? subCategory,
     String? name,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/touch-up');
-    final request = http.MultipartRequest('POST', uri)
-      ..files.add(
-        http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
-      );
-    if (category != null && category.trim().isNotEmpty) {
-      request.fields['category'] = category.trim();
-    }
-    if (subCategory != null && subCategory.trim().isNotEmpty) {
-      request.fields['subCategory'] = subCategory.trim();
-    }
-    if (name != null && name.trim().isNotEmpty) {
-      request.fields['name'] = name.trim();
-    }
+    final response = await _runWithAuthRetry(() async {
+      final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/touch-up');
+      final request = http.MultipartRequest('POST', uri)
+        ..headers.addAll(authHeaders())
+        ..files.add(
+          http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
+        );
+      if (category != null && category.trim().isNotEmpty) {
+        request.fields['category'] = category.trim();
+      }
+      if (subCategory != null && subCategory.trim().isNotEmpty) {
+        request.fields['subCategory'] = subCategory.trim();
+      }
+      if (name != null && name.trim().isNotEmpty) {
+        request.fields['name'] = name.trim();
+      }
 
-    final streamed = await request.send().timeout(const Duration(seconds: 60));
-    final response = await http.Response.fromStream(streamed);
+      final streamed = await _sendMultipart(request)
+          .timeout(const Duration(seconds: 60));
+      return http.Response.fromStream(streamed);
+    });
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       final b64 = data['imageBase64'] as String? ?? '';
@@ -652,33 +897,37 @@ class ApiService {
     String? occasion,
     String? season,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/mannequin');
-    final request = http.MultipartRequest('POST', uri)
-      ..fields['candidateName'] = candidateName
-      ..fields['candidateCategory'] = candidateCategory
-      ..fields['pieceUids'] = json.encode(pieceUids)
-      ..files.add(
-        http.MultipartFile.fromBytes(
-          'image',
-          candidateBytes,
-          filename: candidateFilename,
-        ),
-      );
-    if (candidateColors != null && candidateColors.trim().isNotEmpty) {
-      request.fields['candidateColors'] = candidateColors.trim();
-    }
-    if (candidateFabric != null && candidateFabric.trim().isNotEmpty) {
-      request.fields['candidateFabric'] = candidateFabric.trim();
-    }
-    if (occasion != null && occasion.trim().isNotEmpty) {
-      request.fields['occasion'] = occasion.trim();
-    }
-    if (season != null && season.trim().isNotEmpty) {
-      request.fields['season'] = season.trim();
-    }
+    final response = await _runWithAuthRetry(() async {
+      final uri = Uri.parse('$baseUrl/api/ai/evaluate-addition/mannequin');
+      final request = http.MultipartRequest('POST', uri)
+        ..headers.addAll(authHeaders())
+        ..fields['candidateName'] = candidateName
+        ..fields['candidateCategory'] = candidateCategory
+        ..fields['pieceUids'] = json.encode(pieceUids)
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            candidateBytes,
+            filename: candidateFilename,
+          ),
+        );
+      if (candidateColors != null && candidateColors.trim().isNotEmpty) {
+        request.fields['candidateColors'] = candidateColors.trim();
+      }
+      if (candidateFabric != null && candidateFabric.trim().isNotEmpty) {
+        request.fields['candidateFabric'] = candidateFabric.trim();
+      }
+      if (occasion != null && occasion.trim().isNotEmpty) {
+        request.fields['occasion'] = occasion.trim();
+      }
+      if (season != null && season.trim().isNotEmpty) {
+        request.fields['season'] = season.trim();
+      }
 
-    final streamed = await request.send().timeout(const Duration(seconds: 75));
-    final response = await http.Response.fromStream(streamed);
+      final streamed = await _sendMultipart(request)
+          .timeout(const Duration(seconds: 75));
+      return http.Response.fromStream(streamed);
+    });
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       final b64 = data['imageBase64'] as String? ?? '';

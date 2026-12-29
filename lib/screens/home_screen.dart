@@ -1,25 +1,223 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+
+import '../design_system/gardrop_theme.dart';
+import '../widgets/quick_wear_log_sheet.dart';
+import 'add_item/bulk_upload_screen.dart';
+import 'outfits/create_outfit_screen.dart';
+import 'wardrobe/evaluate_addition_screen.dart';
+
+/// Opens the Warm Atelier quick-create bottom sheet from the center `+` dock button.
+Future<void> showQuickCreateSheet(BuildContext context) {
+  HapticFeedback.lightImpact();
+  final cs = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final wellBg = isDark
+      ? GardropColors.darkStudioWell
+      : GardropColors.lightStudioWell;
+
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheetCtx) {
+      Widget actionTile({
+        required IconData icon,
+        required String title,
+        required String subtitle,
+        required VoidCallback onTap,
+        bool isAi = false,
+      }) {
+        final iconColor = isAi ? cs.secondary : cs.onSurface;
+        final badgeBg = isAi
+            ? cs.secondary.withValues(alpha: 0.14)
+            : wellBg;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: isAi
+                ? cs.secondaryContainer.withValues(alpha: 0.35)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                onTap();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(GardropRadii.card),
+                  border: Border.all(
+                    color: isAi
+                        ? cs.secondary.withValues(alpha: 0.30)
+                        : cs.outlineVariant,
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, size: 20, color: iconColor),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  style: Theme.of(sheetCtx)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(color: cs.onSurface),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isAi) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cs.secondary.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'AI',
+                                    style: TextStyle(
+                                      color: cs.secondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: Theme.of(sheetCtx).textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+                child: Text(
+                  'Ne eklemek istersin?',
+                  style: GardropTypography.editorial(sheetCtx, fontSize: 21),
+                ),
+              ),
+              actionTile(
+                icon: LucideIcons.camera,
+                title: 'Kıyafet Ekle',
+                subtitle: 'Fotoğraf yükle veya ürün linkinden çek',
+                onTap: () => context.push('/add'),
+              ),
+              actionTile(
+                icon: LucideIcons.layers,
+                title: 'Toplu Fotoğraf Ekle',
+                subtitle: 'Birden fazla parçayı sırayla AI ile etiketle',
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(builder: (_) => const BulkUploadScreen()),
+                ),
+              ),
+              actionTile(
+                icon: LucideIcons.searchCheck,
+                title: 'Dolabıma Yakışır mı?',
+                subtitle: 'Almadan önce fotoğrafını at, birlikte bakalım',
+                isAi: true,
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (_) => const EvaluateAdditionScreen(),
+                  ),
+                ),
+              ),
+              actionTile(
+                icon: LucideIcons.sparkles,
+                title: 'Yeni Kombin Oluştur',
+                subtitle: 'Parçalarını baştan ayağa bir araya getir',
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(builder: (_) => const CreateOutfitScreen()),
+                ),
+              ),
+              actionTile(
+                icon: LucideIcons.calendarCheck,
+                title: 'Bugün Giydim',
+                subtitle: 'Günün kombinini hızlıca takvimine kaydet',
+                onTap: () => showQuickWearLogSheet(context),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
 class HomeShell extends StatelessWidget {
   final Widget child;
   const HomeShell({super.key, required this.child});
 
-  static const _mobileRoutes = ['/wardrobe', '/outfits', '/add', '/stats', '/settings'];
-  static const _railRoutes = ['/wardrobe', '/outfits', '/stats', '/settings'];
+  static const _railRoutes = ['/wardrobe', '/outfits', '/stylist', '/stats'];
 
   int _mobileIndexFromLocation(String location) {
     if (location.startsWith('/outfits')) return 1;
-    if (location.startsWith('/stats')) return 3;
-    if (location.startsWith('/settings')) return 4;
+    if (location.startsWith('/stylist')) return 3;
+    if (location.startsWith('/stats')) return 4;
     return 0;
   }
 
   int _railIndexFromLocation(String location) {
     if (location.startsWith('/outfits')) return 1;
-    if (location.startsWith('/stats')) return 2;
-    if (location.startsWith('/settings')) return 3;
+    if (location.startsWith('/stylist')) return 2;
+    if (location.startsWith('/stats')) return 3;
     return 0;
   }
 
@@ -34,38 +232,12 @@ class HomeShell extends StatelessWidget {
 
         if (!isDesktop) {
           return Scaffold(
+            extendBody: true,
             body: child,
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: _FloatingAtelierDock(
               selectedIndex: _mobileIndexFromLocation(location),
-              onDestinationSelected: (index) {
-                if (index == 2) {
-                  context.push('/add');
-                  return;
-                }
-                context.go(_mobileRoutes[index]);
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(LucideIcons.shirt),
-                  label: 'Gardırop',
-                ),
-                NavigationDestination(
-                  icon: Icon(LucideIcons.sparkles),
-                  label: 'Kombinler',
-                ),
-                NavigationDestination(
-                  icon: Icon(LucideIcons.plusCircle, size: 32),
-                  label: 'Ekle',
-                ),
-                NavigationDestination(
-                  icon: Icon(LucideIcons.barChart2),
-                  label: 'İstatistik',
-                ),
-                NavigationDestination(
-                  icon: Icon(LucideIcons.settings),
-                  label: 'Ayarlar',
-                ),
-              ],
+              onSelectRoute: (route) => context.go(route),
+              onTapAdd: () => showQuickCreateSheet(context),
             ),
           );
         }
@@ -91,26 +263,23 @@ class HomeShell extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              LucideIcons.shirt,
-                              color: Theme.of(context).colorScheme.primary,
-                              size: 22,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              'assets/branding/ruella_monogram.png',
+                              width: 36,
+                              height: 36,
+                              fit: BoxFit.cover,
                             ),
                           ),
                           if (isExtended) ...[
                             const SizedBox(width: 10),
                             Text(
-                              'Gardırop',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                              'Ruella',
+                              style: GardropTypography.editorial(
+                                context,
+                                fontSize: 20,
+                              ),
                             ),
                           ],
                         ],
@@ -120,37 +289,56 @@ class HomeShell extends StatelessWidget {
                         SizedBox(
                           width: 182,
                           child: FilledButton.icon(
-                            onPressed: () => context.push('/add'),
+                            onPressed: () => showQuickCreateSheet(context),
                             icon: const Icon(LucideIcons.plus, size: 18),
-                            label: const Text('Kıyafet Ekle'),
+                            label: const Text('Ekle'),
                           ),
                         )
                       else
                         FloatingActionButton.small(
                           elevation: 0,
-                          onPressed: () => context.push('/add'),
-                          tooltip: 'Kıyafet Ekle',
+                          onPressed: () => showQuickCreateSheet(context),
+                          tooltip: 'Ekle',
                           child: const Icon(LucideIcons.plus),
                         ),
                     ],
                   ),
                 ),
+                trailing: Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: isExtended
+                          ? TextButton.icon(
+                              onPressed: () => context.push('/settings'),
+                              icon: const Icon(LucideIcons.settings, size: 18),
+                              label: const Text('Ayarlar'),
+                            )
+                          : IconButton(
+                              onPressed: () => context.push('/settings'),
+                              tooltip: 'Ayarlar',
+                              icon: const Icon(LucideIcons.settings),
+                            ),
+                    ),
+                  ),
+                ),
                 destinations: const [
                   NavigationRailDestination(
                     icon: Icon(LucideIcons.shirt),
-                    label: Text('Gardırop'),
+                    label: Text('Dolap'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(LucideIcons.sparkles),
+                    icon: Icon(LucideIcons.layers),
                     label: Text('Kombinler'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(LucideIcons.barChart2),
-                    label: Text('İstatistik'),
+                    icon: Icon(LucideIcons.sparkles),
+                    label: Text('Stilist'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(LucideIcons.settings),
-                    label: Text('Ayarlar'),
+                    icon: Icon(LucideIcons.barChart2),
+                    label: Text('Analiz'),
                   ),
                 ],
               ),
@@ -164,6 +352,168 @@ class HomeShell extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _FloatingAtelierDock extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<String> onSelectRoute;
+  final VoidCallback onTapAdd;
+
+  const _FloatingAtelierDock({
+    required this.selectedIndex,
+    required this.onSelectRoute,
+    required this.onTapAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glassBg = isDark
+        ? const Color(0xDD1C1916)
+        : const Color(0xDEFAF8F4);
+    final glassBorder = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFF1A1918).withValues(alpha: 0.09);
+
+    Widget navItem({
+      required int index,
+      required IconData icon,
+      required String label,
+      required String route,
+      bool isAi = false,
+    }) {
+      final selected = selectedIndex == index;
+      final activeColor = isAi ? cs.secondary : cs.onSurface;
+      final inactiveColor = isAi
+          ? cs.secondary.withValues(alpha: 0.78)
+          : cs.onSurfaceVariant;
+      final fg = selected ? activeColor : inactiveColor;
+
+      return Expanded(
+        child: InkWell(
+          onTap: () {
+            if (!selected) {
+              HapticFeedback.selectionClick();
+              onSelectRoute(route);
+            }
+          },
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 19, color: fg),
+              const SizedBox(height: 2.5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 9.8,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(height: 2),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: selected ? 4 : 0,
+                height: selected ? 4 : 0,
+                decoration: BoxDecoration(
+                  color: isAi ? cs.secondary : cs.onSurface,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: glassBg,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: glassBorder, width: 1),
+              ),
+              child: Row(
+                children: [
+                  navItem(
+                    index: 0,
+                    icon: LucideIcons.shirt,
+                    label: 'Dolap',
+                    route: '/wardrobe',
+                  ),
+                  navItem(
+                    index: 1,
+                    icon: LucideIcons.layers,
+                    label: 'Kombin',
+                    route: '/outfits',
+                  ),
+                  SizedBox(
+                    width: 48,
+                    child: Center(
+                      child: Material(
+                        color: cs.primary,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onTapAdd,
+                          child: SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Icon(
+                              LucideIcons.plus,
+                              color: cs.onPrimary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  navItem(
+                    index: 3,
+                    icon: LucideIcons.sparkles,
+                    label: 'Stilist',
+                    route: '/stylist',
+                    isAi: true,
+                  ),
+                  navItem(
+                    index: 4,
+                    icon: LucideIcons.barChart2,
+                    label: 'Analiz',
+                    route: '/stats',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,8 @@ import '../models/clothing_item.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
 
+enum WardrobeSort { newest, mostWorn, leastWorn, name }
+
 class WardrobeProvider extends ChangeNotifier {
   final DatabaseService _db = DatabaseService();
   static const _uuid = Uuid();
@@ -16,9 +18,11 @@ class WardrobeProvider extends ChangeNotifier {
   final Map<String, ClothingItem> _pendingDeletedItems = {};
   bool _isLoading = false;
   String? _selectedCategory;
+  String? _selectedSeason;
   String _searchQuery = '';
   bool _showArchived = false;
   bool _showFavoritesOnly = false;
+  WardrobeSort _sort = WardrobeSort.newest;
 
   bool get isLoading => _isLoading;
 
@@ -38,9 +42,22 @@ class WardrobeProvider extends ChangeNotifier {
       _items.where((i) => i.isWishlist).map((i) => i.uid).toSet();
 
   String? get selectedCategory => _selectedCategory;
+  String? get selectedSeason => _selectedSeason;
   String get searchQuery => _searchQuery;
   bool get showArchived => _showArchived;
   bool get showFavoritesOnly => _showFavoritesOnly;
+  WardrobeSort get sort => _sort;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (_showFavoritesOnly) count++;
+    if (_showArchived) count++;
+    if (_selectedSeason != null) count++;
+    if (_sort != WardrobeSort.newest) count++;
+    return count;
+  }
+
+  bool get hasActiveFilters => activeFilterCount > 0;
 
   List<ClothingItem> get _filteredItems {
     var result = _items.where((item) {
@@ -49,6 +66,11 @@ class WardrobeProvider extends ChangeNotifier {
       if (_showArchived && !item.isArchived) return false;
       if (_showFavoritesOnly && !item.isFavorite) return false;
       if (_selectedCategory != null && item.category != _selectedCategory) {
+        return false;
+      }
+      if (_selectedSeason != null &&
+          !item.seasons.contains(_selectedSeason) &&
+          !item.seasons.contains('Tüm Mevsimler')) {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
@@ -61,7 +83,20 @@ class WardrobeProvider extends ChangeNotifier {
       return true;
     }).toList();
 
-    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    switch (_sort) {
+      case WardrobeSort.newest:
+        result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+      case WardrobeSort.mostWorn:
+        result.sort((a, b) => b.timesWorn.compareTo(a.timesWorn));
+        break;
+      case WardrobeSort.leastWorn:
+        result.sort((a, b) => a.timesWorn.compareTo(b.timesWorn));
+        break;
+      case WardrobeSort.name:
+        result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        break;
+    }
     return result;
   }
 
@@ -196,6 +231,41 @@ class WardrobeProvider extends ChangeNotifier {
 
   void setCategory(String? category) {
     _selectedCategory = category;
+    notifyListeners();
+  }
+
+  void setSeason(String? season) {
+    _selectedSeason = season;
+    notifyListeners();
+  }
+
+  void setSort(WardrobeSort sort) {
+    _sort = sort;
+    notifyListeners();
+  }
+
+  void clearFilters() {
+    _selectedSeason = null;
+    _showFavoritesOnly = false;
+    _showArchived = false;
+    _sort = WardrobeSort.newest;
+    notifyListeners();
+  }
+
+  void reset() {
+    for (final timer in _pendingDeleteTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteTimers.clear();
+    _pendingDeletedItems.clear();
+    _items = [];
+    _isLoading = false;
+    _selectedCategory = null;
+    _selectedSeason = null;
+    _searchQuery = '';
+    _showArchived = false;
+    _showFavoritesOnly = false;
+    _sort = WardrobeSort.newest;
     notifyListeners();
   }
 

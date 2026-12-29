@@ -5,7 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
+	"strings"
 
 	"gardrop-server/internal/ai"
 	"gardrop-server/internal/database"
@@ -41,29 +41,62 @@ func main() {
 	}
 	defer db.Close()
 
+	authMode := authmw.AuthMode()
+	var fbClient *authmw.FirebaseClient
+
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Compress(5))
-	r.Use(authmw.CookieAuth)
+
+	if authMode == "firebase" {
+		projectID := strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID"))
+		if projectID == "" {
+			projectID = strings.TrimSpace(os.Getenv("VERTEX_PROJECT"))
+		}
+		if projectID == "" {
+			log.Fatal("FIREBASE_PROJECT_ID (or VERTEX_PROJECT) is required when AUTH_MODE=firebase")
+		}
+		fbClient = authmw.NewFirebaseClient(projectID)
+		r.Use(authmw.NewAuthMiddleware(authmw.AuthConfig{
+			Mode:           "firebase",
+			Verifier:       fbClient,
+			DB:             db,
+			LegacyOwnerMap: authmw.ParseLegacyOwnerMap(os.Getenv("LEGACY_OWNER_MAP")),
+		}))
+	} else {
+		r.Use(authmw.CookieAuth)
+	}
 
 	geminiClient := ai.NewGeminiClient()
+	geminiClient.SetUsageRecorder(func(ev ai.UsageEvent) {
+		handlers.RecordAIUsage(db, ev)
+	})
 	h := handlers.New(db, uploadsDir, geminiClient)
+	h.SetAuthMode(authMode)
+	if fbClient != nil {
+		h.SetIdentityClient(fbClient)
+	}
 
-	// Public routes (skipped by CookieAuth middleware)
+	// Public routes (skipped by auth middleware)
 	r.Get("/api/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
-	r.Get("/login", handlers.LoginPage)
+	r.Get("/login", h.LoginPage)
 	r.Post("/api/login", handlers.LoginAPI)
+	r.Post("/api/session", h.SessionAPI)
 	r.Get("/api/logout", handlers.LogoutAPI)
 
-	// Image serving (public, unguessable UUIDs; supports ?thumb=1)
+	// Image serving (supports legacy flat UUIDs and users/<uid>/<file>; supports ?thumb=1)
 	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
-		cleanName := filepath.Base(chi.URLParam(r, "*"))
+		fullPath, relPath, ok := handlers.ResolveUploadPath(uploadsDir, chi.URLParam(r, "*"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
 		if r.URL.Query().Get("thumb") == "1" {
-			if thumb, ok := handlers.EnsureThumbnail(uploadsDir, cleanName); ok {
+			if thumb, tOk := handlers.EnsureThumbnail(uploadsDir, relPath); tOk {
 				w.Header().Set("Content-Type", "image/jpeg")
 				w.Header().Set("Cache-Control", "public, max-age=604800")
 				w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -71,7 +104,7 @@ func main() {
 				return
 			}
 		}
-		data, err := os.ReadFile(filepath.Join(uploadsDir, cleanName))
+		data, err := os.ReadFile(fullPath)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -83,6 +116,10 @@ func main() {
 	})
 
 	// Protected API
+	r.Get("/api/me", h.MeAPI)
+	r.Delete("/api/account", h.DeleteAccount)
+	r.With(authmw.RequireAdmin).Get("/admin", h.AdminDashboardPage)
+	r.With(authmw.RequireAdmin).Get("/api/admin/ai-usage", h.AdminAIUsageAPI)
 	r.Get("/api/profile", h.GetProfile)
 	r.Put("/api/profile", h.UpdateProfile)
 	r.Route("/api/clothing", func(r chi.Router) {
@@ -143,6 +180,10 @@ func main() {
 	}
 	if _, err := os.Stat(webDir); err == nil {
 		r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/" && authmw.IsAdmin(authmw.UserFromContext(r)) {
+				http.Redirect(w, r, "/admin", http.StatusFound)
+				return
+			}
 			filePath := webDir + r.URL.Path
 			if _, err := os.Stat(filePath); os.IsNotExist(err) {
 				http.ServeFile(w, r, webDir+"/index.html")
@@ -152,6 +193,6 @@ func main() {
 		})
 	}
 
-	fmt.Printf("Gardrop server running on port %s\n", port)
+	fmt.Printf("Ruella server running on port %s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }

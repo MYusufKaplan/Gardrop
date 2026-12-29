@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'camera_picker_stub.dart'
+    if (dart.library.io) 'camera_picker_io.dart'
     if (dart.library.js_interop) 'camera_picker_web.dart' as impl;
 
 class PickedCameraFile {

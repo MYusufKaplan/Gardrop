@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../design_system/gardrop_theme.dart';
 import '../models/outfit.dart';
 import '../providers/calendar_provider.dart';
 import '../providers/outfit_provider.dart';
@@ -177,8 +178,8 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                                   subtitle: repeated.isNotEmpty
                                       ? Text(
                                           'Son ${calendar.noRepeatDays} günde giyildi (${repeated.first.name})',
-                                          style: const TextStyle(
-                                            color: Colors.orange,
+                                          style: TextStyle(
+                                            color: GardropColors.warning(context),
                                             fontSize: 11,
                                           ),
                                           maxLines: 1,
@@ -265,7 +266,7 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
                                         left: 0,
                                         right: 0,
                                         child: Container(
-                                          color: Colors.black54,
+                                          color: Colors.black.withValues(alpha: 0.62),
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 4,
                                             vertical: 2,

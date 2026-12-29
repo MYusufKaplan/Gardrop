@@ -3,20 +3,22 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'file_share_helper.dart';
 
-/// Kombin kolajını görüntü olarak dışa aktarma servisi (web).
+/// Exports a RepaintBoundary widget as a crisp PNG and opens the share/download sheet.
 class ExportService {
-  /// RepaintBoundary key'ini kullanarak widget'ı görüntüye çevirir ve indirir.
-  static Future<void> exportAndShare(GlobalKey repaintKey) async {
+  static Future<void> exportAndShare(
+    GlobalKey repaintKey, {
+    String filePrefix = 'ruella',
+    double pixelRatio = 3.0,
+  }) async {
     final boundary =
         repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) {
-      throw Exception('Kolaj render edilemedi');
+      throw Exception('Görsel oluşturulamadı');
     }
 
-    final image = await boundary.toImage(pixelRatio: 3.0);
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     if (byteData == null) {
       throw Exception('Görüntü verisi oluşturulamadı');
@@ -24,15 +26,10 @@ class ExportService {
 
     final bytes = byteData.buffer.asUint8List();
 
-    // Web: trigger download
-    final blob = html.Blob([bytes], 'image/png');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    final anchor = html.AnchorElement(href: url)
-      ..setAttribute(
-        'download',
-        'kombin_${DateTime.now().millisecondsSinceEpoch}.png',
-      )
-      ..click();
-    html.Url.revokeObjectUrl(url);
+    await FileShareHelper.shareBytes(
+      bytes: bytes,
+      filename: '${filePrefix}_${DateTime.now().millisecondsSinceEpoch}.png',
+      mimeType: 'image/png',
+    );
   }
 }

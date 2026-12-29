@@ -6,16 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"gardrop-server/internal/ai"
 	authmw "gardrop-server/internal/middleware"
-
-	"github.com/google/uuid"
 )
 
 // ─── #2: Auto-Naming Saved Kombins ───
@@ -68,7 +64,7 @@ func (h *Handler) AINameOutfit(w http.ResponseWriter, r *http.Request) {
 Sadece JSON döndür: {"name":"..."}`
 
 	userPrompt := fmt.Sprintf("Ortam: %s\nMevsim: %s\nParçalar:\n%s", req.Occasion, req.Season, strings.Join(lines, "\n"))
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.4)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "name_outfit"), sysPrompt, userPrompt, 0.4)
 	if err != nil {
 		http.Error(w, "İsim üretilemedi: "+err.Error(), http.StatusBadGateway)
 		return
@@ -199,6 +195,7 @@ func (h *Handler) AIVoiceSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen Türkçe konuşan, gardırop kataloğunu kullanıcının sesli komutlarıyla anlık olarak şekillendiren ve daraltan akıllı bir stilist motorusun.
+` + gardropVoicePrompt + `
 Görevin sohbet balonu yazmak değil, kullanıcının söylediği her cümleye göre ekrandaki kombin veya kıyafet kataloğunu canlı olarak güncellemektir:
 1. Kullanıcı konuşmayı bitiriyorsa ("teşekkürler", "tamam", "bitti", "sağ ol", "yeterli", "kapat" gibi): shouldEnd=true dön, mevcut listeyi koru ve kısa veda yaz.
 2. Kullanıcı belirli kıyafetleri arıyorsa ("mavi üstlerimi göster", "kışlık botlarım neler", "sadece keten pantolonlar"): mode="items", itemUids=[eşleşen gerçek uid'ler], suggestedOutfits=[].
@@ -225,7 +222,7 @@ Görevin sohbet balonu yazmak değil, kullanıcının söylediği her cümleye g
 		weatherStr, string(stateBytes), strings.Join(histLines, "\n"), req.Utterance, strings.Join(wardrobeLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.25)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "voice_session"), sysPrompt, userPrompt, 0.25)
 	if err != nil {
 		http.Error(w, "Sesli stilist yanıt veremedi: "+err.Error(), http.StatusBadGateway)
 		return
@@ -494,6 +491,7 @@ func (h *Handler) AIStyleDNA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen kullanıcının gerçek gardırobundan ve yüksek puanlı kombinlerinden kişisel Stil DNA profilini çıkaran bir moda analistisin. Sadece JSON döndür.
+` + gardropVoicePrompt + `
 JSON şeması:
 {"archetype":"2-4 kelimelik stil arketipi (ör. Modern Minimalist Zarafet)","summary":"3 cümlelik Türkçe kişisel stil özeti","signatureColors":[{"name":"Türkçe renk adı","hex":"1C2833"}],"favoriteFits":["..."],"favoriteFabrics":["..."],"styleTips":["stilini daha da güçlendirecek 2-3 pratik Türkçe öneri"]}`
 
@@ -502,7 +500,7 @@ JSON şeması:
 		strings.Join(topOutfits, "\n"), strings.Join(wardrobeLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.3)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "style_dna"), sysPrompt, userPrompt, 0.3)
 	if err != nil {
 		http.Error(w, "Stil DNA analizi başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -564,7 +562,7 @@ Geçerli field değerleri sadece: "subCategory", "fit", "fabric", "season", "occ
 Sadece JSON döndür:
 {"issues":[{"itemUid":"...","field":"season","currentValue":"Yaz","suggestedValue":"Sonbahar,Kış","reason":"kısa Türkçe açıklama"}]}`
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, strings.Join(lines, "\n"), 0.15)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "audit_wardrobe"), sysPrompt, strings.Join(lines, "\n"), 0.15)
 	if err != nil {
 		http.Error(w, "Denetim başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -697,7 +695,7 @@ func (h *Handler) AIOrganizeFolders(w http.ResponseWriter, r *http.Request) {
 Her kombin uid'si için mutlaka bir klasör ata. Sadece JSON döndür:
 {"assignments":[{"outfitUid":"...","folder":"..."}]}`
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, strings.Join(lines, "\n"), 0.2)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "organize_folders"), sysPrompt, strings.Join(lines, "\n"), 0.2)
 	if err != nil {
 		http.Error(w, "Klasörleme başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -840,7 +838,7 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prompt := buildStudioTouchUpPrompt(req.Category, req.SubCategory, req.Name)
-	outBytes, outMime, err := h.gemini.GenerateImageEdit(r.Context(), prompt, imgBytes, mimeType)
+	outBytes, outMime, err := h.gemini.GenerateImageEditWithLabel(r.Context(), prompt, imgBytes, mimeType, "touch_up")
 	if err != nil {
 		http.Error(w, "Stüdyo fotoğrafı oluşturulamadı: "+err.Error(), http.StatusBadGateway)
 		return
@@ -854,9 +852,8 @@ func (h *Handler) AITouchUpImage(w http.ResponseWriter, r *http.Request) {
 		ext = ".webp"
 	}
 
-	filename := uuid.New().String() + ext
-	dstPath := filepath.Join(h.uploadsDir, filename)
-	if err := os.WriteFile(dstPath, outBytes, 0o644); err != nil {
+	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
+	if err != nil {
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -906,7 +903,7 @@ Rubric:
 
 	userPrompt := fmt.Sprintf("Classify this image. Item name: %q, Category: %q. Return JSON only.", strings.TrimSpace(req.Name), strings.TrimSpace(req.Category))
 
-	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), systemPrompt, userPrompt, imgBytes, mimeType, 0.1)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "check_studio"), systemPrompt, userPrompt, imgBytes, mimeType, 0.1)
 	if err != nil {
 		http.Error(w, "Görsel sınıflandırılamadı: "+err.Error(), http.StatusBadGateway)
 		return
@@ -1156,9 +1153,8 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 		ext = ".webp"
 	}
 
-	filename := uuid.New().String() + ext
-	dstPath := filepath.Join(h.uploadsDir, filename)
-	if err := os.WriteFile(dstPath, outBytes, 0o644); err != nil {
+	filename, err := saveRawUploadForOwner(h.uploadsDir, authmw.UserFromContext(r), ext, outBytes)
+	if err != nil {
 		http.Error(w, "Görsel kaydedilemedi: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -1215,7 +1211,7 @@ Kurallar:
 		userPrompt = fmt.Sprintf("Hedef kıyafet: %q (Kategori: %q). Sadece bu parçanın renklerini yüzde oranları ve gerçek hex kodlarıyla çıkar.", req.Name, req.Category)
 	}
 
-	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, userPrompt, imgBytes, mimeType, 0.1)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "extract_colors"), sysPrompt, userPrompt, imgBytes, mimeType, 0.1)
 	if err != nil {
 		http.Error(w, "Renk analizi başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -1310,6 +1306,7 @@ func (h *Handler) AIRecreateOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sysPrompt := `Sen bir moda stilisti eşleştirme motorusun. Verilen herhangi bir ilham/kombin fotoğrafını analiz et (silüet, renk paleti, katmanlama, kumaş, stil ve ortam) ve SADECE kullanıcının kendi gardırobundaki gerçek parçalarla bu görünüme EN YAKIN en fazla 3 alternatif kombin oluştur.
+` + gardropVoicePrompt + `
 Kurallar:
 - Yalnızca gardıropta gerçekten var olan uid'leri kullan. Asla uydurma uid yazma.
 - Her kombin tam ve giyilebilir olmalı: YA 1 Elbise YA DA (1 Üst Giyim/Spor Giyim + 1 Alt Giyim) + mümkünse 1 Ayakkabı (+ gerekirse Dış Giyim/Çanta/Eşarp) + uyumluysa 1-2 Aksesuar (zorunlu değil ama önerilir; aynı alt kategoriden en fazla 1 adet).
@@ -1321,7 +1318,7 @@ Kurallar:
 {"summary":"...","outfits":[{"title":"2-4 kelimelik ad","reason":"kısa Türkçe açıklama","matchPercent":85,"pieceUids":["uid1","uid2"],"occasion":"Günlük","season":"Sonbahar"}]}`
 
 	userPrompt := "Bu görseldeki kombini gardırobumdaki parçalarla yeniden oluştur.\n\nGardırop:\n" + strings.Join(wardrobeLines, "\n")
-	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, userPrompt, imgBytes, mimeType, 0.25)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "recreate_outfit"), sysPrompt, userPrompt, imgBytes, mimeType, 0.25)
 	if err != nil {
 		http.Error(w, "Kombin eşleştirme başarısız: "+err.Error(), http.StatusBadGateway)
 		return

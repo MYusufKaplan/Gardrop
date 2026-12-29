@@ -5,8 +5,7 @@ import '../models/calendar_entry.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
 import '../services/database_service.dart';
-import '../services/storage_helper_stub.dart'
-    if (dart.library.js_interop) '../services/storage_helper_web.dart' as storage;
+import '../services/storage_helper.dart' as storage;
 
 class CalendarProvider extends ChangeNotifier {
   final DatabaseService _db = DatabaseService();
@@ -111,6 +110,11 @@ class CalendarProvider extends ChangeNotifier {
   Future<void> deleteEntry(CalendarEntry entry) async {
     await _db.deleteCalendarEntry(entry.id ?? 0, uid: entry.uid);
     _entries.removeWhere((e) => e.uid == entry.uid);
+    notifyListeners();
+  }
+
+  void reset() {
+    _entries = [];
     notifyListeners();
   }
 }

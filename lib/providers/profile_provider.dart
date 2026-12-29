@@ -1,17 +1,63 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import '../services/storage_helper.dart';
 
-/// Kullanıcının stil profilini (`women` / `men`) yönetir.
+enum PaperToneMode { auto, daylight, candlelight }
+
+/// Kullanıcının stil profilini (`women` / `men`), varsayılan tesettür tercihini
+/// ve açık tema kağıt tonunu (Gün Işığı / Akşam Işığı) yönetir.
 class ProfileProvider extends ChangeNotifier {
+  static const _hijabiKey = 'ruella_hijabi_mode';
+  static const _paperToneKey = 'ruella_paper_tone';
+
   String _username = '';
   String _gender = 'women';
+  bool _hijabiMode = false;
+  PaperToneMode _paperToneMode = PaperToneMode.auto;
   bool _loaded = false;
+
+  ProfileProvider() {
+    _hijabiMode = readLocalValue(_hijabiKey) == 'true';
+    final savedTone = readLocalValue(_paperToneKey);
+    _paperToneMode = switch (savedTone) {
+      'daylight' => PaperToneMode.daylight,
+      'candlelight' => PaperToneMode.candlelight,
+      _ => PaperToneMode.auto,
+    };
+  }
 
   String get username => _username;
   String get gender => _gender;
   bool get isMen => _gender == 'men';
+  bool get hijabiMode => !isMen && _hijabiMode;
+  PaperToneMode get paperToneMode => _paperToneMode;
   bool get loaded => _loaded;
+
+  @visibleForTesting
+  bool isCandlelightAt(DateTime now) {
+    return switch (_paperToneMode) {
+      PaperToneMode.daylight => false,
+      PaperToneMode.candlelight => true,
+      PaperToneMode.auto => now.hour >= 20 || now.hour < 6,
+    };
+  }
+
+  bool get useCandlelight => isCandlelightAt(DateTime.now());
+
+  void setPaperToneMode(PaperToneMode mode) {
+    if (_paperToneMode == mode) return;
+    _paperToneMode = mode;
+    writeLocalValue(_paperToneKey, mode.name);
+    notifyListeners();
+  }
+
+  void setHijabiMode(bool value) {
+    if (_hijabiMode == value) return;
+    _hijabiMode = value;
+    writeLocalValue(_hijabiKey, value ? 'true' : 'false');
+    notifyListeners();
+  }
 
   Future<void> load() async {
     try {

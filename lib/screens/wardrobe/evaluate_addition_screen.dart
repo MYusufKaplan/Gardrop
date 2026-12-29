@@ -6,6 +6,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/categories.dart';
+import '../../design_system/gardrop_components.dart';
+import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/outfit_provider.dart';
@@ -16,9 +18,12 @@ import '../../services/image_service.dart';
 import '../../services/outfit_scoring_service.dart';
 import '../../services/outfit_suggestion_service.dart';
 import '../../services/preference_learning_service.dart';
+import '../../widgets/before_after_slider.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
+import '../../widgets/share_cards/atelier_share_cards.dart';
+import '../../widgets/share_cards/atelier_share_sheet.dart';
 import '../add_item/add_item_screen.dart';
 import '../outfits/suggestion_detail_screen.dart';
 import 'clothing_detail_screen.dart';
@@ -44,7 +49,16 @@ class _EvaluatedOutfit {
 /// Geçici "Dolabıma Yakışır mı?" hızlı alım kontrolü ekranı.
 /// Kullanıcı "Wishlist'e Kaydet" demedikçe SQLite veya GCS'ye hiçbir veri yazılmaz.
 class EvaluateAdditionScreen extends StatefulWidget {
-  const EvaluateAdditionScreen({super.key});
+  final Uint8List? initialImageBytes;
+  final String? initialFilename;
+  final bool autoAnalyze;
+
+  const EvaluateAdditionScreen({
+    super.key,
+    this.initialImageBytes,
+    this.initialFilename,
+    this.autoAnalyze = false,
+  });
 
   @override
   State<EvaluateAdditionScreen> createState() => _EvaluateAdditionScreenState();
@@ -63,6 +77,61 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
   bool _touchingUp = false;
   bool _promoting = false;
   bool _showAlgorithmOutfits = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hijabiMode = context.read<ProfileProvider>().hijabiMode;
+    final initialBytes = widget.initialImageBytes;
+    if (initialBytes != null && initialBytes.isNotEmpty) {
+      _originalImageBytes = initialBytes;
+      _displayImageBytes = initialBytes;
+      final name = widget.initialFilename?.trim() ?? '';
+      if (name.isNotEmpty) {
+        _filename = name;
+      }
+      if (widget.autoAnalyze) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _analyze();
+        });
+      }
+    }
+  }
+
+  void _openVoteShareSheet() {
+    if (_displayImageBytes == null) return;
+    final activeOutfits = _showAlgorithmOutfits ? _localOutfits : _aiOutfits;
+    final impactCount = math.max(_aiOutfits.length, _localOutfits.length);
+    final companionUids = <String>{};
+    final companions = <ClothingItem>[];
+    for (final outfit in activeOutfits) {
+      for (final p in outfit.pieces) {
+        if (p.isEphemeral) continue;
+        if (companionUids.add(p.uid)) {
+          companions.add(p);
+          if (companions.length >= 3) break;
+        }
+      }
+      if (companions.length >= 3) break;
+    }
+
+    showAtelierShareSheet(
+      context,
+      title: 'Kabin Kararını Paylaş',
+      filePrefix: 'ruella_alayim_mi',
+      initialTheme: AtelierPosterTheme.espresso,
+      cardBuilder: (theme, _) => FittingRoomVoteShareCard(
+        candidateBytes: _displayImageBytes!,
+        itemName: _candidateItem?.name ?? 'Yeni Parça',
+        verdict: _verdict,
+        fitScore: _fitScore,
+        outfitCount: impactCount,
+        quote: _summary,
+        companionItems: companions,
+        theme: theme,
+      ),
+    );
+  }
 
   bool _hasResult = false;
   bool _isClothingItem = true;
@@ -499,11 +568,11 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
     }
   }
 
-  Color _scoreColor(int score) {
-    if (score >= 75) return Colors.green;
-    if (score >= 55) return Colors.teal;
-    if (score >= 35) return Colors.orange;
-    return Colors.red;
+  Color _scoreColor(BuildContext context, int score) {
+    if (score >= 75) return GardropColors.success(context);
+    if (score >= 55) return Theme.of(context).colorScheme.tertiary;
+    if (score >= 35) return GardropColors.warning(context);
+    return Theme.of(context).colorScheme.error;
   }
 
   Widget _overlayIconButton({
@@ -539,7 +608,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
     final activeOutfits =
         _showAlgorithmOutfits ? _localOutfits : _aiOutfits;
     final impactCount = math.max(_aiOutfits.length, _localOutfits.length);
-    final scoreColor = _scoreColor(_fitScore);
+    final scoreColor = _scoreColor(context, _fitScore);
     final isTouchedUp =
         _originalImageBytes != null &&
         _displayImageBytes != null &&
@@ -549,6 +618,12 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
       appBar: AppBar(
         title: const Text('Dolabıma Yakışır mı?'),
         actions: [
+          if (_hasResult && _displayImageBytes != null)
+            IconButton(
+              icon: const Icon(LucideIcons.share2, size: 19),
+              tooltip: 'Arkadaşına Sor',
+              onPressed: _openVoteShareSheet,
+            ),
           if (!isMen)
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -571,65 +646,108 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // Fotoğraf seçme / önizleme alanı
-          GestureDetector(
-            onTap: (_loading || _touchingUp) ? null : _pickAndAnalyze,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                height: _displayImageBytes == null ? 200 : 250,
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
-                child: _displayImageBytes != null
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.memory(
-                            _displayImageBytes!,
-                            fit: BoxFit.contain,
-                          ),
-                          Positioned(
-                            bottom: 8,
-                            right: 8,
-                            child: FilledButton.tonalIcon(
-                              onPressed: (_loading || _touchingUp)
-                                  ? null
-                                  : _pickAndAnalyze,
-                              icon: const Icon(LucideIcons.imagePlus, size: 16),
-                              label: const Text('Değiştir'),
+          SizedBox(
+            height: _displayImageBytes == null ? 210 : 270,
+            child:
+                (isTouchedUp &&
+                    _originalImageBytes != null &&
+                    _displayImageBytes != null)
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GardropStudioWell(
+                        border: Border.all(color: cs.outlineVariant),
+                        padding: EdgeInsets.zero,
+                        child: BeforeAfterRevealSlider(
+                          before: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Image.memory(
+                              _originalImageBytes!,
+                              fit: BoxFit.contain,
                             ),
                           ),
-                        ],
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.searchCheck,
-                              size: 46,
-                              color: cs.primary,
+                          after: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Image.memory(
+                              _displayImageBytes!,
+                              fit: BoxFit.contain,
                             ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Fotoğraf Seç veya Çek',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Kamera veya galeriden kıyafet fotoğrafı seç — dolabınla uyumlu mu, kaç kombin çıkarır anında gör',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-              ),
-            ),
+                      Positioned(
+                        bottom: 10,
+                        right: 10,
+                        child: GardropFrostedIconButton(
+                          icon: LucideIcons.camera,
+                          tooltip: 'Değiştir',
+                          onPressed: (_loading || _touchingUp)
+                              ? null
+                              : _pickAndAnalyze,
+                        ),
+                      ),
+                    ],
+                  )
+                : GestureDetector(
+                    onTap: (_loading || _touchingUp) ? null : _pickAndAnalyze,
+                    child: GardropStudioWell(
+                      border: Border.all(color: cs.outlineVariant),
+                      padding: _displayImageBytes != null
+                          ? const EdgeInsets.all(10)
+                          : const EdgeInsets.symmetric(horizontal: 20),
+                      child: _displayImageBytes != null
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.memory(
+                                  _displayImageBytes!,
+                                  fit: BoxFit.contain,
+                                ),
+                                Positioned(
+                                  bottom: 4,
+                                  right: 4,
+                                  child: GardropFrostedIconButton(
+                                    icon: LucideIcons.camera,
+                                    tooltip: 'Değiştir',
+                                    onPressed: (_loading || _touchingUp)
+                                        ? null
+                                        : _pickAndAnalyze,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: cs.secondary.withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    LucideIcons.searchCheck,
+                                    size: 26,
+                                    color: cs.secondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Almadan önce birlikte bakalım',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Fotoğrafı çek ya da galeriden seç — dolabınla uyuyor mu, benzeri sende zaten var mı açıkça söyleyeyim',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
           ),
 
           // Opt-in geçici stüdyo temizleme aksiyonları
@@ -720,7 +838,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
             const SizedBox(height: 28),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 10),
-            const Center(child: Text('Dolabınla uyumu analiz ediliyor...')),
+            const Center(child: Text('Dolabındaki parçalarla eşleştiriyorum...')),
           ],
 
           if (!_loading && _hasResult) ...[
@@ -756,16 +874,16 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
               )
             else if (_warning.isNotEmpty)
               Card(
-                color: Colors.amber.withValues(alpha: 0.16),
+                color: GardropColors.warning(context).withValues(alpha: 0.14),
                 margin: const EdgeInsets.only(bottom: 12),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         LucideIcons.info,
-                        color: Colors.amber,
+                        color: GardropColors.warning(context),
                         size: 18,
                       ),
                       const SizedBox(width: 10),
@@ -792,8 +910,10 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                             children: [
                               Text(
                                 _candidateItem?.name ?? 'Değerlendirme',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                                style: GardropTypography.editorial(
+                                  context,
+                                  fontSize: 20,
+                                ),
                               ),
                               if (_candidateItem != null) ...[
                                 const SizedBox(height: 2),
@@ -860,7 +980,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                             avatar: Icon(
                               LucideIcons.sparkles,
                               size: 14,
-                              color: cs.primary,
+                              color: cs.secondary,
                             ),
                             label: Text(
                               'Dolabınla ~$impactCount+ uyumlu kombin açıyor',
@@ -894,6 +1014,14 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                       const SizedBox(height: 12),
                       Text(_summary),
                     ],
+                    if (_displayImageBytes != null) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _openVoteShareSheet,
+                        icon: const Icon(LucideIcons.share2, size: 15),
+                        label: const Text('Arkadaşına Sor (9:16 Kart)'),
+                      ),
+                    ],
                     if (_pros.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -907,10 +1035,10 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 LucideIcons.checkCircle2,
                                 size: 16,
-                                color: Colors.green,
+                                color: GardropColors.success(context),
                               ),
                               const SizedBox(width: 8),
                               Expanded(child: Text(p)),
@@ -932,10 +1060,10 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 LucideIcons.alertTriangle,
                                 size: 16,
-                                color: Colors.orange,
+                                color: GardropColors.warning(context),
                               ),
                               const SizedBox(width: 8),
                               Expanded(child: Text(c)),
@@ -1255,43 +1383,41 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
               ),
             ],
 
-            // Alt aksiyonlar
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: (_loading || _promoting)
-                        ? null
-                        : _pickAndAnalyze,
-                    icon: const Icon(LucideIcons.camera, size: 18),
-                    label: const Text('Yeni Fotoğraf'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: (_loading || _promoting || _touchingUp)
-                        ? null
-                        : _promoteToWishlist,
-                    icon: _promoting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(LucideIcons.shoppingBag, size: 18),
-                    label: Text(
-                      _promoting ? 'Kaydediliyor...' : "Wishlist'e Kaydet",
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
           ],
         ],
       ),
+      bottomNavigationBar: (!_loading && _hasResult)
+          ? GardropBottomActionBar(
+              secondary: OutlinedButton.icon(
+                onPressed: (_loading || _promoting) ? null : _pickAndAnalyze,
+                icon: const Icon(LucideIcons.camera, size: 17),
+                label: const Text('Yeni Fotoğraf'),
+              ),
+              primary: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.secondary,
+                  foregroundColor: cs.onSecondary,
+                ),
+                onPressed: (_loading || _promoting || _touchingUp)
+                    ? null
+                    : _promoteToWishlist,
+                icon: _promoting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: cs.onSecondary,
+                        ),
+                      )
+                    : const Icon(LucideIcons.shoppingBag, size: 17),
+                label: Text(
+                  _promoting ? 'Kaydediliyor...' : "Wishlist'e Kaydet",
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

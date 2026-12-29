@@ -296,6 +296,21 @@ class OutfitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void reset() {
+    for (final timer in _pendingDeleteTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteTimers.clear();
+    _pendingDeletedOutfits.clear();
+    _outfits = [];
+    _isLoading = false;
+    _showFavoritesOnly = false;
+    _filterOccasion = null;
+    _filterSeason = null;
+    _filterFolder = null;
+    notifyListeners();
+  }
+
   /// Rastgele kombin oluştur
   Outfit? generateRandomOutfit(List<ClothingItem> allItems) {
     final random = Random();
