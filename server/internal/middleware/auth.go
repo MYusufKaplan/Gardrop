@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"gardrop-server/internal/ai"
 )
 
 var cookieName = "gardrop_session"
@@ -32,6 +34,42 @@ func getCredentials() []Credentials {
 	var creds []Credentials
 	json.Unmarshal([]byte(os.Getenv("AUTH_CREDS")), &creds)
 	return creds
+}
+
+// IsAdmin returns true when user is listed in ADMIN_USERS (comma-separated).
+// When ADMIN_USERS is unset/empty, it defaults strictly to "yusufadmin" (never "admin").
+func IsAdmin(user string) bool {
+	u := strings.ToLower(strings.TrimSpace(user))
+	if u == "" {
+		return false
+	}
+	raw := strings.TrimSpace(os.Getenv("ADMIN_USERS"))
+	if raw == "" {
+		raw = "yusufadmin"
+	}
+	for _, entry := range strings.Split(raw, ",") {
+		if strings.ToLower(strings.TrimSpace(entry)) == u {
+			return true
+		}
+	}
+	return false
+}
+
+// RequireAdmin restricts a route to authenticated admin users.
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !IsAdmin(UserFromContext(r)) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte(`{"error":"forbidden"}`))
+				return
+			}
+			http.Error(w, "403 Forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func ValidateLogin(user, pass string) bool {
@@ -130,8 +168,9 @@ func CookieAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		// Inject user into context
+		// Inject user into context for both handlers and AI usage attribution
 		ctx := context.WithValue(r.Context(), userContextKey, user)
+		ctx = ai.WithOwner(ctx, user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

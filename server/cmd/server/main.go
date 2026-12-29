@@ -48,6 +48,9 @@ func main() {
 	r.Use(authmw.CookieAuth)
 
 	geminiClient := ai.NewGeminiClient()
+	geminiClient.SetUsageRecorder(func(ev ai.UsageEvent) {
+		handlers.RecordAIUsage(db, ev)
+	})
 	h := handlers.New(db, uploadsDir, geminiClient)
 
 	// Public routes (skipped by CookieAuth middleware)
@@ -84,6 +87,8 @@ func main() {
 
 	// Protected API
 	r.Get("/api/me", handlers.MeAPI)
+	r.With(authmw.RequireAdmin).Get("/admin", h.AdminDashboardPage)
+	r.With(authmw.RequireAdmin).Get("/api/admin/ai-usage", h.AdminAIUsageAPI)
 	r.Get("/api/profile", h.GetProfile)
 	r.Put("/api/profile", h.UpdateProfile)
 	r.Route("/api/clothing", func(r chi.Router) {
@@ -144,6 +149,10 @@ func main() {
 	}
 	if _, err := os.Stat(webDir); err == nil {
 		r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/" && authmw.IsAdmin(authmw.UserFromContext(r)) {
+				http.Redirect(w, r, "/admin", http.StatusFound)
+				return
+			}
 			filePath := webDir + r.URL.Path
 			if _, err := os.Stat(filePath); os.IsNotExist(err) {
 				http.ServeFile(w, r, webDir+"/index.html")

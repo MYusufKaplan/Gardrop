@@ -116,7 +116,7 @@ class ApiService {
 
   // ─── Auth ───
 
-  static Future<({String user, String token})> login({
+  static Future<({String user, String token, bool isAdmin})> login({
     required String username,
     required String password,
   }) async {
@@ -142,10 +142,11 @@ class ApiService {
         token = extractSessionCookie(response.headers['set-cookie']) ?? '';
       }
       final user = (data['user'] as String? ?? username).trim();
+      final isAdmin = (data['isAdmin'] as bool?) ?? false;
       if (token.isEmpty) {
         throw Exception('Sunucu oturum anahtarı döndürmedi');
       }
-      return (user: user, token: token);
+      return (user: user, token: token, isAdmin: isAdmin);
     }
     String msg = 'Giriş başarısız (${response.statusCode})';
     try {
@@ -157,17 +158,53 @@ class ApiService {
     throw Exception(msg);
   }
 
-  static Future<String?> checkSession() async {
+  static Future<({String user, bool isAdmin})?> fetchSessionInfo() async {
     final response = await _get('/api/me');
     if (response.statusCode == 200) {
       try {
         final data = json.decode(response.body);
         if (data is Map<String, dynamic>) {
-          return data['user'] as String?;
+          final user = (data['user'] as String? ?? '').trim();
+          if (user.isNotEmpty) {
+            return (user: user, isAdmin: (data['isAdmin'] as bool?) ?? false);
+          }
         }
       } catch (_) {}
     }
     return null;
+  }
+
+  static Future<String?> checkSession() async {
+    final info = await fetchSessionInfo();
+    return info?.user;
+  }
+
+  static Future<Map<String, dynamic>> getAdminAiUsage({
+    String range = 'month',
+    String? month,
+  }) async {
+    final params = <String, String>{'range': range};
+    if (range == 'month' && month != null && month.trim().isNotEmpty) {
+      params['month'] = month.trim();
+    }
+    final qs = Uri(queryParameters: params).query;
+    final response = await _get('/api/admin/ai-usage?$qs');
+    if (response.statusCode == 200) {
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        }
+      } catch (_) {}
+      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+    }
+    if (response.statusCode == 403) {
+      throw Exception('Yönetici yetkisi gerekli');
+    }
+    if (response.statusCode == 404) {
+      throw Exception('Sunucu henüz AI kullanım takibini desteklemiyor');
+    }
+    throw Exception('AI kullanım verisi yüklenemedi (${response.statusCode})');
   }
 
   // ─── Clothing Items ───

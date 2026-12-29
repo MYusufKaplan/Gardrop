@@ -8,10 +8,14 @@ import (
 )
 
 func LoginPage(w http.ResponseWriter, r *http.Request) {
-	// If already logged in, redirect to app
+	// If already logged in, redirect to app (or admin dashboard for admins)
 	if cookie, err := r.Cookie("gardrop_session"); err == nil && cookie.Value != "" {
-		if _, ok := authmw.VerifyValue(cookie.Value); ok {
-			http.Redirect(w, r, "/", http.StatusFound)
+		if user, ok := authmw.VerifyValue(cookie.Value); ok {
+			if authmw.IsAdmin(user) {
+				http.Redirect(w, r, "/admin", http.StatusFound)
+			} else {
+				http.Redirect(w, r, "/", http.StatusFound)
+			}
 			return
 		}
 	}
@@ -40,16 +44,19 @@ func LoginAPI(w http.ResponseWriter, r *http.Request) {
 	authmw.SetSessionCookie(w, req.User)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"ok":    true,
-		"user":  req.User,
-		"token": authmw.SignToken(req.User),
+		"ok":      true,
+		"user":    req.User,
+		"token":   authmw.SignToken(req.User),
+		"isAdmin": authmw.IsAdmin(req.User),
 	})
 }
 
 func MeAPI(w http.ResponseWriter, r *http.Request) {
+	user := authmw.UserFromContext(r)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"user": authmw.UserFromContext(r),
+	json.NewEncoder(w).Encode(map[string]any{
+		"user":    user,
+		"isAdmin": authmw.IsAdmin(user),
 	})
 }
 
@@ -105,7 +112,7 @@ document.getElementById('f').onsubmit = async (e) => {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({user: document.getElementById('user').value, pass: document.getElementById('pass').value})
     });
-    if (res.ok) { window.location.href = '/'; }
+    if (res.ok) { const d = await res.json(); window.location.href = d.isAdmin ? '/admin' : '/'; }
     else { const d = await res.json(); err.textContent = d.error; err.style.display = 'block'; }
   } catch(x) { err.textContent = 'Bağlantı hatası'; err.style.display = 'block'; }
   btn.disabled = false;

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"gardrop-server/internal/ai"
 	authmw "gardrop-server/internal/middleware"
 )
 
@@ -266,7 +267,7 @@ Marka, fiyat veya satın alma tarihini ASLA tahmin etme veya döndürme.
 JSON şeması:
 {"name":"kısa Türkçe ad (ör. Bej Keten Blazer)","category":"...","subCategory":"...","colors":[{"name":"Lacivert","hex":"26324A","percentage":82,"role":"primary"},{"name":"Kırmızı","hex":"C62828","percentage":12,"role":"secondary"},{"name":"Beyaz","hex":"F5F5F5","percentage":6,"role":"accent"}],"patterns":["..."],"fit":"...","fabric":"...","seasons":["..."],"occasions":["..."],"notes":"kısa 1 cümlelik görsel detay notu (yaka, baskı, astar, dikiş vb.)"}`
 
-	raw, err := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, "Bu kıyafeti etiketle.", imgBytes, mimeType, 0.2)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "auto_tag"), sysPrompt, "Bu kıyafeti etiketle.", imgBytes, mimeType, 0.2)
 	if err != nil {
 		http.Error(w, "AI etiketleme başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -366,7 +367,7 @@ Eğer kombin zaten çok iyiyse swapRecommendation alanını null yap. Değişim 
 		req.Occasion, req.Season, strings.Join(outfitLines, "\n"), strings.Join(candidateLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.3)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "critique_outfit"), sysPrompt, userPrompt, 0.3)
 	if err != nil {
 		http.Error(w, "AI yorumu alınamadı: "+err.Error(), http.StatusBadGateway)
 		return
@@ -548,7 +549,7 @@ Kurallar:
 		strings.Join(convLines, "\n"),
 	)
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.35)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "outfit_chat"), sysPrompt, userPrompt, 0.35)
 	if err != nil {
 		http.Error(w, "AI stilist yanıt veremedi: "+err.Error(), http.StatusBadGateway)
 		return
@@ -771,12 +772,12 @@ JSON şeması:
 	var err error
 	if savedImagePath != "" {
 		if imgBytes, mimeType, readErr := h.readUploadedImage(savedImagePath); readErr == nil {
-			raw, err = h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, userPrompt, imgBytes, mimeType, 0.2)
+			raw, err = h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, imgBytes, mimeType, 0.2)
 		} else {
-			raw, err = h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.2)
+			raw, err = h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, 0.2)
 		}
 	} else {
-		raw, err = h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.2)
+		raw, err = h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "scrape_wishlist"), sysPrompt, userPrompt, 0.2)
 	}
 
 	if err != nil {
@@ -885,7 +886,7 @@ JSON şeması:
 
 	userPrompt := "Mevcut Gardırop:\n" + strings.Join(wardrobeLines, "\n")
 
-	raw, err := h.gemini.GenerateJSON(r.Context(), sysPrompt, userPrompt, 0.3)
+	raw, err := h.gemini.GenerateJSON(ai.WithFeature(r.Context(), "wardrobe_gaps"), sysPrompt, userPrompt, 0.3)
 	if err != nil {
 		http.Error(w, "Gardırop analizi başarısız: "+err.Error(), http.StatusBadGateway)
 		return
@@ -962,7 +963,7 @@ JSON şeması:
 	subCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	raw, err := h.gemini.GenerateJSONWithImage(subCtx, sysPrompt, prompt, imgBytes, mimeType, 0.2)
+	raw, err := h.gemini.GenerateJSONWithImage(ai.WithFeature(subCtx, "backfill_missing"), sysPrompt, prompt, imgBytes, mimeType, 0.2)
 	if err != nil {
 		return false
 	}
@@ -1120,7 +1121,7 @@ JSON şeması:
 			}
 
 			prompt := fmt.Sprintf("Mevcut ad: %q, kategori: %q. Bu kıyafetin eksik özelliklerini tahmin et.", item.Name, item.Category)
-			raw, aiErr := h.gemini.GenerateJSONWithImage(r.Context(), sysPrompt, prompt, imgBytes, mimeType, 0.2)
+			raw, aiErr := h.gemini.GenerateJSONWithImage(ai.WithFeature(r.Context(), "backfill_missing"), sysPrompt, prompt, imgBytes, mimeType, 0.2)
 			if aiErr != nil {
 				res.failed = true
 				results[i] = res

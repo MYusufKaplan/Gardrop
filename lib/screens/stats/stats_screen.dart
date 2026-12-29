@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/categories.dart';
 import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
@@ -19,7 +21,61 @@ import '../outfits/smart_suggest_screen.dart';
 import '../wardrobe/clothing_detail_screen.dart';
 
 class StatsScreen extends StatefulWidget {
-  const StatsScreen({super.key});
+  final Map<String, dynamic>? debugInitialGapAnalysis;
+  final Future<bool> Function(Uri uri)? debugUrlLauncher;
+
+  const StatsScreen({
+    super.key,
+    this.debugInitialGapAnalysis,
+    this.debugUrlLauncher,
+  });
+
+  /// Builds a Turkish Google Search URL for a Dolap Boşlukları suggestion.
+  static Uri buildGapGoogleSearchUri(
+    Map<String, dynamic> gap, {
+    bool isMen = false,
+  }) {
+    String lowerTr(String s) =>
+        s.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+
+    final title = (gap['title'] as String? ?? '').trim();
+    final colorName = (gap['colorName'] as String? ?? '').trim();
+    final fabric = (gap['fabric'] as String? ?? '').trim();
+    final fit = (gap['fit'] as String? ?? '').trim();
+    final subCategory = (gap['subCategory'] as String? ?? '').trim();
+    final category = (gap['category'] as String? ?? '').trim();
+
+    final parts = <String>[];
+    if (title.isNotEmpty) {
+      parts.add(title);
+      if (colorName.isNotEmpty &&
+          !lowerTr(parts.join(' ')).contains(lowerTr(colorName))) {
+        parts.add(colorName);
+      }
+      if (fabric.isNotEmpty &&
+          !lowerTr(parts.join(' ')).contains(lowerTr(fabric))) {
+        parts.add(fabric);
+      }
+    } else {
+      for (final token in [colorName, fit, fabric, subCategory, category]) {
+        if (token.isNotEmpty) parts.add(token);
+      }
+    }
+
+    var query = parts.join(' ').trim();
+    final lowerQuery = lowerTr(query);
+    final genderWord = isMen ? 'erkek' : 'kadın';
+    if (query.isNotEmpty &&
+        !lowerQuery.contains('kadın') &&
+        !lowerQuery.contains('erkek')) {
+      query = '$query $genderWord';
+    }
+    if (query.isEmpty) {
+      query = 'kıyafet';
+    }
+
+    return Uri.https('www.google.com', '/search', {'q': query, 'hl': 'tr'});
+  }
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -30,6 +86,12 @@ class _StatsScreenState extends State<StatsScreen> {
   bool _isAnalyzingGaps = false;
   Map<String, dynamic>? _styleDna;
   bool _isLoadingDna = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _gapAnalysis = widget.debugInitialGapAnalysis;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,23 +279,52 @@ class _StatsScreenState extends State<StatsScreen> {
                     const AtelierHairlineRule(),
 
                     // 2) Proportional Color DNA Ribbon
-                    if (allItems.any((i) => i.colors.isNotEmpty)) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    Builder(
+                      builder: (context) {
+                        final toneCount =
+                            ColorDnaAnalyzer.analyze(allItems).length;
+                        if (toneCount == 0) return const SizedBox.shrink();
+                        return Column(
                           children: [
-                            Text(
-                              'RENK DNA ŞERİDİ',
-                              style: GardropTypography.eyebrow(context),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'RENK DNA ŞERİDİ',
+                                          style: GardropTypography.eyebrow(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '$toneCount TON',
+                                        style: GardropTypography.eyebrow(
+                                          context,
+                                          fontSize: 9.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  AtelierColorDnaRibbon(items: allItems),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 10),
-                            AtelierColorDnaRibbon(items: allItems),
+                            const AtelierHairlineRule(),
                           ],
-                        ),
-                      ),
-                      const AtelierHairlineRule(),
-                    ],
+                        );
+                      },
+                    ),
 
                     // 3) Dramatic Matte Espresso Stil DNA Folio Spread
                     _buildStyleDnaFolio(),
@@ -760,28 +851,9 @@ class _StatsScreenState extends State<StatsScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: OutlinedButton.icon(
-                            onPressed: () {
-                              Navigator.of(context, rootNavigator: true).push(
-                                MaterialPageRoute(
-                                  builder: (_) => AddItemScreen(
-                                    initialIsWishlist: true,
-                                    initialName: title,
-                                    initialCategory:
-                                        gap['category'] as String?,
-                                    initialSubCategory:
-                                        gap['subCategory'] as String?,
-                                    initialFit: gap['fit'] as String?,
-                                    initialFabric: gap['fabric'] as String?,
-                                    initialColorName:
-                                        gap['colorName'] as String?,
-                                    initialColorHex:
-                                        gap['colorHex'] as String?,
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(LucideIcons.shoppingBag, size: 14),
-                            label: const Text('Wishlist\'e Ekle'),
+                            onPressed: () => _searchGapOnGoogle(gap),
+                            icon: const Icon(LucideIcons.search, size: 14),
+                            label: const Text("Google'da Ara"),
                           ),
                         ),
                       ],
@@ -919,6 +991,32 @@ class _StatsScreenState extends State<StatsScreen> {
               ],
             ),
     );
+  }
+
+  Future<void> _searchGapOnGoogle(Map<String, dynamic> gap) async {
+    var isMen = false;
+    try {
+      isMen = context.read<ProfileProvider>().isMen;
+    } catch (_) {}
+    final uri = StatsScreen.buildGapGoogleSearchUri(gap, isMen: isMen);
+    var launched = false;
+    try {
+      if (widget.debugUrlLauncher != null) {
+        launched = await widget.debugUrlLauncher!(uri);
+      } else {
+        launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (!launched) {
+          launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+        }
+      }
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tarayıcı açılamadı')),
+      );
+    }
   }
 
   Future<void> _analyzeGaps() async {

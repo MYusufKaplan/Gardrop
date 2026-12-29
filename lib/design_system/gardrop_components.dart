@@ -133,9 +133,10 @@ class GardropStudioWell extends StatelessWidget {
   });
 
   static Color defaultColor(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.dark
         ? GardropColors.darkStudioWell
-        : GardropColors.lightStudioWell;
+        : theme.colorScheme.surfaceContainerHighest;
   }
 
   @override
@@ -632,104 +633,575 @@ class AtelierIndexRow extends StatelessWidget {
   }
 }
 
-/// Proportional horizontal silk-ribbon visualizing the wardrobe's Color DNA.
-class AtelierColorDnaRibbon extends StatelessWidget {
-  final List<ClothingItem> items;
+/// Aggregated color entry for the Atelier Color DNA spectrum.
+class ColorDnaEntry {
+  final String key;
+  final String label;
+  final Color color;
+  final String hex;
+  final double weight;
+  final double frac;
+  final int itemCount;
+  final int rank;
 
-  const AtelierColorDnaRibbon({super.key, required this.items});
+  const ColorDnaEntry({
+    required this.key,
+    required this.label,
+    required this.color,
+    required this.hex,
+    required this.weight,
+    required this.frac,
+    required this.itemCount,
+    required this.rank,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final canvasBg = Theme.of(context).scaffoldBackgroundColor;
+  /// Compact percentage label for legend pills (`<1%` below 1%, else integer%).
+  String formatCompactPct() {
+    final pct = frac * 100.0;
+    if (pct < 1.0) return '<1%';
+    return '${pct.round()}%';
+  }
 
-    final weights = <String, ({String label, Color color, double weight})>{};
+  /// Turkish-formatted exact percentage (`3,9%` or `0,03%`).
+  String formatExactPct() {
+    final pct = frac * 100.0;
+    final str = pct >= 1.0 ? pct.toStringAsFixed(1) : pct.toStringAsFixed(2);
+    return '${str.replaceAll('.', ',')}%';
+  }
+}
+
+/// Complete Color DNA breakdown in both dominance and Spektrum Akışı order.
+class ColorDnaAnalysis {
+  final List<ColorDnaEntry> byWeight;
+  final List<ColorDnaEntry> bySpectrum;
+
+  const ColorDnaAnalysis({
+    required this.byWeight,
+    required this.bySpectrum,
+  });
+
+  bool get isEmpty => byWeight.isEmpty;
+  int get length => byWeight.length;
+}
+
+/// Aggregates every color in a wardrobe using weighted RGB averaging and zero "Diğer" bucketing.
+class ColorDnaAnalyzer {
+  static bool _isNeutral(HSLColor hsl) =>
+      hsl.saturation < 0.14 || hsl.lightness < 0.13 || hsl.lightness > 0.92;
+
+  static (int, int, int) _parseRgb(String rawHex) {
+    final clean = rawHex.replaceAll('#', '').trim();
+    if (clean.length == 6) {
+      final parsed = int.tryParse(clean, radix: 16);
+      if (parsed != null) {
+        return (
+          (parsed >> 16) & 0xFF,
+          (parsed >> 8) & 0xFF,
+          parsed & 0xFF,
+        );
+      }
+    }
+    return (0x8E, 0x88, 0x80);
+  }
+
+  static String _toHex6(int r, int g, int b) {
+    String byte(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
+    return '${byte(r)}${byte(g)}${byte(b)}';
+  }
+
+  static ColorDnaAnalysis analyze(List<ClothingItem> items) {
+    final accs =
+        <
+          String,
+          ({
+            String label,
+            double weight,
+            double rw,
+            double gw,
+            double bw,
+            int itemCount,
+          })
+        >{};
+
     for (final item in items) {
       if (item.colors.isEmpty) continue;
+      final seenInItem = <String>{};
       for (final c in item.colors) {
         final rawName = c.name.trim();
         if (rawName.isEmpty) continue;
         final key = rawName.toLowerCase();
-        final hex = c.hex.replaceAll('#', '');
-        final parsed = int.tryParse('FF$hex', radix: 16);
-        final color = parsed != null ? Color(parsed) : const Color(0xFF8E8880);
         final w = (c.percentage ?? (100 / item.colors.length)).toDouble();
         if (w <= 0) continue;
-        final existing = weights[key];
+        final (r, g, b) = _parseRgb(c.hex);
+        final isNewItem = seenInItem.add(key);
+        final existing = accs[key];
         if (existing == null) {
-          weights[key] = (label: rawName, color: color, weight: w);
+          accs[key] = (
+            label: rawName,
+            weight: w,
+            rw: r * w,
+            gw: g * w,
+            bw: b * w,
+            itemCount: isNewItem ? 1 : 0,
+          );
         } else {
-          weights[key] = (
+          accs[key] = (
             label: existing.label,
-            color: existing.color,
             weight: existing.weight + w,
+            rw: existing.rw + r * w,
+            gw: existing.gw + g * w,
+            bw: existing.bw + b * w,
+            itemCount: existing.itemCount + (isNewItem ? 1 : 0),
           );
         }
       }
     }
 
-    if (weights.isEmpty) return const SizedBox.shrink();
+    if (accs.isEmpty) {
+      return const ColorDnaAnalysis(byWeight: [], bySpectrum: []);
+    }
 
-    final sorted = weights.values.toList()
-      ..sort((a, b) => b.weight.compareTo(a.weight));
-    final total = sorted.fold<double>(0, (s, e) => s + e.weight);
-    if (total <= 0) return const SizedBox.shrink();
+    final sortedRaw = accs.entries.toList()
+      ..sort((a, b) {
+        final cmp = b.value.weight.compareTo(a.value.weight);
+        if (cmp != 0) return cmp;
+        return a.value.label.compareTo(b.value.label);
+      });
 
-    final top = sorted.take(5).toList();
-    final restWeight = sorted.skip(5).fold<double>(0, (s, e) => s + e.weight);
+    final total = sortedRaw.fold<double>(0, (s, e) => s + e.value.weight);
+    if (total <= 0) {
+      return const ColorDnaAnalysis(byWeight: [], bySpectrum: []);
+    }
 
-    final segments = <({String label, Color color, double frac})>[
-      for (final e in top)
-        (label: e.label, color: e.color, frac: e.weight / total),
-      if (restWeight > 0)
-        (
-          label: 'Diğer',
-          color: cs.outlineVariant,
-          frac: restWeight / total,
+    final byWeight = <ColorDnaEntry>[];
+    for (var i = 0; i < sortedRaw.length; i++) {
+      final entry = sortedRaw[i];
+      final v = entry.value;
+      final avgR = (v.rw / v.weight).round().clamp(0, 255);
+      final avgG = (v.gw / v.weight).round().clamp(0, 255);
+      final avgB = (v.bw / v.weight).round().clamp(0, 255);
+      byWeight.add(
+        ColorDnaEntry(
+          key: entry.key,
+          label: v.label,
+          color: Color.fromARGB(255, avgR, avgG, avgB),
+          hex: _toHex6(avgR, avgG, avgB),
+          weight: v.weight,
+          frac: v.weight / total,
+          itemCount: v.itemCount,
+          rank: i + 1,
         ),
-    ];
+      );
+    }
 
-    final legendItems = segments.take(4).toList();
-    final legendText = legendItems
-        .map((s) => '${s.label} ${(s.frac * 100).round()}%')
-        .join('  ·  ');
+    final hslByKey = {
+      for (final e in byWeight) e.key: HSLColor.fromColor(e.color),
+    };
+    final bySpectrum = List<ColorDnaEntry>.from(byWeight)
+      ..sort((a, b) {
+        final ah = hslByKey[a.key]!;
+        final bh = hslByKey[b.key]!;
+        final na = _isNeutral(ah);
+        final nb = _isNeutral(bh);
+        if (na != nb) return na ? -1 : 1;
+        if (na) {
+          final lCmp = ah.lightness.compareTo(bh.lightness);
+          if (lCmp != 0) return lCmp;
+          return b.weight.compareTo(a.weight);
+        }
+        if ((ah.hue - bh.hue).abs() > 0.1) {
+          return ah.hue.compareTo(bh.hue);
+        }
+        final lCmp = ah.lightness.compareTo(bh.lightness);
+        if (lCmp != 0) return lCmp;
+        return b.weight.compareTo(a.weight);
+      });
+
+    return ColorDnaAnalysis(
+      byWeight: List.unmodifiable(byWeight),
+      bySpectrum: List.unmodifiable(bySpectrum),
+    );
+  }
+}
+
+/// Seamless horizontal Spektrum Akışı bar painter shared by Analiz & Share Cards.
+class ColorDnaSpectrumPainter extends CustomPainter {
+  final List<ColorDnaEntry> entries;
+  final String? selectedKey;
+  final Color accentColor;
+  final double minSegmentWidth;
+
+  const ColorDnaSpectrumPainter({
+    required this.entries,
+    this.selectedKey,
+    required this.accentColor,
+    this.minSegmentWidth = 2.0,
+  });
+
+  /// Deterministic horizontal segment bounds for rendering and hit-testing.
+  static List<({double start, double end, ColorDnaEntry entry})> computeBounds(
+    double width,
+    List<ColorDnaEntry> entries, {
+    double minSegmentWidth = 2.0,
+  }) {
+    if (width <= 0 || entries.isEmpty) return const [];
+    final floor = (width * 0.42 / entries.length).clamp(0.0, minSegmentWidth);
+    final remaining = (width - floor * entries.length).clamp(0.0, width);
+    final result = <({double start, double end, ColorDnaEntry entry})>[];
+    var x = 0.0;
+    for (var i = 0; i < entries.length; i++) {
+      final e = entries[i];
+      final segW = floor + e.frac * remaining;
+      final end = (i == entries.length - 1) ? width : (x + segW).clamp(x, width);
+      result.add((start: x, end: end, entry: e));
+      x = end;
+    }
+    return result;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = computeBounds(
+      size.width,
+      entries,
+      minSegmentWidth: minSegmentWidth,
+    );
+    if (bounds.isEmpty) return;
+
+    final hasSelection = selectedKey != null;
+    final fillPaint = Paint()..style = PaintingStyle.fill;
+    ({double start, double end, ColorDnaEntry entry})? activeBound;
+
+    for (var i = 0; i < bounds.length; i++) {
+      final b = bounds[i];
+      final isActive = hasSelection && b.entry.key == selectedKey;
+      if (isActive) activeBound = b;
+      final right = (i < bounds.length - 1)
+          ? (b.end + 0.5).clamp(b.start, size.width)
+          : size.width;
+      fillPaint.color =
+          (hasSelection && !isActive) ? b.entry.color.withValues(alpha: 0.36) : b.entry.color;
+      canvas.drawRect(
+        Rect.fromLTRB(b.start, 0, right, size.height),
+        fillPaint,
+      );
+    }
+
+    if (activeBound != null) {
+      final segW = activeBound.end - activeBound.start;
+      double left = activeBound.start;
+      double right = activeBound.end;
+      if (segW < 4.0) {
+        final center = (left + right) / 2;
+        left = (center - 2.0).clamp(0.0, (size.width - 4.0).clamp(0.0, size.width));
+        right = (left + 4.0).clamp(0.0, size.width);
+      }
+      final rect = Rect.fromLTRB(left, 0, right, size.height);
+      fillPaint.color = activeBound.entry.color;
+      canvas.drawRect(rect, fillPaint);
+      final strokePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = accentColor;
+      canvas.drawRect(rect.deflate(0.75), strokePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ColorDnaSpectrumPainter oldDelegate) {
+    return oldDelegate.entries != entries ||
+        oldDelegate.selectedKey != selectedKey ||
+        oldDelegate.accentColor != accentColor ||
+        oldDelegate.minSegmentWidth != minSegmentWidth;
+  }
+}
+
+/// Proportional full-spectrum silk-ribbon and Atelier swatch mosaic for Color DNA.
+class AtelierColorDnaRibbon extends StatefulWidget {
+  final List<ClothingItem> items;
+
+  const AtelierColorDnaRibbon({super.key, required this.items});
+
+  @override
+  State<AtelierColorDnaRibbon> createState() => _AtelierColorDnaRibbonState();
+}
+
+class _AtelierColorDnaRibbonState extends State<AtelierColorDnaRibbon> {
+  String? _selectedKey;
+
+  void _selectFromDx(
+    double dx,
+    double width,
+    List<ColorDnaEntry> spectrum, {
+    required bool toggleSame,
+  }) {
+    final bounds = ColorDnaSpectrumPainter.computeBounds(width, spectrum);
+    if (bounds.isEmpty) return;
+    final clampedX = dx.clamp(0.0, width);
+    ColorDnaEntry? hit;
+    for (final b in bounds) {
+      if (clampedX >= b.start && clampedX <= b.end) {
+        hit = b.entry;
+        break;
+      }
+    }
+    final picked = hit ?? bounds.last.entry;
+
+    if (toggleSame && _selectedKey == picked.key) {
+      HapticFeedback.selectionClick();
+      setState(() => _selectedKey = null);
+    } else if (_selectedKey != picked.key) {
+      HapticFeedback.selectionClick();
+      setState(() => _selectedKey = picked.key);
+    }
+  }
+
+  void _toggleKey(String key) {
+    HapticFeedback.selectionClick();
+    setState(() => _selectedKey = (_selectedKey == key) ? null : key);
+  }
+
+  @override
+  void didUpdateWidget(covariant AtelierColorDnaRibbon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedKey != null) {
+      final analysis = ColorDnaAnalyzer.analyze(widget.items);
+      if (!analysis.byWeight.any((e) => e.key == _selectedKey)) {
+        _selectedKey = null;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final analysis = ColorDnaAnalyzer.analyze(widget.items);
+    if (analysis.isEmpty) return const SizedBox.shrink();
+
+    final spectrum = analysis.bySpectrum;
+    final top6 = analysis.byWeight.take(6).toList();
+    final inspected = _selectedKey == null
+        ? analysis.byWeight.first
+        : analysis.byWeight.firstWhere(
+            (e) => e.key == _selectedKey,
+            orElse: () => analysis.byWeight.first,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 12,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: 0.7),
-              width: 0.75,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              for (var i = 0; i < segments.length; i++) ...[
-                if (i > 0) Container(width: 1.5, color: canvasBg),
-                Expanded(
-                  flex: (segments[i].frac * 1000).round().clamp(1, 1000),
-                  child: Container(color: segments[i].color),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => _selectFromDx(
+                d.localPosition.dx,
+                width,
+                spectrum,
+                toggleSame: true,
+              ),
+              onHorizontalDragStart: (d) => _selectFromDx(
+                d.localPosition.dx,
+                width,
+                spectrum,
+                toggleSame: false,
+              ),
+              onHorizontalDragUpdate: (d) => _selectFromDx(
+                d.localPosition.dx,
+                width,
+                spectrum,
+                toggleSame: false,
+              ),
+              child: Container(
+                height: 16,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(
+                    color: cs.outlineVariant,
+                    width: 1.0,
+                  ),
                 ),
-              ],
+                clipBehavior: Clip.antiAlias,
+                child: CustomPaint(
+                  size: Size(width, 16),
+                  painter: ColorDnaSpectrumPainter(
+                    entries: spectrum,
+                    selectedKey: _selectedKey,
+                    accentColor: cs.secondary,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            for (final e in top6)
+              Builder(
+                builder: (context) {
+                  final isActive = _selectedKey == e.key;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(3),
+                    onTap: () => _toggleKey(e.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isActive
+                            ? cs.surfaceContainerHighest.withValues(alpha: 0.7)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: e.color,
+                              borderRadius: BorderRadius.circular(2),
+                              border: Border.all(
+                                color: isActive
+                                    ? cs.secondary
+                                    : cs.outlineVariant,
+                                width: isActive ? 1.25 : 0.75,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${e.label} ${e.formatCompactPct()}',
+                            style: GardropTypography.eyebrow(
+                              context,
+                              fontSize: 9.5,
+                              color: isActive
+                                  ? cs.onSurface
+                                  : cs.onSurfaceVariant,
+                            ).copyWith(letterSpacing: 0.6),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        if (spectrum.length > 6) ...[
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            height: 1,
+            color: cs.outlineVariant.withValues(alpha: 0.6),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'TAM KARTELA  ·  ${spectrum.length} RENK',
+                  style: GardropTypography.eyebrow(context, fontSize: 8.5),
+                ),
+              ),
+              InkWell(
+                onTap: _selectedKey != null
+                    ? () => setState(() => _selectedKey = null)
+                    : null,
+                child: Text(
+                  _selectedKey != null ? 'TEMİZLE' : 'DOKUN / KAYDIR',
+                  style: GardropTypography.eyebrow(
+                    context,
+                    fontSize: 8.5,
+                    color: cs.secondary,
+                  ).copyWith(letterSpacing: 0.9),
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          legendText,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GardropTypography.eyebrow(
-            context,
-            fontSize: 9.5,
-            color: cs.onSurfaceVariant,
-          ).copyWith(letterSpacing: 0.7),
-        ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4.5,
+            runSpacing: 4.5,
+            children: [
+              for (final e in spectrum)
+                Semantics(
+                  button: true,
+                  label: '${e.label} ${e.formatExactPct()}',
+                  child: GestureDetector(
+                    onTap: () => _toggleKey(e.key),
+                    child: AnimatedScale(
+                      scale: _selectedKey == e.key ? 1.15 : 1.0,
+                      duration: const Duration(milliseconds: 120),
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: e.color,
+                          borderRadius: BorderRadius.circular(2.5),
+                          border: Border.all(
+                            color: _selectedKey == e.key
+                                ? cs.secondary
+                                : cs.outlineVariant,
+                            width: _selectedKey == e.key ? 1.5 : 0.75,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: inspected.color,
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(color: cs.outlineVariant, width: 0.75),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: GardropTypography.toUpperTr(inspected.label),
+                        style: GardropTypography.eyebrow(
+                          context,
+                          fontSize: 9.5,
+                          color: cs.onSurface,
+                        ).copyWith(
+                          letterSpacing: 0.8,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      TextSpan(
+                        text:
+                            '  ·  ${inspected.formatExactPct()}  ·  ${inspected.itemCount} PARÇA',
+                        style: GardropTypography.eyebrow(
+                          context,
+                          fontSize: 9.5,
+                          color: cs.onSurfaceVariant,
+                        ).copyWith(letterSpacing: 0.6),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

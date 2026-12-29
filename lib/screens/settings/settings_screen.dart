@@ -150,6 +150,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
+                    final subtitle = switch (profile.paperToneMode) {
+                      PaperToneMode.auto => 'Otomatik (20:00 sonrası sıcak ton)',
+                      PaperToneMode.daylight => 'Gün Işığı (#FAF8F4)',
+                      PaperToneMode.candlelight => 'Akşam Işığı (#F5EFE6)',
+                    };
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.sunMedium,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Kağıt Tonu',
+                                      style: Theme.of(context).textTheme.bodyLarge,
+                                    ),
+                                    Text(
+                                      subtitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SegmentedButton<PaperToneMode>(
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(
+                                value: PaperToneMode.auto,
+                                label: Text('Oto'),
+                              ),
+                              ButtonSegment(
+                                value: PaperToneMode.daylight,
+                                label: Text('Gündüz'),
+                              ),
+                              ButtonSegment(
+                                value: PaperToneMode.candlelight,
+                                label: Text('Akşam'),
+                              ),
+                            ],
+                            selected: {profile.paperToneMode},
+                            onSelectionChanged: (s) =>
+                                profile.setPaperToneMode(s.first),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(LucideIcons.bell),
                   title: const Text('Sabah Kombin Hatırlatıcısı'),

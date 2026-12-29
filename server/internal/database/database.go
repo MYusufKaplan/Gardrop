@@ -101,6 +101,27 @@ func createTables(db *sql.DB) error {
 			gender TEXT NOT NULL DEFAULT 'women',
 			updatedAt TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS ai_usage_events (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL,
+			feature TEXT NOT NULL,
+			model TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'ok',
+			attempts INTEGER NOT NULL DEFAULT 1,
+			prompt_text_tokens INTEGER NOT NULL DEFAULT 0,
+			prompt_image_tokens INTEGER NOT NULL DEFAULT 0,
+			output_text_tokens INTEGER NOT NULL DEFAULT 0,
+			output_image_tokens INTEGER NOT NULL DEFAULT 0,
+			thought_tokens INTEGER NOT NULL DEFAULT 0,
+			cached_tokens INTEGER NOT NULL DEFAULT 0,
+			images_generated INTEGER NOT NULL DEFAULT 0,
+			cost_micros_usd INTEGER NOT NULL DEFAULT 0,
+			pricing_version TEXT NOT NULL DEFAULT '',
+			latency_ms INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_ai_usage_owner_time ON ai_usage_events(owner, created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_ai_usage_feature_time ON ai_usage_events(feature, created_at)`,
 	}
 
 	for _, stmt := range statements {

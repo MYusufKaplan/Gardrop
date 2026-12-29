@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../design_system/gardrop_components.dart';
 import '../../models/clothing_item.dart';
 import '../../models/outfit.dart';
 import '../../utils/currency_format.dart';
@@ -308,6 +309,8 @@ class ClosetWrappedShareCard extends StatelessWidget {
       ..sort((a, b) => b.timesWorn.compareTo(a.timesWorn));
     final top3 = mostWorn.take(3).toList();
 
+    final colorAnalysis = ColorDnaAnalyzer.analyze(ownedItems);
+
     return AtelierPosterCanvas(
       theme: theme,
       eyebrow: 'DOLAP ÖZETİM  ·  ${DateTime.now().year}',
@@ -330,7 +333,7 @@ class ClosetWrappedShareCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Container(width: 28, height: 1.5, color: p.accent),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // Inline hairline metrics
           Container(
@@ -376,20 +379,35 @@ class ClosetWrappedShareCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 16),
-          Text(
-            'RENK DNA ŞERİDİ',
-            style: GoogleFonts.dmMono(
-              fontSize: 8.5,
-              letterSpacing: 1.2,
-              color: p.muted,
-            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'RENK DNA ŞERİDİ',
+                  style: GoogleFonts.dmMono(
+                    fontSize: 8.5,
+                    letterSpacing: 1.2,
+                    color: p.muted,
+                  ),
+                ),
+              ),
+              if (colorAnalysis.length > 0)
+                Text(
+                  '${colorAnalysis.length} TON',
+                  style: GoogleFonts.dmMono(
+                    fontSize: 8.0,
+                    letterSpacing: 1.0,
+                    color: p.muted,
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 8),
-          _PosterColorRibbon(items: ownedItems, palette: p),
+          const SizedBox(height: 6),
+          _PosterColorRibbon(analysis: colorAnalysis, palette: p),
 
           if (top3Cats.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text(
               'KATEGORİ DAĞILIMI',
               style: GoogleFonts.dmMono(
@@ -692,88 +710,79 @@ class _PosterMetric extends StatelessWidget {
 }
 
 class _PosterColorRibbon extends StatelessWidget {
-  final List<ClothingItem> items;
+  final ColorDnaAnalysis analysis;
   final AtelierPosterPalette palette;
 
-  const _PosterColorRibbon({required this.items, required this.palette});
+  const _PosterColorRibbon({required this.analysis, required this.palette});
 
   @override
   Widget build(BuildContext context) {
-    final weights = <String, ({String label, Color color, double weight})>{};
-    for (final item in items) {
-      for (final c in item.colors) {
-        final rawName = c.name.trim();
-        if (rawName.isEmpty) continue;
-        final key = rawName.toLowerCase();
-        final hex = c.hex.replaceAll('#', '');
-        final parsed = int.tryParse('FF$hex', radix: 16);
-        final color = parsed != null ? Color(parsed) : const Color(0xFF8E8880);
-        final w = (c.percentage ?? (100 / item.colors.length)).toDouble();
-        if (w <= 0) continue;
-        final existing = weights[key];
-        weights[key] = existing == null
-            ? (label: rawName, color: color, weight: w)
-            : (
-                label: existing.label,
-                color: existing.color,
-                weight: existing.weight + w,
-              );
-      }
-    }
-    if (weights.isEmpty) {
-      return Container(height: 12, color: palette.well);
+    if (analysis.isEmpty) {
+      return Container(height: 13, color: palette.well);
     }
 
-    final sorted = weights.values.toList()
-      ..sort((a, b) => b.weight.compareTo(a.weight));
-    final total = sorted.fold<double>(0, (s, e) => s + e.weight);
-    final top = sorted.take(5).toList();
-    final rest = sorted.skip(5).fold<double>(0, (s, e) => s + e.weight);
-    final segments = <({String label, Color color, double frac})>[
-      for (final e in top)
-        (label: e.label, color: e.color, frac: e.weight / total),
-      if (rest > 0) (label: 'Diğer', color: palette.hairline, frac: rest / total),
-    ];
-    final legend = segments
-        .take(4)
-        .map((s) => '${s.label} ${(s.frac * 100).round()}%')
-        .join('  ·  ');
+    final legendSegments = analysis.byWeight.take(5).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 12,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(
-              color: palette.hairline,
-              width: 0.75,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              for (var i = 0; i < segments.length; i++) ...[
-                if (i > 0) Container(width: 1.5, color: palette.bg),
-                Expanded(
-                  flex: (segments[i].frac * 1000).round().clamp(1, 1000),
-                  child: Container(color: segments[i].color),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return Container(
+              height: 13,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(
+                  color: palette.hairline,
+                  width: 0.75,
                 ),
-              ],
-            ],
-          ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: CustomPaint(
+                size: Size(width, 13),
+                painter: ColorDnaSpectrumPainter(
+                  entries: analysis.bySpectrum,
+                  accentColor: palette.accent,
+                  minSegmentWidth: 1.5,
+                ),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 6),
-        Text(
-          legend,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.dmMono(
-            fontSize: 8.2,
-            letterSpacing: 0.6,
-            color: palette.muted,
-          ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final s in legendSegments)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: s.color,
+                      borderRadius: BorderRadius.circular(1.5),
+                      border: Border.all(
+                        color: palette.hairline,
+                        width: 0.75,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${s.label} ${s.formatCompactPct()}',
+                    style: GoogleFonts.dmMono(
+                      fontSize: 8.0,
+                      letterSpacing: 0.45,
+                      color: palette.muted,
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
       ],
     );

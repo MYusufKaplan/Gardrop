@@ -18,6 +18,13 @@ class GardropColors {
   static const lightSuccess = Color(0xFF4F7A5B);
   static const lightWarning = Color(0xFFA67428);
 
+  // Light (Candlelight) — Warm Evening Linen
+  static const lightCandleCanvas = Color(0xFFF5EFE6);
+  static const lightCandleCard = Color(0xFFFCF9F4);
+  static const lightCandleSubtle = Color(0xFFEDE5D9);
+  static const lightCandleWell = Color(0xFFE7DFD3);
+  static const lightCandleBorder = Color(0xFFDCD3C5);
+
   // Dark — Warm Charcoal Atelier
   static const darkCanvas = Color(0xFF141312);
   static const darkCard = Color(0xFF1D1B18);
@@ -401,35 +408,51 @@ ThemeData _buildEditorialTheme({
   );
 }
 
-ThemeData gardropLightTheme() {
-  const scheme = ColorScheme(
+ThemeData gardropLightTheme({bool candlelight = false}) {
+  final canvas = candlelight
+      ? GardropColors.lightCandleCanvas
+      : GardropColors.lightCanvas;
+  final card = candlelight
+      ? GardropColors.lightCandleCard
+      : GardropColors.lightCard;
+  final subtle = candlelight
+      ? GardropColors.lightCandleSubtle
+      : GardropColors.lightSubtle;
+  final well = candlelight
+      ? GardropColors.lightCandleWell
+      : GardropColors.lightStudioWell;
+  final border = candlelight
+      ? GardropColors.lightCandleBorder
+      : GardropColors.lightBorder;
+
+  final scheme = ColorScheme(
     brightness: Brightness.light,
     primary: GardropColors.lightInk,
-    onPrimary: GardropColors.lightCanvas,
-    primaryContainer: GardropColors.lightStudioWell,
+    onPrimary: canvas,
+    primaryContainer: well,
     onPrimaryContainer: GardropColors.lightInk,
     secondary: GardropColors.lightAccent,
     onSecondary: Colors.white,
-    secondaryContainer: Color(0xFFF4E4DE),
-    onSecondaryContainer: Color(0xFF5A2B1D),
+    secondaryContainer: const Color(0xFFF4E4DE),
+    onSecondaryContainer: const Color(0xFF5A2B1D),
     tertiary: GardropColors.lightGold,
     onTertiary: Colors.white,
-    tertiaryContainer: Color(0xFFF0E9DB),
-    onTertiaryContainer: Color(0xFF4C3C22),
+    tertiaryContainer: const Color(0xFFF0E9DB),
+    onTertiaryContainer: const Color(0xFF4C3C22),
     error: GardropColors.lightError,
     onError: Colors.white,
-    errorContainer: Color(0xFFFBEAEA),
+    errorContainer: const Color(0xFFFBEAEA),
     onErrorContainer: GardropColors.lightError,
-    surface: GardropColors.lightCanvas,
+    surface: canvas,
     onSurface: GardropColors.lightInk,
-    surfaceContainerLow: GardropColors.lightSubtle,
-    surfaceContainer: GardropColors.lightSubtle,
-    surfaceContainerHigh: GardropColors.lightStudioWell,
-    surfaceContainerHighest: GardropColors.lightStudioWell,
+    surfaceContainerLow: subtle,
+    surfaceContainer: subtle,
+    surfaceContainerHigh: well,
+    surfaceContainerHighest: well,
     onSurfaceVariant: GardropColors.lightMuted,
     outline: GardropColors.lightMuted,
-    outlineVariant: GardropColors.lightBorder,
-    shadow: Color(0x14000000),
+    outlineVariant: border,
+    shadow: const Color(0x14000000),
     inverseSurface: GardropColors.darkCard,
     onInverseSurface: GardropColors.darkIvory,
     inversePrimary: GardropColors.darkIvory,
@@ -438,15 +461,15 @@ ThemeData gardropLightTheme() {
   return _buildEditorialTheme(
     brightness: Brightness.light,
     colorScheme: scheme,
-    scaffoldBg: GardropColors.lightCanvas,
-    cardBg: GardropColors.lightCard,
-    borderColor: GardropColors.lightBorder,
+    scaffoldBg: canvas,
+    cardBg: card,
+    borderColor: border,
     mutedColor: GardropColors.lightMuted,
-    inputFill: GardropColors.lightSubtle,
-    chipBg: GardropColors.lightCard,
+    inputFill: subtle,
+    chipBg: card,
     overlayStyle: SystemUiOverlayStyle.dark.copyWith(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: GardropColors.lightCard,
+      systemNavigationBarColor: card,
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );

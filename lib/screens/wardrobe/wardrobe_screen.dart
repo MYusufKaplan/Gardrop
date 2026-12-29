@@ -11,6 +11,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
 import '../../services/weather_service.dart';
 import '../../utils/currency_format.dart';
+import '../../widgets/hanger_peek_sheet.dart';
 import '../../widgets/server_image.dart';
 import '../../widgets/skeleton_grid.dart';
 import '../add_item/add_item_screen.dart';
@@ -523,11 +524,12 @@ class _ClothingGrid extends StatelessWidget {
               mainAxisSpacing: compactGrid ? 12 : 16,
               childAspectRatio: compactGrid ? 0.66 : 0.70,
             ),
-            itemCount: items.length,
-            itemBuilder: (context, index) => _ClothingCard(
-              item: items[index],
-              compact: compactGrid,
-            ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => _ClothingCard(
+                    item: items[index],
+                    railItems: items,
+                    compact: compactGrid,
+                  ),
           );
         },
       ),
@@ -649,6 +651,7 @@ class _WishlistView extends StatelessWidget {
                   itemCount: wishlistItems.length,
                   itemBuilder: (context, index) => _ClothingCard(
                     item: wishlistItems[index],
+                    railItems: wishlistItems,
                     showPriceBadge: true,
                     compact: compactGrid,
                   ),
@@ -664,11 +667,13 @@ class _WishlistView extends StatelessWidget {
 
 class _ClothingCard extends StatelessWidget {
   final ClothingItem item;
+  final List<ClothingItem>? railItems;
   final bool showPriceBadge;
   final bool compact;
 
   const _ClothingCard({
     required this.item,
+    this.railItems,
     this.showPriceBadge = false,
     this.compact = false,
   });
@@ -682,8 +687,17 @@ class _ClothingCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(GardropRadii.gallery),
       onTap: () {
         Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => ClothingDetailScreen(item: item)),
+          MaterialPageRoute(
+            builder: (_) => ClothingDetailScreen(
+              item: item,
+              railItems: railItems,
+            ),
+          ),
         );
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        showHangerPeekSheet(context, item: item);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

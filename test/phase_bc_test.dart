@@ -214,4 +214,90 @@ void main() {
     expect(find.text('İlk Parçayı Ekle'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('ClosetWrappedShareCard renders 25-color Spektrum Akışı without Diğer or overflow', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 29);
+    // 25 distinct colors including tiny <0.5% accents
+    final palette = [
+      ('Siyah', '141312', 250),
+      ('Kahverengi', '4E382D', 100),
+      ('Lacivert', '1D293D', 80),
+      ('Kırık Beyaz', 'F2F0EC', 70),
+      ('Bordo', '551D29', 60),
+      ('Mürdüm', '4B2A3C', 50),
+      ('Gri', '737475', 45),
+      ('Gümüş', 'BEC0C2', 40),
+      ('Antrasit', '343639', 38),
+      ('Beyaz', 'FEFEFE', 35),
+      ('Pembe', 'F295C2', 32),
+      ('Kırmızı', 'BF2223', 30),
+      ('Mavi', '5579C0', 28),
+      ('Haki', '575D48', 25),
+      ('Altın Sarısı', 'D1B058', 22),
+      ('Krem', 'F0E8DB', 20),
+      ('Taba', 'B37744', 18),
+      ('Kiremit', 'B3543D', 10),
+      ('Turkuaz', '1EA2BE', 8),
+      ('Hardal', 'C4A46C', 4),
+      ('Zeytin', '7E9B48', 3),
+      ('Fuşya', 'E60067', 3),
+      ('Bronz', 'A58B6F', 2),
+      ('Mor', '8B2F87', 2),
+      ('Antik Bronz', '8C7338', 1),
+    ];
+    final items = [
+      for (var i = 0; i < palette.length; i++)
+        ClothingItem(
+          id: i + 1,
+          uid: 'sp-$i',
+          name: 'Parça $i',
+          category: i % 3 == 0
+              ? 'Üst Giyim'
+              : i % 3 == 1
+                  ? 'Çanta'
+                  : 'Ayakkabı',
+          imagePath: '',
+          colors: [
+            ClothingColor(
+              name: palette[i].$1,
+              hex: palette[i].$2,
+              percentage: palette[i].$3,
+            ),
+          ],
+          price: 500,
+          timesWorn: i < 3 ? 5 - i : 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
+
+    for (final theme in AtelierPosterTheme.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gardropLightTheme(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FittedBox(
+                child: ClosetWrappedShareCard(
+                  ownedItems: items,
+                  outfitCount: 38,
+                  totalValue: 12500,
+                  archetype: 'Sıcak Nötr Minimalist ve Zamansız Şehir Klasikleri',
+                  hidePrice: false,
+                  theme: theme,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('25 TON'), findsOneWidget);
+      expect(find.textContaining('Diğer'), findsNothing);
+      expect(find.textContaining(' 0%'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

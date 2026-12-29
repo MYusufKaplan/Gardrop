@@ -49,7 +49,16 @@ class _EvaluatedOutfit {
 /// Geçici "Dolabıma Yakışır mı?" hızlı alım kontrolü ekranı.
 /// Kullanıcı "Wishlist'e Kaydet" demedikçe SQLite veya GCS'ye hiçbir veri yazılmaz.
 class EvaluateAdditionScreen extends StatefulWidget {
-  const EvaluateAdditionScreen({super.key});
+  final Uint8List? initialImageBytes;
+  final String? initialFilename;
+  final bool autoAnalyze;
+
+  const EvaluateAdditionScreen({
+    super.key,
+    this.initialImageBytes,
+    this.initialFilename,
+    this.autoAnalyze = false,
+  });
 
   @override
   State<EvaluateAdditionScreen> createState() => _EvaluateAdditionScreenState();
@@ -73,6 +82,20 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
   void initState() {
     super.initState();
     _hijabiMode = context.read<ProfileProvider>().hijabiMode;
+    final initialBytes = widget.initialImageBytes;
+    if (initialBytes != null && initialBytes.isNotEmpty) {
+      _originalImageBytes = initialBytes;
+      _displayImageBytes = initialBytes;
+      final name = widget.initialFilename?.trim() ?? '';
+      if (name.isNotEmpty) {
+        _filename = name;
+      }
+      if (widget.autoAnalyze) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _analyze();
+        });
+      }
+    }
   }
 
   void _openVoteShareSheet() {

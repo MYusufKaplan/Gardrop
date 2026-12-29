@@ -12,6 +12,7 @@ import 'providers/outfit_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/wardrobe_provider.dart';
 import 'screens/add_item/add_item_screen.dart';
+import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding/welcome_onboarding_screen.dart';
@@ -19,8 +20,10 @@ import 'screens/outfits/outfits_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/stats/stats_screen.dart';
 import 'screens/stylist/stylist_hub_screen.dart';
+import 'screens/wardrobe/evaluate_addition_screen.dart';
 import 'screens/wardrobe/wardrobe_screen.dart';
 import 'services/database_service.dart';
+import 'services/share_intent_service.dart';
 import 'services/storage_helper.dart';
 
 void main() async {
@@ -45,20 +48,65 @@ class GardropApp extends StatefulWidget {
 }
 
 class _GardropAppState extends State<GardropApp> {
+  final _rootNavigatorKey = GlobalKey<NavigatorState>();
   late final GoRouter _router;
+
+  void _openSharedImage(Uint8List bytes, String filename) {
+    if (widget.authProvider.isAdmin) return;
+    if (!widget.authProvider.isAuthenticated) {
+      ShareIntentService.stashPending(bytes, filename);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nav = _rootNavigatorKey.currentState;
+      if (nav == null) {
+        ShareIntentService.stashPending(bytes, filename);
+        return;
+      }
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => EvaluateAdditionScreen(
+            initialImageBytes: bytes,
+            initialFilename: filename,
+            autoAnalyze: true,
+          ),
+        ),
+      );
+    });
+  }
+
+  void _onAuthChanged() {
+    if (!widget.authProvider.isAuthenticated || widget.authProvider.isAdmin) {
+      return;
+    }
+    final pending = ShareIntentService.takePending();
+    if (pending != null) {
+      _openSharedImage(pending.bytes, pending.filename);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _router = GoRouter(
+      navigatorKey: _rootNavigatorKey,
       refreshListenable: widget.authProvider,
       redirect: (context, state) {
         if (kIsWeb) return null;
         final loggedIn = widget.authProvider.isAuthenticated;
+        final isAdmin = widget.authProvider.isAdmin;
         final onLogin = state.matchedLocation == '/login';
+        final onAdmin = state.matchedLocation == '/admin';
         if (!loggedIn && !onLogin) return '/login';
-        if (loggedIn && onLogin) {
-          return WelcomeOnboardingScreen.hasSeen() ? '/wardrobe' : '/welcome';
+        if (loggedIn && isAdmin) {
+          return onAdmin ? null : '/admin';
+        }
+        if (loggedIn && !isAdmin) {
+          if (onAdmin) return '/wardrobe';
+          if (onLogin) {
+            return WelcomeOnboardingScreen.hasSeen() ? '/wardrobe' : '/welcome';
+          }
         }
         return null;
       },
@@ -66,6 +114,10 @@ class _GardropAppState extends State<GardropApp> {
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/admin',
+          builder: (context, state) => const AdminDashboardScreen(),
         ),
         GoRoute(
           path: '/welcome',
@@ -103,63 +155,72 @@ class _GardropAppState extends State<GardropApp> {
         ),
       ],
     );
+    widget.authProvider.addListener(_onAuthChanged);
+    ShareIntentService.initialize(_openSharedImage);
+    if (widget.authProvider.isAuthenticated) {
+      widget.authProvider.refreshSessionRole();
+    }
   }
 
   @override
   void dispose() {
+    widget.authProvider.removeListener(_onAuthChanged);
     _router.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final authed = widget.authProvider.isAuthenticated;
+    final authedRegular =
+        widget.authProvider.isAuthenticated && !widget.authProvider.isAdmin;
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: widget.authProvider),
         ChangeNotifierProvider(
           create: (_) {
             final p = WardrobeProvider();
-            if (authed) p.loadItems();
+            if (authedRegular) p.loadItems();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = OutfitProvider();
-            if (authed) p.loadOutfits();
+            if (authedRegular) p.loadOutfits();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = CalendarProvider();
-            if (authed) p.loadEntries();
+            if (authedRegular) p.loadEntries();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = CustomTagsProvider();
-            if (authed) p.load();
+            if (authedRegular) p.load();
             return p;
           },
         ),
         ChangeNotifierProvider(
           create: (_) {
             final p = ProfileProvider();
-            if (authed) p.load();
+            if (authedRegular) p.load();
             return p;
           },
         ),
       ],
-      child: MaterialApp.router(
-        title: 'Ruella',
-        debugShowCheckedModeBanner: false,
-        theme: gardropLightTheme(),
-        darkTheme: gardropDarkTheme(),
-        themeMode: ThemeMode.system,
-        routerConfig: _router,
+      child: Consumer<ProfileProvider>(
+        builder: (context, profile, _) => MaterialApp.router(
+          title: 'Ruella',
+          debugShowCheckedModeBanner: false,
+          theme: gardropLightTheme(candlelight: profile.useCandlelight),
+          darkTheme: gardropDarkTheme(),
+          themeMode: ThemeMode.system,
+          routerConfig: _router,
+        ),
       ),
     );
   }

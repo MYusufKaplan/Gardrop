@@ -11,8 +11,9 @@ import (
 )
 
 type profileResponse struct {
-	User   string `json:"user"`
-	Gender string `json:"gender"` // "women" | "men"
+	User    string `json:"user"`
+	Gender  string `json:"gender"` // "women" | "men"
+	IsAdmin bool   `json:"isAdmin"`
 }
 
 func (h *Handler) getUserGender(owner string) string {
@@ -34,8 +35,9 @@ func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	owner := authmw.UserFromContext(r)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profileResponse{
-		User:   owner,
-		Gender: h.getUserGender(owner),
+		User:    owner,
+		Gender:  h.getUserGender(owner),
+		IsAdmin: authmw.IsAdmin(owner),
 	})
 }
 
@@ -66,7 +68,8 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profileResponse{
-		User:   owner,
-		Gender: gender,
+		User:    owner,
+		Gender:  gender,
+		IsAdmin: authmw.IsAdmin(owner),
 	})
 }
