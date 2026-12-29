@@ -170,7 +170,12 @@ class _CalendarTabState extends State<CalendarTab> {
     final isToday = _isSameDay(activeDate, today);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 104),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        10,
+        16,
+        96 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         // 7-day selector strip
         SizedBox(
@@ -792,7 +797,12 @@ class _CalendarTabState extends State<CalendarTab> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        0,
+                        16,
+                        96 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: selectedEntries.length,
                       itemBuilder: (context, index) {
                         final entry = selectedEntries[index];

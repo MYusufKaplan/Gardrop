@@ -360,6 +360,12 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
       ),
       body: Column(
         children: [
+          Expanded(
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                children: [
           // Editorial Live Harmony Bar
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -680,6 +686,10 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
                   },
                 ),
               ],
+            ),
+          ),
+                ],
+              ),
             ),
           ),
 

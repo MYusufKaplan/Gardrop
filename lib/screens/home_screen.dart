@@ -245,102 +245,105 @@ class HomeShell extends StatelessWidget {
         return Scaffold(
           body: Row(
             children: [
-              NavigationRail(
-                extended: isExtended,
-                minWidth: 76,
-                minExtendedWidth: 210,
-                selectedIndex: _railIndexFromLocation(location),
-                onDestinationSelected: (index) {
-                  context.go(_railRoutes[index]);
-                },
-                leading: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
-                  child: Column(
-                    crossAxisAlignment: isExtended
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.asset(
-                              'assets/branding/ruella_monogram.png',
-                              width: 36,
-                              height: 36,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          if (isExtended) ...[
-                            const SizedBox(width: 10),
-                            Text(
-                              'Ruella',
-                              style: GardropTypography.editorial(
-                                context,
-                                fontSize: 20,
+              SafeArea(
+                right: false,
+                child: NavigationRail(
+                  extended: isExtended,
+                  minWidth: 76,
+                  minExtendedWidth: 210,
+                  selectedIndex: _railIndexFromLocation(location),
+                  onDestinationSelected: (index) {
+                    context.go(_railRoutes[index]);
+                  },
+                  leading: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
+                    child: Column(
+                      crossAxisAlignment: isExtended
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset(
+                                'assets/branding/ruella_monogram.png',
+                                width: 36,
+                                height: 36,
+                                fit: BoxFit.cover,
                               ),
                             ),
+                            if (isExtended) ...[
+                              const SizedBox(width: 10),
+                              Text(
+                                'Ruella',
+                                style: GardropTypography.editorial(
+                                  context,
+                                  fontSize: 20,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (isExtended)
-                        SizedBox(
-                          width: 182,
-                          child: FilledButton.icon(
-                            onPressed: () => showQuickCreateSheet(context),
-                            icon: const Icon(LucideIcons.plus, size: 18),
-                            label: const Text('Ekle'),
-                          ),
-                        )
-                      else
-                        FloatingActionButton.small(
-                          elevation: 0,
-                          onPressed: () => showQuickCreateSheet(context),
-                          tooltip: 'Ekle',
-                          child: const Icon(LucideIcons.plus),
                         ),
-                    ],
-                  ),
-                ),
-                trailing: Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: isExtended
-                          ? TextButton.icon(
-                              onPressed: () => context.push('/settings'),
-                              icon: const Icon(LucideIcons.settings, size: 18),
-                              label: const Text('Ayarlar'),
-                            )
-                          : IconButton(
-                              onPressed: () => context.push('/settings'),
-                              tooltip: 'Ayarlar',
-                              icon: const Icon(LucideIcons.settings),
+                        const SizedBox(height: 16),
+                        if (isExtended)
+                          SizedBox(
+                            width: 182,
+                            child: FilledButton.icon(
+                              onPressed: () => showQuickCreateSheet(context),
+                              icon: const Icon(LucideIcons.plus, size: 18),
+                              label: const Text('Ekle'),
                             ),
+                          )
+                        else
+                          FloatingActionButton.small(
+                            elevation: 0,
+                            onPressed: () => showQuickCreateSheet(context),
+                            tooltip: 'Ekle',
+                            child: const Icon(LucideIcons.plus),
+                          ),
+                      ],
                     ),
                   ),
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: isExtended
+                            ? TextButton.icon(
+                                onPressed: () => context.push('/settings'),
+                                icon: const Icon(LucideIcons.settings, size: 18),
+                                label: const Text('Ayarlar'),
+                              )
+                            : IconButton(
+                                onPressed: () => context.push('/settings'),
+                                tooltip: 'Ayarlar',
+                                icon: const Icon(LucideIcons.settings),
+                              ),
+                      ),
+                    ),
+                  ),
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(LucideIcons.shirt),
+                      label: Text('Dolap'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(LucideIcons.layers),
+                      label: Text('Kombinler'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(LucideIcons.sparkles),
+                      label: Text('Stilist'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(LucideIcons.barChart2),
+                      label: Text('Analiz'),
+                    ),
+                  ],
                 ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(LucideIcons.shirt),
-                    label: Text('Dolap'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(LucideIcons.layers),
-                    label: Text('Kombinler'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(LucideIcons.sparkles),
-                    label: Text('Stilist'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(LucideIcons.barChart2),
-                    label: Text('Analiz'),
-                  ),
-                ],
               ),
               VerticalDivider(
                 width: 1,

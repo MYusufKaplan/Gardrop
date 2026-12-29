@@ -186,30 +186,34 @@ class _ClothingDetailScreenState extends State<ClothingDetailScreen> {
                 ),
               ),
             ),
-            Positioned(
-              top: MediaQuery.of(ctx).padding.top + 12,
-              left: 16,
-              right: 16,
-              child: Row(
-                children: [
-                  GardropFrostedIconButton(
-                    icon: LucideIcons.x,
-                    tooltip: 'Kapat',
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+            SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    children: [
+                      GardropFrostedIconButton(
+                        icon: LucideIcons.x,
+                        tooltip: 'Kapat',
+                        onPressed: () => Navigator.pop(ctx),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

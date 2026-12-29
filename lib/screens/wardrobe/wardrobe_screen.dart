@@ -517,7 +517,12 @@ class _ClothingGrid extends StatelessWidget {
               ? 3
               : (compactGrid ? 3 : 2);
           return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              6,
+              16,
+              96 + MediaQuery.paddingOf(context).bottom,
+            ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: compactGrid ? 8 : 11,
@@ -641,7 +646,12 @@ class _WishlistView extends StatelessWidget {
                     ? 3
                     : (compactGrid ? 3 : 2);
                 return GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    96 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
                     crossAxisSpacing: compactGrid ? 8 : 11,

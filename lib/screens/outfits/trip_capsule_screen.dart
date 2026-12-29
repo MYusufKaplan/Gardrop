@@ -315,7 +315,12 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
             Expanded(
               child: _tabIndex == 0
                   ? ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        4,
+                        16,
+                        24 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: plan.packedItems.length,
                       itemBuilder: (context, idx) {
                         final item = plan.packedItems[idx];
@@ -414,7 +419,12 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
                       },
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        24 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: plan.dayLooks.length,
                       itemBuilder: (context, idx) {
                         final look = plan.dayLooks[idx];

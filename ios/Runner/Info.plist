@@ -35,10 +35,16 @@
 			</array>
 		</dict>
 	</array>
+	<key>GIDClientID</key>
+	<string>48930937076-u40gpjrusr3o2u08l2dkkphsknmpqtve.apps.googleusercontent.com</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Kıyafetlerini dolabına eklemek ve kombin değerlendirmesi yapmak için kamera erişimi gerekiyor.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Galerinden kıyafet ve kombin fotoğrafları seçebilmek için fotoğraf arşivi erişimi gerekiyor.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Paylaştığın kombin kartlarını fotoğraf arşivine kaydedebilmek için izin gerekiyor.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sesli stil asistanı ile konuşabilmek için mikrofon erişimi gerekiyor.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

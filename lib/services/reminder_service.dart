@@ -41,6 +41,10 @@ class ReminderService {
         'hour': targetHour,
         'minute': targetMinute,
       });
+      if (ok == false) {
+        writeLocalValue(_enabledKey, 'false');
+        return false;
+      }
       return ok ?? true;
     } catch (_) {
       // Unsupported platform (web/desktop/unit test)

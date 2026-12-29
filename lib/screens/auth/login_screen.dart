@@ -247,8 +247,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final topInset = MediaQuery.of(context).padding.top;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final viewPadding = MediaQuery.paddingOf(context);
+    final topInset = viewPadding.top;
+    final bottomInset = viewPadding.bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -288,9 +289,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           Padding(
                             padding: EdgeInsets.fromLTRB(
-                              24,
+                              24 + viewPadding.left,
                               topInset + 24,
-                              24,
+                              24 + viewPadding.right,
                               24,
                             ),
                             child: Column(
@@ -345,9 +346,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         constraints: const BoxConstraints(maxWidth: 440),
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
-                            24,
+                            24 + viewPadding.left,
                             28,
-                            24,
+                            24 + viewPadding.right,
                             bottomInset + 18,
                           ),
                           child: Column(
