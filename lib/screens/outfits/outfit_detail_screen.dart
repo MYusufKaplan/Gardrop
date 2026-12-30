@@ -19,6 +19,7 @@ import '../../services/outfit_scoring_service.dart';
 import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
+import '../../widgets/mannequin_view_carousel.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/piece_swap_sheet.dart';
 import '../../widgets/report_ai_content_button.dart';
@@ -246,7 +247,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                           child: showingMannequin
                               ? KeyedSubtree(
                                   key: const ValueKey('mannequin'),
-                                  child: ServerImage(
+                                  child: MannequinViewCarousel(
                                     imagePath:
                                         currentOutfit.mannequinImagePath!,
                                     fit: BoxFit.contain,

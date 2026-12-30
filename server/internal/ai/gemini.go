@@ -294,6 +294,17 @@ func (c *GeminiClient) billingLabels(feature string) map[string]string {
 	}
 }
 
+type geminiImageConfig struct {
+	AspectRatio string `json:"aspectRatio,omitempty"`
+	ImageSize   string `json:"imageSize,omitempty"`
+}
+
+// ImageConfig specifies optional aspect ratio and resolution for image generation calls.
+type ImageConfig struct {
+	AspectRatio string
+	ImageSize   string
+}
+
 type geminiThinkingConfig struct {
 	ThinkingLevel string `json:"thinkingLevel,omitempty"`
 }
@@ -303,6 +314,7 @@ type geminiGenerationConfig struct {
 	ResponseMIMEType   string                `json:"responseMimeType,omitempty"`
 	ResponseModalities []string              `json:"responseModalities,omitempty"`
 	ThinkingConfig     *geminiThinkingConfig `json:"thinkingConfig,omitempty"`
+	ImageConfig        *geminiImageConfig    `json:"imageConfig,omitempty"`
 }
 
 // CallOptions configures optional Gemini request parameters.
@@ -680,6 +692,16 @@ func (c *GeminiClient) GenerateMannequinImageWithLabel(
 	images []ImageInput,
 	featureLabel string,
 ) ([]byte, string, error) {
+	return c.GenerateMannequinImageWithConfig(ctx, prompt, images, featureLabel, nil)
+}
+
+func (c *GeminiClient) GenerateMannequinImageWithConfig(
+	ctx context.Context,
+	prompt string,
+	images []ImageInput,
+	featureLabel string,
+	imgCfg *ImageConfig,
+) ([]byte, string, error) {
 	if !c.Available() {
 		return nil, "", fmt.Errorf("gemini API key not configured")
 	}
@@ -713,6 +735,17 @@ func (c *GeminiClient) GenerateMannequinImageWithLabel(
 	}
 	parts = append(parts, geminiPart{Text: prompt})
 
+	genCfg := geminiGenerationConfig{
+		Temperature:        0.25,
+		ResponseModalities: []string{"IMAGE"},
+	}
+	if imgCfg != nil && (strings.TrimSpace(imgCfg.AspectRatio) != "" || strings.TrimSpace(imgCfg.ImageSize) != "") {
+		genCfg.ImageConfig = &geminiImageConfig{
+			AspectRatio: strings.TrimSpace(imgCfg.AspectRatio),
+			ImageSize:   strings.TrimSpace(imgCfg.ImageSize),
+		}
+	}
+
 	reqBody := geminiRequest{
 		Contents: []geminiContent{
 			{
@@ -720,11 +753,8 @@ func (c *GeminiClient) GenerateMannequinImageWithLabel(
 				Parts: parts,
 			},
 		},
-		GenerationConfig: geminiGenerationConfig{
-			Temperature:        0.25,
-			ResponseModalities: []string{"IMAGE"},
-		},
-		Labels: c.billingLabels(label),
+		GenerationConfig: genCfg,
+		Labels:           c.billingLabels(label),
 	}
 
 	payload, err := json.Marshal(reqBody)

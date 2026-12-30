@@ -1221,6 +1221,26 @@ func (h *Handler) generateMannequinBytes(
 	extra *ephemeralMannequinPiece,
 	featureLabel string,
 ) ([]byte, string, error) {
+	return h.generateMannequinBytesInternal(ctx, owner, pieceUids, extra, featureLabel, false)
+}
+
+func (h *Handler) generateMannequin2x2Bytes(
+	ctx context.Context,
+	owner string,
+	pieceUids []string,
+	featureLabel string,
+) ([]byte, string, error) {
+	return h.generateMannequinBytesInternal(ctx, owner, pieceUids, nil, featureLabel, true)
+}
+
+func (h *Handler) generateMannequinBytesInternal(
+	ctx context.Context,
+	owner string,
+	pieceUids []string,
+	extra *ephemeralMannequinPiece,
+	featureLabel string,
+	isGrid2x2 bool,
+) ([]byte, string, error) {
 	owned, err := h.loadOwnedWardrobe(owner)
 	if err != nil {
 		return nil, "", err
@@ -1358,7 +1378,36 @@ func (h *Handler) generateMannequinBytes(
 		mannequinRule = "Smooth, featureless, matte light off-white/porcelain abstract MALE fashion mannequin with broad shoulders and masculine proportions, NO human face, NO eyes/lips/nose, NO human skin, NO real hair, NO beard, NO wig."
 	}
 
-	prompt := fmt.Sprintf(`Create a full-body, high-end luxury fashion e-commerce lookbook photograph (vertical 2:3 portrait framing) of %s wearing ALL of the provided reference garments together as one complete styled outfit.
+	var prompt string
+	var imgCfg *ai.ImageConfig
+	if isGrid2x2 {
+		imgCfg = &ai.ImageConfig{
+			AspectRatio: "3:4",
+			ImageSize:   "1K",
+		}
+		prompt = fmt.Sprintf(`Create a high-end luxury fashion e-commerce TURNAROUND / ORTHOGRAPHIC MULTI-VIEW studio sheet showing the EXACT SAME %s wearing ALL of the provided reference garments together as one complete styled outfit.
+
+LAYOUT (STRICT GRID):
+A clean 2 columns x 2 rows grid (4 total full-body views, equal-sized invisible cells).
+
+VIEWPOINTS (left-to-right, top-to-bottom):
+Row 1, Col 1: Front view (0°), facing directly toward the camera.
+Row 1, Col 2: Side profile view (90°), facing straight toward the RIGHT edge of the image.
+Row 2, Col 1: Back view (180°), facing directly away from the camera.
+Row 2, Col 2: Side profile view (270°), facing straight toward the LEFT edge of the image (OPPOSITE direction of Row 1 Col 2).
+
+Items to wear (include EVERY single item faithfully and IDENTICALLY across all 4 viewpoints):
+%s
+
+Strict rules:
+- MANNEQUIN ONLY: %s
+- EXACT CONSISTENCY: Same exact height, head position, floor line, fabric color, pattern/stripes, garment length, headscarf drape (with tied tails visible in side and back views), bag, shoes, and accessories across ALL 4 angles.
+- FIDELITY: Preserve 100%% of every reference garment's exact color, shade, texture, knit/weave, pattern, print, logo, buttons, zippers, lapels, pockets, cuffs, sole shape, and silhouette. Ignore any human models, extra jackets, or mismatched shoes that may appear in the reference photos — take ONLY the specified garment from each reference photo.
+- %s
+- CLEAN UNIFORM GRID: ONE continuous seamless warm off-white studio backdrop (#EDEBE8) and matching smooth studio floor with subtle natural floor shadow beneath each mannequin's feet. NO grid divider lines, NO borders, NO frames, NO text labels, NO numbers, NO watermarks, NO pedestals.
+- ALIGNMENT: Keep every mannequin strictly centered inside its equal-sized invisible quadrant with identical scale and generous balanced top/bottom margin so the image can be sliced cleanly into 4 swipeable frames.`, mannequinDesc, strings.Join(itemDesc, "\n"), mannequinRule, strings.TrimSpace(extraRules.String()))
+	} else {
+		prompt = fmt.Sprintf(`Create a full-body, high-end luxury fashion e-commerce lookbook photograph (vertical 2:3 portrait framing) of %s wearing ALL of the provided reference garments together as one complete styled outfit.
 
 Items to wear (include EVERY single item faithfully):
 %s
@@ -1369,8 +1418,9 @@ Strict rules:
 - %s
 - BACKGROUND & LIGHTING: Seamless uniform warm off-white studio backdrop (#EDEBE8) and matching smooth studio floor, soft diffused fashion-studio lighting, subtle natural floor shadow beneath the mannequin's feet.
 - FRAMING: Centered full-body head-to-toe shot with generous balanced margin above the head and below the shoes. Nothing cropped. Sharp crisp focus.`, mannequinDesc, strings.Join(itemDesc, "\n"), mannequinRule, strings.TrimSpace(extraRules.String()))
+	}
 
-	return h.gemini.GenerateMannequinImageWithLabel(ctx, prompt, images, featureLabel)
+	return h.gemini.GenerateMannequinImageWithConfig(ctx, prompt, images, featureLabel, imgCfg)
 }
 
 func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
@@ -1391,7 +1441,7 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Release()
 
-	outBytes, outMime, err := h.generateMannequinBytes(r.Context(), owner, req.PieceUids, nil, "mannequin")
+	outBytes, outMime, err := h.generateMannequin2x2Bytes(r.Context(), owner, req.PieceUids, "mannequin")
 	if err != nil {
 		if h.billing != nil {
 			_ = h.billing.RefundReservation(r.Context(), res, err.Error())
@@ -1404,6 +1454,28 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Slice 2x2 turnaround into 4 individual portrait frames (<uuid>_4v.jpg, _v1.._v3).
+	if sliced, sliceErr := slice2x2GridToJPEG(outBytes); sliceErr == nil {
+		primary, allViews, saveErr := saveMannequinViewsForOwner(h.uploadsDir, authmw.UserFromContext(r), sliced)
+		if saveErr != nil {
+			if h.billing != nil {
+				_ = h.billing.RefundReservation(r.Context(), res, saveErr.Error())
+			}
+			http.Error(w, "Görsel kaydedilemedi: "+saveErr.Error(), http.StatusInternalServerError)
+			return
+		}
+		if h.billing != nil {
+			_ = h.billing.CommitReservation(r.Context(), res)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"imagePath": primary,
+			"views":     allViews,
+		})
+		return
+	}
+
+	// Fallback if returned image format cannot be sliced (e.g. rare webp): save single image cleanly.
 	ext := ".jpg"
 	switch {
 	case strings.Contains(outMime, "png"):
@@ -1425,8 +1497,9 @@ func (h *Handler) AIGenerateMannequin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	json.NewEncoder(w).Encode(map[string]any{
 		"imagePath": filename,
+		"views":     []string{filename},
 	})
 }
 

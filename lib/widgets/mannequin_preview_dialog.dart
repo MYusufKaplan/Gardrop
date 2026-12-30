@@ -8,8 +8,8 @@ import '../models/clothing_item.dart';
 import '../providers/billing_provider.dart';
 import '../services/api_service.dart';
 import 'billing/billing_prompt_helper.dart';
+import 'mannequin_view_carousel.dart';
 import 'report_ai_content_button.dart';
-import 'server_image.dart';
 
 /// Kullanıcı onayladığında üretilen `imagePath` değerini döndürür;
 /// iptal edilirse `null` döner.
@@ -178,9 +178,10 @@ class _MannequinPreviewDialogState extends State<_MannequinPreviewDialog> {
                           ),
                         )
                       : _imagePath != null
-                      ? ServerImage(
+                      ? MannequinViewCarousel(
                           imagePath: _imagePath!,
                           fit: BoxFit.contain,
+                          compact: true,
                         )
                       : const SizedBox.shrink(),
                 ),
