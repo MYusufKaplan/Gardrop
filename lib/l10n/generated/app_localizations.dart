@@ -1637,7 +1637,7 @@ abstract class AppLocalizations {
   /// No description provided for @plusHeadlineDefault.
   ///
   /// In en, this message translates to:
-  /// **'Turn your entire wardrobe into a calm, intelligent atelier.'**
+  /// **'Bring calm and clarity to your entire wardrobe.'**
   String get plusHeadlineDefault;
 
   /// No description provided for @plusWelcomeSnack.
@@ -1790,17 +1790,17 @@ abstract class AppLocalizations {
   /// **'20 studio cleans or 10 mannequin looks'**
   String get creditsPackMiniSub;
 
-  /// No description provided for @creditsPackAtelier.
+  /// No description provided for @creditsPackStudio.
   ///
   /// In en, this message translates to:
-  /// **'Atelier Pack'**
-  String get creditsPackAtelier;
+  /// **'Studio Pack'**
+  String get creditsPackStudio;
 
-  /// No description provided for @creditsPackAtelierSub.
+  /// No description provided for @creditsPackStudioSub.
   ///
   /// In en, this message translates to:
   /// **'60 studio cleans or 30 mannequin looks'**
-  String get creditsPackAtelierSub;
+  String get creditsPackStudioSub;
 
   /// No description provided for @creditsPackCloset.
   ///
@@ -5119,6 +5119,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TAP / DRAG'**
   String get dnaHint;
+
+  /// No description provided for @settingsAnalyticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage Analytics & Diagnostics'**
+  String get settingsAnalyticsTitle;
+
+  /// No description provided for @settingsAnalyticsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous feature usage and crash reports to improve Ruella (no ad tracking)'**
+  String get settingsAnalyticsSub;
 }
 
 class _AppLocalizationsDelegate

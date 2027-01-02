@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../l10n/l10n_helper.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/storage_helper.dart';
 
 /// 3-step Atelier Archive welcome onboarding with first-time preference setup.
@@ -29,13 +30,29 @@ class _WelcomeOnboardingScreenState extends State<WelcomeOnboardingScreen> {
   int _page = 0;
 
   @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logEvent('onboarding_started', category: 'onboarding');
+    AnalyticsService.logEvent(
+      'onboarding_step_viewed',
+      category: 'onboarding',
+      params: {'step': 0},
+    );
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
   }
 
-  void _finish({bool openAddItem = false}) {
+  void _finish({bool openAddItem = false, bool skipped = false}) {
     WelcomeOnboardingScreen.markSeen();
+    AnalyticsService.logEvent(
+      skipped ? 'onboarding_skipped' : 'onboarding_completed',
+      category: 'onboarding',
+      params: {'open_add_item': openAddItem, 'last_step': _page},
+    );
     context.go('/wardrobe');
     if (openAddItem) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -79,7 +96,14 @@ class _WelcomeOnboardingScreenState extends State<WelcomeOnboardingScreen> {
           children: [
             PageView(
               controller: _pageController,
-              onPageChanged: (i) => setState(() => _page = i),
+              onPageChanged: (i) {
+                setState(() => _page = i);
+                AnalyticsService.logEvent(
+                  'onboarding_step_viewed',
+                  category: 'onboarding',
+                  params: {'step': i},
+                );
+              },
               children: [
                 _SlideOneEspresso(onNext: _next),
                 _SlideTwoPreferences(onNext: _next),
@@ -113,7 +137,7 @@ class _WelcomeOnboardingScreenState extends State<WelcomeOnboardingScreen> {
                   const Spacer(),
                   if (_page < 2)
                     TextButton(
-                      onPressed: () => _finish(openAddItem: false),
+                      onPressed: () => _finish(openAddItem: false, skipped: true),
                       child: Text(
                         context.l10n.commonSkip,
                         style: GardropTypography.eyebrow(

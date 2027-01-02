@@ -1,0 +1,262 @@
+.stage,
+.negative,
+.movie,
+.movie-poster,
+.movie video,
+.light,
+.split-call,
+.split-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stage {
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+.negative {
+  overflow: hidden;
+  will-change: transform;
+}
+.stage[data-shot='reveal'] {
+  background: var(--gallery);
+}
+.movie-poster,
+.movie video {
+  object-fit: cover;
+  object-position: center 27%;
+}
+.stage[data-shot='chair'] :is(.movie-poster, video) {
+  object-position: 50% 5%;
+}
+.stage[data-shot='closet'] :is(.movie-poster, video) {
+  object-position: 38% 4%;
+}
+.stage[data-shot='snap'] :is(.movie-poster, video) {
+  object-position: 41% 44%;
+}
+.stage[data-shot='decision'] :is(.movie-poster, video) {
+  object-position: 66% 3%;
+}
+.stage[data-shot='scan'] :is(.movie-poster, video) {
+  object-position: 55% 14%;
+}
+.stage[data-shot='call'] :is(.movie-poster, video) {
+  object-position: 50% 8%;
+}
+.split-still,
+.split-call {
+  display: grid;
+  grid-template-rows: 47% 53%;
+}
+.split-still img {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+.split-still img + img {
+  object-position: right 0;
+}
+.shop-view {
+  position: absolute;
+  top: var(--shop-center, 50%);
+  left: 50%;
+  inset-inline-end: auto;
+  bottom: auto;
+  width: min(100%, 174dvh);
+  height: auto;
+  aspect-ratio: 1672/940;
+  transform: translate(-50%, -50%);
+  mask-image:
+    linear-gradient(transparent, black 3%, black 97%, transparent),
+    linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+  mask-composite: intersect;
+}
+.lining {
+  position: absolute;
+  z-index: 2;
+  inset: -18% -12%;
+  border-radius: 3.2%;
+  background: url('/_l/intro/lining.webp') left center/100% 100%;
+  box-shadow: 0 0 6vw #27130499;
+}
+.light {
+  background:
+    linear-gradient(
+      180deg,
+      #23120370,
+      transparent min(18%, 155px),
+      transparent 55%,
+      #1e0e0350 74%,
+      #100a06bf 100%
+    ),
+    radial-gradient(ellipse 88% 88%, transparent 45%, #170b052c);
+}
+.stage:has(.insert) .light {
+  background: linear-gradient(180deg, #160a045e, transparent 9%, transparent 79%, #120902c7);
+}
+.caption {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  bottom: calc(var(--controls) + 11px);
+  left: 4%;
+  width: 92%;
+  color: #fffaf2;
+  text-align: center;
+  text-wrap: balance;
+  letter-spacing: -0.018em;
+  font: 500 clamp(18px, min(2.35vw, 3.25dvh), 32px) / 1.26 var(--serif);
+  text-shadow:
+    0 1px 5px #14090299,
+    0 4px 16px #14090280;
+}
+.opening {
+  font-size: clamp(31px, min(4.65vw, 6.5dvh), 100px);
+  letter-spacing: -0.047em;
+  bottom: calc(var(--controls) + 2.4dvh);
+  line-height: 1.12;
+}
+.opening em {
+  display: inline-block;
+  font-weight: 450;
+}
+.conversation {
+  font-size: clamp(24px, 4.9dvh, 62px);
+  font-style: italic;
+}
+@media (max-aspect-ratio: 1/1) {
+  .stage .negative:not(.shop-view) :is(.movie-poster, video) {
+    object-position: center 49%;
+  }
+  .stage[data-shot='closet'] .negative :is(.movie-poster, video) {
+    object-position: 57% 53%;
+  }
+  .stage[data-shot='decision'] .negative :is(.movie-poster, video) {
+    object-position: 61% 50%;
+  }
+  .stage[data-shot='snap'] .negative :is(.movie-poster, video) {
+    object-position: 54% 54%;
+  }
+  .stage[data-shot='call'] .negative {
+    background: #473120;
+  }
+  .caption {
+    font-size: clamp(18px, 5.2vw, 27px);
+    left: 6%;
+    width: 88%;
+    bottom: calc(var(--controls) + 1.1dvh);
+  }
+  .opening {
+    font-size: clamp(28px, 8.7vw, 56px);
+    bottom: calc(var(--controls) + 2dvh);
+  }
+  .opening em {
+    display: block;
+  }
+  .conversation {
+    font-size: clamp(26px, 7vw, 52px);
+  }
+  .stage:has(.insert) .light {
+    background: linear-gradient(#160a0470, transparent 13%, transparent 74%, #120902e0);
+  }
+  .lining {
+    inset: -13% -22%;
+    background-size: 155% 100%;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .caption {
+    font-size: clamp(15px, 4.7dvh, 22px);
+    bottom: calc(var(--controls) + 4px);
+  }
+  .opening {
+    font-size: 7.9dvh;
+  }
+}
+
+/* Fit each half of the call independently. A centre crop of a stacked
+   836 × 1880 negative loses the top participant on a tablet. */
+.split-call canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 2%;
+  min-height: 0;
+  min-width: 0;
+}
+.split-call canvas + canvas {
+  object-position: 50% 5%;
+}
+@media (max-aspect-ratio: 4/5) {
+  .stage[data-shot='call'] .negative {
+    top: 3.2%;
+    height: 96.8%;
+  }
+  .stage[data-shot='call'] {
+    background: #342116;
+  }
+  .stage[data-shot='call'] .light {
+    background: linear-gradient(#342116 2.8%, transparent 12%, transparent 65%, #130a03c9);
+  }
+}
+@media (min-aspect-ratio: 4/5) {
+  .split-still,
+  .split-call {
+    grid-template-rows: 100%;
+    grid-template-columns: 50% 50%;
+  }
+  .split-call canvas {
+    object-position: 34% top;
+  }
+  .split-call canvas + canvas {
+    object-position: 70% top;
+  }
+  .split-still img {
+    object-position: 13% top;
+  }
+  .split-still img + img {
+    object-position: 87% top;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .stage[data-shot='scan'] .negative :is(.movie-poster, video) {
+    object-position: 57% 65%;
+  }
+  .stage[data-shot='closet'] .negative :is(.movie-poster, video) {
+    object-position: 54% 72%;
+  }
+  .stage[data-shot='decision'] .negative :is(.movie-poster, video) {
+    object-position: 59% 62%;
+  }
+}
+@media (max-height: 690px) and (orientation: portrait) {
+  .stage:has(.insert) .caption {
+    font-size: clamp(16px, 4.7vw, 20px);
+    left: 4%;
+    width: 92%;
+  }
+}
+@media (max-height: 630px) and (orientation: landscape) {
+  .stage:has(.insert) .caption {
+    width: 30%;
+    left: 63%;
+    bottom: 49%;
+    transform: translateY(50%);
+    text-align: left;
+    font-size: clamp(19px, 5.15dvh, 31px);
+    line-height: 1.17;
+    letter-spacing: -0.025em;
+  }
+  .stage:has(.insert) .light {
+    background:
+      linear-gradient(0deg, #190c04ac, transparent 19%),
+      linear-gradient(90deg, transparent 48%, #210d0380 68%, #210d0380);
+  }
+}

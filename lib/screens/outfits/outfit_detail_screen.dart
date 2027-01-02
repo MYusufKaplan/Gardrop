@@ -14,6 +14,7 @@ import '../../providers/billing_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/outfit_scoring_service.dart';
 import '../../widgets/billing/billing_prompt_helper.dart';
@@ -58,6 +59,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
       season: outfit.season,
     );
     if (approved != null && mounted) {
+      AnalyticsService.logEvent('ai_mannequin_generated', category: 'ai');
       await context.read<OutfitProvider>().setMannequinImage(outfit, approved);
       if (mounted) {
         setState(() => _preferLayout = false);
@@ -808,6 +810,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
   }
 
   Future<void> _runCritique(Outfit outfit) async {
+    AnalyticsService.logEvent('ai_outfit_critique', category: 'ai');
     setState(() => _isCritiquing = true);
     try {
       final res = await ApiService.critiqueOutfit(
@@ -844,6 +847,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
           .map((u) => u == target.uid ? replacement.uid : u)
           .toList();
       await context.read<OutfitProvider>().updateOutfit(outfit);
+      AnalyticsService.logEvent('piece_swapped', category: 'outfit');
       if (mounted) {
         setState(() => _critique = null);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -962,6 +966,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
   }
 
   Future<void> _exportCollage() async {
+    AnalyticsService.logEvent('outfit_collage_exported', category: 'social');
     final outfitProvider = context.read<OutfitProvider>();
     final wardrobeProvider = context.read<WardrobeProvider>();
     final currentOutfit = outfitProvider.allOutfits.firstWhere(

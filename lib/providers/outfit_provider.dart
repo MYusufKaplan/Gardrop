@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/outfit.dart';
 import '../models/clothing_item.dart';
+import '../services/analytics_service.dart';
 import '../services/api_service.dart';
 import '../services/database_service.dart';
 
@@ -96,6 +97,7 @@ class OutfitProvider extends ChangeNotifier {
     try {
       _outfits = await _db.getAllOutfits();
       _outfits.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      AnalyticsService.syncUserProperties(outfitCount: _outfits.length);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -129,6 +131,18 @@ class OutfitProvider extends ChangeNotifier {
 
     await _db.saveOutfit(outfit);
     _outfits.insert(0, outfit);
+    AnalyticsService.logEvent(
+      'outfit_created',
+      category: 'outfit',
+      params: {
+        'piece_count': clothingItemUids.length,
+        'has_mannequin':
+            mannequinImagePath != null && mannequinImagePath.trim().isNotEmpty,
+        if (occasion != null && occasion.isNotEmpty) 'occasion': occasion,
+        if (season != null && season.isNotEmpty) 'season': season,
+      },
+    );
+    AnalyticsService.syncUserProperties(outfitCount: _outfits.length);
     notifyListeners();
     return outfit;
   }
@@ -158,6 +172,11 @@ class OutfitProvider extends ChangeNotifier {
   Future<void> moveOutfitToFolder(Outfit outfit, String? folder) async {
     final trimmed = folder?.trim();
     outfit.folder = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    AnalyticsService.logEvent(
+      'outfit_folder_moved',
+      category: 'outfit',
+      params: {'has_folder': outfit.folder != null},
+    );
     await updateOutfit(outfit);
   }
 
@@ -225,6 +244,8 @@ class OutfitProvider extends ChangeNotifier {
       await _db.deleteOutfit(outfit.id!, uid: outfit.uid);
     }
     _outfits.removeWhere((o) => o.id == outfit.id);
+    AnalyticsService.logEvent('outfit_deleted', category: 'outfit');
+    AnalyticsService.syncUserProperties(outfitCount: _outfits.length);
     notifyListeners();
   }
 
@@ -255,11 +276,21 @@ class OutfitProvider extends ChangeNotifier {
 
   Future<void> toggleFavorite(Outfit outfit) async {
     outfit.isFavorite = !outfit.isFavorite;
+    AnalyticsService.logEvent(
+      'outfit_favorited',
+      category: 'outfit',
+      params: {'favorited': outfit.isFavorite},
+    );
     await updateOutfit(outfit);
   }
 
   Future<void> rateOutfit(Outfit outfit, int rating) async {
     outfit.rating = rating;
+    AnalyticsService.logEvent(
+      'outfit_rated',
+      category: 'outfit',
+      params: {'rating': rating},
+    );
     await updateOutfit(outfit);
   }
 

@@ -2,10 +2,15 @@
   "hosting": {
     "site": "ruella-prod",
     "public": "site",
-    "cleanUrls": true,
+    "redirects": [
+      {
+        "regex": "^/(?P<path>.*)$",
+        "destination": "https://ruella.app/:path",
+        "type": 301
+      }
+    ],
     "ignore": [
-      "firebase.json",
-      "**/.*"
+      "**"
     ]
   }
 }

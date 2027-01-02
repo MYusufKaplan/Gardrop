@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#211812" />
+    <meta
+      name="description"
+      content="See how Ruella turns your closet into outfits and helps you decide what to bring home."
+    />
+    <title>Ruella · Rediscover your wardrobe</title>
+    <meta name="apple-itunes-app" content="app-id=6853576351" />
+    <link rel="icon" href="/_l/icon.png" />
+    <script>
+      // Begin the opening still before the app bundle or typefaces arrive.
+      const path = location.pathname.replace(/\/$/, '')
+      // Flutter previously used fragment routes at the domain root. Fragments
+      // never reach the server, so preserve them before starting the movie.
+      if (!path && /^#\/admin\/?(?:\?|$)/.test(location.hash)) {
+        location.replace('/admin')
+      } else if (
+        !path &&
+        /^#\/(wardrobe|outfits|stylist|stats|add|welcome|settings)\/?(?:\?|$)/.test(location.hash)
+      ) {
+        location.replace('/app/' + location.search + location.hash)
+      }
+      let first = !path && !history.state?.overview
+      try {
+        if (localStorage.getItem('ruella.seenIntro.v1')) first = false
+      } catch {}
+      const params = new URLSearchParams(location.search)
+      if ((first || path === '/story') && !params.has('t') && !params.has('from')) {
+        const poster = document.createElement('link')
+        poster.rel = 'preload'
+        poster.as = 'image'
+        poster.fetchPriority = 'high'
+        poster.href =
+          '/_l/intro/' +
+          (matchMedia('(max-aspect-ratio:1/1)').matches ? 'chair-tall' : 'chair') +
+          '.webp'
+        document.head.append(poster)
+      }
+    </script>
+    <link
+      rel="preload"
+      href="/_l/fonts/story-serif.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="/_l/fonts/story-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      body {
+        margin: 0;
+        background: #2a1b14;
+        color: #faf8f4;
+      }
+      noscript {
+        display: block;
+        max-width: 38em;
+        margin: 12vh auto;
+        padding: 2em;
+        font: 20px/1.5 Georgia;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript
+      ><h1>Ruella</h1>
+      <p>Rediscover your wardrobe.</p>
+      <p>
+        Photograph your clothes, preview outfits and see how a new piece works with what you already
+        own.
+      </p>
+      <a href="https://apps.apple.com/app/id6853576351">Download on the App Store</a>
+      <a href="/app/">Open the web app</a></noscript
+    >
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

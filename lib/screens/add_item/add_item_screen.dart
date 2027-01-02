@@ -11,6 +11,7 @@ import '../../providers/billing_provider.dart';
 import '../../providers/custom_tags_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../widgets/before_after_slider.dart';
@@ -842,6 +843,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     final path = await ImageService.pickImageWithSource(context);
     if (path != null && mounted) {
       HapticFeedback.lightImpact();
+      AnalyticsService.logEvent('item_photo_picked', category: 'wardrobe');
       setState(() {
         _imagePath = path;
         _originalImagePath = path;
@@ -851,6 +853,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
   }
 
   Future<void> _runStudioAndTag() async {
+    AnalyticsService.logEvent('ai_studio_and_tag', category: 'ai');
     final token = await _runTouchUp();
     if (mounted) {
       await _runAutoTag(useCurrentImage: true, touchUpToken: token);
@@ -863,6 +866,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     setState(() => _isTouchingUp = true);
     try {
       final result = await ApiService.touchUpImageDetailed(src);
+      AnalyticsService.logEvent('ai_touch_up', category: 'ai');
       if (!mounted) return result.touchUpToken;
       setState(() {
         _originalImagePath ??= src;
@@ -918,6 +922,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       if (!mounted) return;
       final provider = context.read<CustomTagsProvider>();
       await provider.addCategory(result);
+      AnalyticsService.logEvent('custom_category_added', category: 'wardrobe');
       setState(() {
         _selectedCategory = result;
         _selectedSubCategory = null;
@@ -1007,6 +1012,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
         src,
         touchUpToken: touchUpToken,
       );
+      AnalyticsService.logEvent(
+        'ai_auto_tag',
+        category: 'ai',
+        params: {'paired_studio': touchUpToken != null},
+      );
       if (!mounted) return;
       _applyAiFields(data, includeBrandAndPrice: false);
       BillingProvider.maybeOf(context, listen: false)?.load();
@@ -1042,6 +1052,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
       final data = await ApiService.scrapeWishlist(
         url: url,
         imagePath: existingImage,
+      );
+      AnalyticsService.logEvent(
+        'wishlist_url_imported',
+        category: 'ai',
+        params: {'has_url': url.isNotEmpty},
       );
       if (!mounted) return;
       _applyAiFields(

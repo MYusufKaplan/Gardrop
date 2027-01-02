@@ -1,0 +1,243 @@
+.moment {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(90deg, transparent, black 3% 97%, transparent),
+    linear-gradient(transparent, black 2% 98%, transparent);
+  mask-composite: intersect;
+}
+.moment.playing {
+  animation: appear 3s both;
+}
+@keyframes appear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  94% {
+    opacity: 1;
+  }
+}
+.wheel {
+  position: absolute;
+  width: 9.45%;
+  aspect-ratio: 1;
+  top: 14.9%;
+  left: 68.12%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-19deg) scaleY(1.08);
+  pointer-events: none;
+  overflow: hidden;
+}
+.wheel > div {
+  width: 100%;
+  height: 100%;
+  animation: turn-palette 2.6s cubic-bezier(0.22, 0.08, 0.08, 1) both;
+}
+/* Project the circular wheel into the wall plane, keeping the brass rim still. */
+.wheel img {
+  position: absolute;
+  width: calc(100% / 0.0945);
+  left: 50%;
+  top: 50%;
+  transform-origin: 68.12% 14.9%;
+  transform: translate(-68.12%, -14.9%) scaleY(calc(1 / 1.08)) rotate(19deg);
+}
+@keyframes turn-palette {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.remark.guest-0 {
+  --person-x: 25%;
+  --person-y: 21.5%;
+  --tail: 82%;
+}
+.remark.guest-1 {
+  --person-x: 53.3%;
+  --person-y: 28%;
+  --tail: 89%;
+}
+.remark.guest-2 {
+  --person-x: 70.5%;
+  --person-y: 34.5%;
+  --tail: 13%;
+}
+.remark {
+  position: absolute;
+  left: var(--person-x);
+  top: var(--person-y);
+  width: min(208px, 51vw);
+  transform: translate(calc(-1 * var(--tail)), calc(-100% - 10px));
+}
+.speech {
+  padding: 14px 18px;
+  border-radius: 18px;
+  color: #39221a;
+  background: #fffaf2;
+  box-shadow: 0 8px 32px #411c1033;
+  font: 500 17px/1.22 var(--serif);
+  text-align: left;
+  z-index: 3;
+  pointer-events: none;
+}
+.speech::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--tail, 50%);
+  transform: translate(-50%, -1px);
+  border: 10px solid transparent;
+  border-top-color: #fffaf2;
+}
+.speech b {
+  display: block;
+  font: 650 10px/1.4 var(--sans);
+  letter-spacing: 0.12em;
+  color: #8f422c;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.pause-motion {
+  position: absolute;
+  right: var(--gutter);
+  bottom: var(--bottom);
+  border-radius: 50%;
+  border: 1px solid #8f422c40;
+  color: #672f21;
+  background: #fff9f0aa;
+}
+.pause-motion svg {
+  width: 16px;
+}
+/* Below this size the space above Su is narrower than her speech bubble.
+   Use the gap between the rack and counter instead. */
+@media (max-width: 1120px) {
+  .remark.guest-0 {
+    --person-x: 23%;
+  }
+}
+@media (max-width: 1240px), (max-height: 735px) {
+  .remark {
+    font-size: 15px;
+    padding: 10px 12px;
+  }
+  .remark.guest-1 {
+    width: min(16%, 208px);
+  }
+}
+@media (max-width: 940px), (max-height: 615px) {
+  .remark.guest-1 {
+    --tail: 37%;
+    top: 37%;
+    left: 59%;
+    width: min(26%, 208px);
+    transform: translateX(-50%);
+  }
+  .remark.guest-1::after {
+    top: 0;
+    transform: translate(-50%, -98%) rotate(180deg);
+  }
+}
+@media (max-width: 940px), (max-height: 795px) {
+  .remark {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+}
+@media (max-width: 940px), (max-height: 615px), (max-width: 1120px) and (max-height: 690px) {
+  .remark.guest-0 {
+    --tail: 74%;
+    top: 53%;
+    left: 23%;
+    width: min(28%, 208px);
+    transform: translateX(-74%);
+  }
+  .remark.guest-0::after {
+    top: 0;
+    transform: translate(-50%, -98%) rotate(180deg);
+  }
+}
+@media (max-width: 940px), (max-height: 615px) {
+  .remark.guest-2 {
+    --tail: 86%;
+    top: 37%;
+    left: 59%;
+    width: min(26%, 208px);
+    transform: translateX(-50%);
+  }
+  .remark.guest-2::after {
+    top: 0;
+    transform: translate(-50%, -98%) rotate(180deg);
+  }
+}
+@media (max-width: 530px) and (aspect-ratio > 4/5) {
+  .shop .remark {
+    left: 2%;
+    width: 65%;
+    top: 53%;
+    transform: none;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .remark b {
+    display: inline;
+    margin-right: 6px;
+  }
+  .remark.guest-0 {
+    --tail: 34%;
+  }
+  .remark.guest-1 {
+    --tail: 80%;
+  }
+}
+@media (max-width: 410px) and (aspect-ratio > 4/5) {
+  .shop .entrance {
+    top: calc(72% + 10px);
+  }
+  .shop .remark {
+    top: calc(40% + 22px);
+    width: 66%;
+    padding: 3px 7px;
+    font-size: 12px;
+    line-height: 1.08;
+    border-radius: 8px;
+  }
+  .remark b {
+    font-size: 9px;
+    letter-spacing: 0;
+    margin-right: 3px;
+    line-height: 1;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .atelier:has(.remark) .welcome {
+    visibility: hidden;
+  }
+  .shop .remark {
+    top: 7%;
+    left: var(--person-x);
+    width: min(73vw, 290px);
+    padding: 10px 12px;
+    font-size: clamp(14px, 4.2vw, 20px);
+    transform: translate(calc(-1 * var(--tail)), calc(-100% - 8px));
+  }
+  .shop .speech.remark::after {
+    top: 100%;
+    transform: translate(-50%, -1px);
+  }
+  .remark.guest-0 {
+    --tail: 10%;
+  }
+  .remark.guest-1 {
+    --tail: 50%;
+  }
+  .remark.guest-2 {
+    --tail: 84%;
+  }
+}

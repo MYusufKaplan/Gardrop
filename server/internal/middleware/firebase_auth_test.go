@@ -197,6 +197,16 @@ func TestFirebaseMiddleware_IDTokenAndRejections(t *testing.T) {
 	if browserMissingRec.Code != http.StatusFound || browserMissingRec.Header().Get("Location") != "/login" {
 		t.Fatalf("expected 302 /login without cookie, got %d loc=%q", browserMissingRec.Code, browserMissingRec.Header().Get("Location"))
 	}
+
+	// 4. Public legal pages and favicon bypass auth in firebase mode.
+	for _, pubPath := range []string{"/privacy", "/privacy.html", "/terms", "/terms.html", "/delete-account", "/delete-account.html", "/favicon.png"} {
+		pubReq := httptest.NewRequest(http.MethodGet, pubPath, nil)
+		pubRec := httptest.NewRecorder()
+		handler.ServeHTTP(pubRec, pubReq)
+		if pubRec.Code != http.StatusOK {
+			t.Fatalf("expected public path %s to return 200 without auth, got %d", pubPath, pubRec.Code)
+		}
+	}
 }
 
 func TestIsAdmin_FirebaseModeFailsClosed(t *testing.T) {

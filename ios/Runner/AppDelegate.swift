@@ -7,7 +7,7 @@ import UserNotifications
   private let remindersChannelName = "app.ruella.mobile/reminders"
   private let morningReminderIdentifier = "ruella_morning_looks"
   private let morningReminderTitle = "Günaydın — Ruella"
-  private let morningReminderBody = "Bugünün havasına göre 3 hazır kombinin atölyede bekliyor"
+  private let morningReminderBody = "Bugünün havasına göre 3 hazır kombinin seni bekliyor"
 
   private var remindersChannel: FlutterMethodChannel?
 

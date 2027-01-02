@@ -13,5 +13,5 @@ Ruella, kıyafetlerini tek bir sakin ve özel alanda düzenlemeni, elindeki par�
 Ruella Plus ve Krediler (İsteğe Bağlı Uygulama İçi Satın Alımlar):
 Dolap yönetimi, manuel kombinler ve giyim takvimi ücretsizdir. Süresi dolmayan isteğe bağlı Kredi paketleri Stüdyo Temizleme ve Manken Görseli özellikleri için kullanılır. Ruella Plus (Aylık veya Yıllık abonelik) aylık 30 Kredi, Toplu Fotoğraf Ekle, Stil DNA ve genişletilmiş AI stilist araçları sunar. Aboneliğini Google Play abonelik ayarlarından istediğin zaman yönetebilirsin.
 
-Gizlilik Politikası: https://ruella-prod.web.app/privacy
-Kullanım Koşulları: https://ruella-prod.web.app/terms
+Gizlilik Politikası: https://ruella.app/privacy
+Kullanım Koşulları: https://ruella.app/terms

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../services/analytics_service.dart';
 import '../services/api_service.dart';
 import '../services/billing_sdk.dart';
 
@@ -114,6 +115,7 @@ class BillingProvider extends ChangeNotifier {
       _quotas = parsed;
     }
     _hasLoaded = true;
+    AnalyticsService.syncUserProperties(plan: _plan);
     notifyListeners();
   }
 

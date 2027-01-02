@@ -3,7 +3,7 @@
 Welcome! Android + backend + Firebase Auth + isolated GCP production infrastructure are complete, verified on real devices, and merged into `main` (`e28a998`). Your job on macOS/Xcode is to bring **Ruella iOS** to the same commercial polish and get it ready for **TestFlight / App Store** submission on branch **`feat/mobile-ios`**.
 
 Read these two reference docs first:
-- [BRAND.md](file:///home/myusuf/Projects/Gardrop/docs/BRAND.md) — **"Quiet Luxury on the eyes, Warm Honest Best Friend in the voice"** (Atelier Archive design system: `#FAF8F4` warm parchment, `#F5EFE6` candlelight paper, `#141312` dark charcoal, `#1A1918` matte espresso folios, `#B5654D` terracotta accents, `Playfair Display` + `DM Mono` + `Plus Jakarta Sans`).
+- [BRAND.md](file:///home/myusuf/Projects/Gardrop/docs/BRAND.md) — **"Quiet Luxury on the eyes, Warm Honest Best Friend in the voice"** (Gallery-First editorial design system: `#FAF8F4` warm parchment, `#F5EFE6` candlelight paper, `#141312` dark charcoal, `#1A1918` matte espresso folios, `#B5654D` terracotta accents, `Playfair Display` + `DM Mono` + `Plus Jakarta Sans`).
 - [AUTH_INFRA_PLAN.md](file:///home/myusuf/Projects/Gardrop/docs/AUTH_INFRA_PLAN.md) — full architecture, GCP/Firebase IDs, store ownership decisions, Phase 5 (`ruella.app` next month), and Phase 6 submission plan.
 
 ---
@@ -24,18 +24,18 @@ Read these two reference docs first:
 - **Isolated GCP / Firebase Project:** `ruella-prod` (`48930937076`, region `europe-west1`)
 - **iOS Firebase App ID:** `1:48930937076:ios:1f96943a4ce1c4812766a1`
 - **Android Firebase App ID:** `1:48930937076:android:e2b9bdc2182a0aaf2766a1`
-- **Live Backend (`ruella-api`, revision `ruella-api-00003-f9r`):**
-  - `https://ruella-api-lcja37oraa-ew.a.run.app` (already configured as `ApiService.defaultMobileBaseUrl` in [api_service.dart](file:///home/myusuf/Projects/Gardrop/lib/services/api_service.dart))
+- **Live Backend (`ruella-api`):**
+  - `https://api.ruella.app` (already configured as `ApiService.defaultMobileBaseUrl` in [api_service.dart](file:///home/myusuf/Projects/Gardrop/lib/services/api_service.dart))
   - Auth mode: `firebase` (`AUTH_MODE=firebase`, `FIREBASE_PROJECT_ID=ruella-prod`)
   - Mandatory deletion endpoint live: `DELETE /api/account` (`X-Confirm-Delete: DELETE`)
   - Legacy accounts already migrated & verified (`LEGACY_OWNER_MAP` removed):
     - `yusrakaplannn@gmail.com` → UID `TDlVEhOrIMMxrsXvU7Nh0IIxC1b2` (159 items, 38 outfits, mannequins, tags)
     - `engineermyusuf@gmail.com` → UID `IiwHRHmA4hZzKnlxrbSCzBOXimF2` (admin + mobile wardrobe)
-- **Live Legal Pages (Firebase Hosting, HTTP 200):**
-  - `https://ruella-prod.web.app`
-  - `https://ruella-prod.web.app/privacy`
-  - `https://ruella-prod.web.app/terms`
-  - `https://ruella-prod.web.app/delete-account`
+- **Live Legal Pages (Firebase Hosting `ruella-site`, HTTP 200; `ruella-prod.web.app` 301-redirects):**
+  - `https://ruella.app`
+  - `https://ruella.app/privacy`
+  - `https://ruella.app/terms`
+  - `https://ruella.app/delete-account`
   - Centralized in [legal_urls.dart](file:///home/myusuf/Projects/Gardrop/lib/services/legal_urls.dart).
 
 ### iOS Repo Plumbing Already Prepared (Unverified on macOS/Xcode!)
@@ -100,7 +100,7 @@ Because Android was built on Linux, these iOS changes were prepared carefully an
      - `cancelMorning`: remove pending notification request `ruella_morning_looks`.
      - Match Android copy verbatim from [MorningReminderReceiver.kt](file:///home/myusuf/Projects/Gardrop/android/app/src/main/kotlin/app/ruella/mobile/MorningReminderReceiver.kt):
        - Title: `"Günaydın — Ruella"`
-       - Body: `"Bugünün havasına göre 3 hazır kombinin atölyede bekliyor"`
+       - Body: `"Bugünün havasına göre 3 hazır kombinin seni bekliyor"`
    - Set `UNUserNotificationCenter.current().delegate` if foreground presentation is desired.
 2. **iOS Share Extension** — `MethodChannel('app.ruella.mobile/share_intent')` in [share_intent_service.dart](file:///home/myusuf/Projects/Gardrop/lib/services/share_intent_service.dart)
    - *(Optional for first TestFlight build, great polish for public launch.)*
@@ -123,10 +123,10 @@ Because Android was built on Linux, these iOS changes were prepared carefully an
 - [ ] Bump build number in [pubspec.yaml](file:///home/myusuf/Projects/Gardrop/pubspec.yaml) (`1.0.0+2`, etc.) as needed.
 - [ ] Archive in Xcode (`Product → Archive`) and upload to **TestFlight** under Yusuf's Apple Organization.
 - [ ] Prepare App Store Connect metadata:
-  - Privacy Policy: `https://ruella-prod.web.app/privacy` *(swap to `https://ruella.app/privacy` in Phase 5)*
-  - Support URL: `https://ruella-prod.web.app` *(swap in Phase 5)*
+  - Privacy Policy: `https://ruella.app/privacy`
+  - Support URL: `https://ruella.app/`
   - App Review notes explaining Sign in with Apple / Google Sign-In flow (include test guidance if needed).
-  - Real iPhone screenshots matching Ruella's Atelier Archive aesthetic.
+  - Real iPhone screenshots matching Ruella's warm editorial aesthetic.
 
 ---
 

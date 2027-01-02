@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static const String googleServerClientId =
       '48930937076-elll1fp3hpq9p4ibbpvshgr1tqokuc06.apps.googleusercontent.com';
+  static const String webMeasurementId =
+      String.fromEnvironment('GA4_MEASUREMENT_ID');
 
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -25,13 +27,14 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
+  static final FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyAFtHlL2DaXKyxB7H65G9GsjDaLf5h2MNM',
     appId: '1:48930937076:web:eaaa0d9054c6007b2766a1',
     messagingSenderId: '48930937076',
     projectId: 'ruella-prod',
     authDomain: 'ruella-prod.firebaseapp.com',
     storageBucket: 'ruella-prod.firebasestorage.app',
+    measurementId: webMeasurementId.isNotEmpty ? webMeasurementId : null,
   );
 
   static const FirebaseOptions android = FirebaseOptions(

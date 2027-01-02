@@ -16,6 +16,7 @@ import (
 
 	"gardrop-server/internal/ai"
 	"gardrop-server/internal/database"
+	"gardrop-server/internal/webapp"
 )
 
 const FirebaseSessionCookieName = "ruella_session"
@@ -220,9 +221,17 @@ func isPublicPath(path string) bool {
 		path == "/api/login" ||
 		path == "/api/logout" ||
 		path == "/api/session" ||
+		path == "/api/analytics/public" ||
 		path == "/api/billing/play/rtdn" ||
 		path == "/api/billing/apple/notifications" ||
 		path == "/api/internal/billing-sync" ||
+		path == "/privacy" ||
+		path == "/privacy.html" ||
+		path == "/terms" ||
+		path == "/terms.html" ||
+		path == "/delete-account" ||
+		path == "/delete-account.html" ||
+		path == "/favicon.png" ||
 		strings.HasPrefix(path, "/uploads/")
 }
 
@@ -233,7 +242,7 @@ func rejectUnauthorized(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"error":"unauthorized"}`))
 		return
 	}
-	http.Redirect(w, r, "/login", http.StatusFound)
+	http.Redirect(w, r, webapp.LoginURL(r), http.StatusFound)
 }
 
 // NewAuthMiddleware returns either the Firebase JWT/Session middleware or the legacy cookie/bearer middleware.
@@ -248,7 +257,7 @@ func NewAuthMiddleware(cfg AuthConfig) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isPublicPath(r.URL.Path) {
+			if isPublicPath(r.URL.Path) || webapp.IsPublic(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -336,7 +345,7 @@ func CookieAuth(next http.Handler) http.Handler {
 		path := r.URL.Path
 
 		// Public paths
-		if isPublicPath(path) {
+		if isPublicPath(path) || webapp.IsPublic(r) {
 			next.ServeHTTP(w, r)
 			return
 		}

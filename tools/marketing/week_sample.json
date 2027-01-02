@@ -1,0 +1,241 @@
+{
+  "week": "sample-week-01-en",
+  "default_lang": "en",
+  "pins": [
+    {
+      "id": "pin-01-en-modest-trench",
+      "lang": "en",
+      "board_key": "modest",
+      "layout": "editorial_lookbook",
+      "theme": "light",
+      "eyebrow": "MODEST OUTFIT INSPIRATION",
+      "headline": "One camel coat,<br><em>5 calm modest looks</em>",
+      "image": "modest_trench_look.png",
+      "image_bg": "#E8E5DE",
+      "image_fit": "contain",
+      "swatches": [
+        {"hex": "#B8956A", "name": "Camel"},
+        {"hex": "#EFE9DF", "name": "Cream Silk"},
+        {"hex": "#DDD3C3", "name": "Ecru"},
+        {"hex": "#3B2B23", "name": "Espresso"}
+      ],
+      "caption": "Pair a cream silk scarf, wide-leg ecru trousers, and espresso loafers to turn one tailored coat into a full week of outfits.",
+      "footer": "ruella.app",
+      "pin_title": "One Camel Coat, 5 Calm Modest Outfits | Ruella",
+      "pin_description": "Quiet luxury modest outfit inspiration featuring a tailored camel wool trench, cream silk scarf, ecru trousers, and espresso loafers. Plan looks from your own closet at ruella.app.",
+      "alt_text": "Flat-lay of a camel wool trench coat, cream silk headscarf, ecru wide-leg trousers, brown structured bag, and espresso leather loafers.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=sample-week-01-en&utm_content=pin-01",
+      "schedule": "2027-01-04T15:00:00Z"
+    },
+    {
+      "id": "pin-02-en-winter-capsule",
+      "lang": "en",
+      "board_key": "capsule",
+      "layout": "capsule_grid",
+      "theme": "stone",
+      "eyebrow": "CAPSULE WARDROBE IDEAS",
+      "headline": "12-piece winter<br><em>wardrobe formula</em>",
+      "caption": "Neutral layers, crisp tailoring, and repeatable outfits that actually get worn every week.",
+      "image": "capsule_winter_grid.png",
+      "image_bg": "#F0EFEA",
+      "image_fit": "contain",
+      "callouts": [
+        {"title": "2 Tailored Coats", "body": "Camel wool + charcoal drape for instant polish."},
+        {"title": "4 Core Knits", "body": "Oatmeal, espresso, cream, and soft black."},
+        {"title": "Color Harmony", "body": "Every top pairs with every bottom & boot."}
+      ],
+      "footer": "ruella.app",
+      "pin_title": "12-Piece Quiet Luxury Winter Capsule Wardrobe Formula",
+      "pin_description": "Build a calm, versatile winter capsule wardrobe with oatmeal cashmere, camel wool, and espresso leather. Rediscover your closet with Ruella at ruella.app.",
+      "alt_text": "Minimalist flat-lay grid showing an oatmeal cashmere sweater, camel blazer, charcoal trousers, beige scarf, black Chelsea boots, and gold watch.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=sample-week-01-en&utm_content=pin-02",
+      "schedule": "2027-01-05T16:00:00Z"
+    },
+    {
+      "id": "pin-03-en-color-harmony",
+      "lang": "en",
+      "board_key": "color_harmony",
+      "layout": "editorial_lookbook",
+      "theme": "light",
+      "eyebrow": "COLOR HARMONY GUIDE",
+      "headline": "Terracotta, cream<br>& <em>effortless warmth</em>",
+      "image": "touchup_after.png",
+      "image_bg": "#ECEADE",
+      "image_fit": "contain",
+      "swatches": [
+        {"hex": "#B5654D", "name": "Terracotta"},
+        {"hex": "#EFE9DF", "name": "Warm Cream"},
+        {"hex": "#434240", "name": "Charcoal"},
+        {"hex": "#3B2B23", "name": "Espresso"}
+      ],
+      "caption": "Anchor one warm knit against soft neutrals so every piece feels cohesive without trying too hard.",
+      "footer": "ruella.app",
+      "pin_title": "Terracotta, Cream & Charcoal Outfit Color Palette | Ruella",
+      "pin_description": "A balanced warm-neutral color harmony formula anchored by a terracotta knit cardigan, cream, charcoal, and espresso. Discover your closet palette at ruella.app.",
+      "alt_text": "Studio catalog photograph of a terracotta ribbed knit cardigan with four tortoiseshell buttons paired with a warm-neutral color swatch palette.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=sample-week-01-en&utm_content=pin-03",
+      "schedule": "2027-01-06T16:00:00Z"
+    },
+    {
+      "id": "pin-04-en-fitting-room-check",
+      "lang": "en",
+      "board_key": "smart_closet",
+      "layout": "fit_check_poster",
+      "theme": "espresso",
+      "eyebrow": "SMART CLOSET · FIT CHECK",
+      "score": "87/100",
+      "headline": "Ask your closet<br><em>before you buy</em>",
+      "image": "touchup_after.png",
+      "verdict": "It fits your closet.",
+      "badge": "+6 OUTFITS",
+      "quote": "This warm terracotta tone pairs naturally with your cream, ecru, and charcoal staples — easy to wear across three seasons.",
+      "poll_left": "Buy",
+      "poll_right": "Pass",
+      "footer": "ruella.app",
+      "pin_title": "Ask Your Closet Before You Buy: 87/100 · +6 Outfits | Ruella",
+      "pin_description": "Snap any piece in the fitting room and see how many outfits it unlocks with clothes you already own. Honest shopping advice at ruella.app.",
+      "alt_text": "Matte espresso editorial poster showing a fitting-room wardrobe fit check score of 87 out of 100 and plus 6 outfits for a terracotta cardigan.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=sample-week-01-en&utm_content=pin-04",
+      "schedule": "2027-01-07T16:00:00Z"
+    }
+  ],
+  "carousels": [
+    {
+      "id": "carousel-01-en-closet-visibility",
+      "lang": "en",
+      "theme": "light",
+      "footer": "ruella.app",
+      "schedule": "2027-01-08T16:00:00Z",
+      "caption": "If you have 100 pieces in your closet and still feel like you have nothing to wear, the problem isn't a lack of clothes — it's visibility.\n\nTry these 4 calm habits this weekend. Save this for your next closet reset and rediscover what you already own at ruella.app.",
+      "tags": ["capsulewardrobe", "digitalcloset", "outfitideas", "modestfashion", "slowfashion", "costperwear", "ruella"],
+      "slides": [
+        {
+          "kind": "cover",
+          "theme": "light",
+          "eyebrow": "SMART CLOSET · GUIDE",
+          "headline": "100 pieces in your closet and still <em>nothing to wear?</em>",
+          "body": "You probably don't need more clothes. Most of your wardrobe simply stays out of sight, so you keep repeating the same six outfits.",
+          "image": "capsule_winter_grid.png",
+          "image_bg": "#F0EFEA",
+          "image_fit": "contain",
+          "cue": "Swipe for 4 calm closet habits →"
+        },
+        {
+          "kind": "point",
+          "theme": "stone",
+          "eyebrow": "STEP ONE · REAL VALUE",
+          "number": "01",
+          "headline": "Check <em>cost per wear,</em> not the price tag",
+          "body": "A $180 wool coat worn 45 times costs $4 per wear. A discounted impulse buy worn once is always the most expensive piece you own.",
+          "stat": {
+            "value": "$180 ÷ 45 wears = $4",
+            "label": "Ruella quietly tracks cost per wear for every item in your archive."
+          }
+        },
+        {
+          "kind": "point",
+          "theme": "espresso",
+          "eyebrow": "STEP TWO · SHOPPING",
+          "number": "02",
+          "headline": "Apply the <em>3-outfit rule</em> before buying",
+          "body": "If a new piece doesn't pair with at least three bottoms, shoes, or layers already in your closet, it will likely wait on a hanger.",
+          "stat": {
+            "value": "+6 new outfits",
+            "label": "Snap a photo in the fitting room for an honest fit score and instant pairings."
+          }
+        },
+        {
+          "kind": "before_after",
+          "theme": "light",
+          "eyebrow": "STEP THREE · VISIBILITY",
+          "headline": "Turn bed snapshots into a <em>calm studio archive</em>",
+          "body": "When every garment has clean light and calm framing, your eyes spot fresh outfit combinations in seconds.",
+          "before_image": "touchup_before.png",
+          "after_image": "touchup_after.png",
+          "before_label": "BEFORE",
+          "after_label": "AFTER STUDIO",
+          "note": "Same cardigan — just clean framing and diffused studio light."
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "eyebrow": "RUELLA · STUDIO",
+          "badge": "iOS & Android",
+          "headline": "Rediscover your <em>wardrobe.</em>",
+          "body": "Add your favorite pieces, get weather-ready outfit ideas every morning, and check new buys before heading to checkout.",
+          "button": "Start Free · ruella.app",
+          "note": "Save this guide or send it to a friend doing a closet reset."
+        }
+      ]
+    }
+  ],
+  "reels": [
+    {
+      "id": "reel-01-en-bed-to-studio",
+      "lang": "en",
+      "title": "From Messy Bed Photo to Studio Closet",
+      "caption": "Turn a quick bedroom snapshot into a clean studio catalog piece — then preview full mannequin outfits from clothes you already own.\n\nApp: Ruella (ruella.app)",
+      "tags": ["digitalcloset", "capsulewardrobe", "outfitideas", "modestfashion", "wardrobeapp", "ruella"],
+      "platforms": ["instagram", "youtube", "tiktok"],
+      "schedule": "2027-01-09T16:30:00Z",
+      "scenes": [
+        {
+          "kind": "hook",
+          "theme": "espresso",
+          "duration": 2.6,
+          "eyebrow": "RUELLA STUDIO",
+          "headline": "Messy bed photo<br>→ <em>studio catalog</em>",
+          "sub": "Make your everyday closet feel like a private boutique."
+        },
+        {
+          "kind": "photo_reveal",
+          "theme": "light",
+          "duration": 2.6,
+          "transition": "fade",
+          "transition_duration": 0.4,
+          "eyebrow": "BEFORE · PHONE SNAPSHOT",
+          "headline": "A quick evening<br><em>bedroom photo</em>",
+          "image": "touchup_before.png",
+          "label": "BEFORE",
+          "label_accent": false,
+          "sub": "Wrinkled linen, dim lighting, cluttered frame."
+        },
+        {
+          "kind": "photo_reveal",
+          "theme": "stone",
+          "duration": 3.0,
+          "transition": "wipeleft",
+          "transition_duration": 0.55,
+          "eyebrow": "AFTER · RUELLA STUDIO",
+          "headline": "Clean, steamed &<br><em>catalog ready</em>",
+          "image": "touchup_after.png",
+          "label": "AFTER",
+          "label_accent": true,
+          "sub": "Same cardigan — ready to style in seconds."
+        },
+        {
+          "kind": "phone_showcase",
+          "theme": "light",
+          "duration": 3.2,
+          "transition": "smoothleft",
+          "transition_duration": 0.45,
+          "eyebrow": "MANNEQUIN LOOKBOOK",
+          "headline": "See full looks<br><em>before you dress</em>",
+          "screen_image": "outfits_screen_en_clean.png",
+          "look_image": "modest_trench_look.png",
+          "sub": "Modest styling rules & daily weather suggestions built in."
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "duration": 3.0,
+          "transition": "fade",
+          "transition_duration": 0.45,
+          "headline": "Rediscover<br>your <em>wardrobe.</em>",
+          "sub": "Try Ruella free on iOS and Android.",
+          "button": "ruella.app"
+        }
+      ]
+    }
+  ]
+}

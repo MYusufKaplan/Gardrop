@@ -16,6 +16,7 @@ import '../../providers/wardrobe_provider.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/backup_service.dart';
 import '../../services/file_share_helper.dart';
@@ -127,6 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => const _ConfirmDeleteStep2Dialog(),
     );
     if (confirmed != true || !mounted) return;
+    AnalyticsService.logEvent('backup_imported', category: 'data');
 
     try {
       await context.read<AuthProvider>().deleteAccount();
@@ -348,12 +350,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             LucideIcons.chevronRight,
                             size: 16,
                           ),
-                          onTap: () => _openLegalUrl(
-                            (!kIsWeb &&
-                                    defaultTargetPlatform == TargetPlatform.iOS)
-                                ? 'https://apps.apple.com/account/subscriptions'
-                                : 'https://play.google.com/store/account/subscriptions?package=app.ruella.mobile',
-                          ),
+                          onTap: () {
+                            AnalyticsService.logEvent(
+                              'manage_subscription_clicked',
+                              category: 'billing',
+                            );
+                            _openLegalUrl(
+                              (!kIsWeb &&
+                                      defaultTargetPlatform == TargetPlatform.iOS)
+                                  ? 'https://apps.apple.com/account/subscriptions'
+                                  : 'https://play.google.com/store/account/subscriptions?package=app.ruella.mobile',
+                            );
+                          },
                         ),
                         const Divider(height: 1),
                         ListTile(
@@ -638,6 +646,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final ok = await ReminderService.setEnabled(v);
                     if (!mounted) return;
                     setState(() => _reminderEnabled = v && ok);
+                    AnalyticsService.logEvent(
+                      'reminder_toggled',
+                      category: 'settings',
+                      params: {'enabled': v && ok},
+                    );
                     if (v && !ok) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
@@ -903,6 +916,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final profile = context.watch<ProfileProvider>();
+                    return SwitchListTile(
+                      secondary: const Icon(LucideIcons.activity),
+                      title: Text(context.l10n.settingsAnalyticsTitle),
+                      subtitle: Text(context.l10n.settingsAnalyticsSub),
+                      value: !profile.analyticsOptOut,
+                      onChanged: (v) => profile.setAnalyticsOptOut(!v),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.shieldCheck),
                   title: Text(context.l10n.settingsPrivacyTitle),
@@ -912,10 +938,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(LucideIcons.mail),
                   title: Text(context.l10n.settingsSupportTitle),
-                  subtitle: const Text('engineermyusuf@gmail.com'),
+                  subtitle: const Text('ruella.app'),
                   trailing: const Icon(LucideIcons.externalLink, size: 16),
                   onTap: () => _openLegalUrl(
-                    'mailto:engineermyusuf@gmail.com?subject=Ruella%20Support',
+                    'https://ruella.app/',
                   ),
                 ),
                 const Divider(height: 1),
@@ -970,6 +996,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _exportBackup(BuildContext originContext) async {
+    AnalyticsService.logEvent('backup_exported', category: 'data');
     try {
       await BackupService.exportBackup(
         sharePositionOrigin: FileShareHelper.originFromContext(originContext),
@@ -1004,6 +1031,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (confirmed != true || !mounted) return;
+    AnalyticsService.logEvent('backup_imported', category: 'data');
 
     try {
       final count = await BackupService.importBackup();
@@ -1067,6 +1095,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
     if (result != null && result.isNotEmpty && mounted) {
       WeatherService.setSavedCity(result);
+      AnalyticsService.logEvent('weather_city_changed', category: 'settings');
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.settingsCityUpdated(result))),
@@ -1075,6 +1104,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _runAiBackfill(int totalMissing) async {
+    AnalyticsService.logEvent(
+      'ai_backfill_run',
+      category: 'ai',
+      params: {'missing_count': totalMissing},
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1209,6 +1243,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// #9 Her düzeltme için onay isteyen etiket tutarlılık denetimi.
   Future<void> _runBatchMannequins(List<Outfit> targets) async {
+    AnalyticsService.logEvent(
+      'batch_mannequins_run',
+      category: 'ai',
+      params: {'target_count': targets.length},
+    );
     final billing = BillingProvider.maybeOf(context, listen: false);
     if (billing != null && billing.isEnforced && !billing.isPlus) {
       showRuellaPlusSheet(context, highlightFeature: 'batch_mannequins');
@@ -1375,6 +1414,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _runTagAudit() async {
+    AnalyticsService.logEvent('ai_tag_audit_run', category: 'ai');
     showDialog<void>(
       context: context,
       barrierDismissible: false,

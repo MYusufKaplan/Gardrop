@@ -13,6 +13,7 @@ import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/daily_looks_service.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/outfit_collage.dart';
@@ -231,6 +232,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                     onPressed: () {
                       Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
+                          settings: const RouteSettings(name: 'smart_suggest'),
                           builder: (_) =>
                               SmartSuggestScreen(weather: _weather),
                         ),
@@ -323,6 +325,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                         onTap: () {
                           Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(
+                              settings: const RouteSettings(name: 'suggestion_detail'),
                               builder: (_) => SuggestionDetailScreen(
                                 pieces: s.pieces,
                                 displayScore: s.displayScore,
@@ -418,6 +421,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
               onTap: () {
                 Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: 'voice_stylist'),
                     builder: (_) =>
                         VoiceStylistScreen(initialWeather: _weather),
                   ),
@@ -492,44 +496,87 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
               number: '01',
               title: context.l10n.stylistToolEvalTitle,
               subtitle: context.l10n.stylistToolEvalSub,
-              onTap: () => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(
-                  builder: (_) => const EvaluateAdditionScreen(),
-                ),
-              ),
+              onTap: () {
+                AnalyticsService.logEvent(
+                  'stylist_tool_opened',
+                  category: 'stylist',
+                  params: {'tool': 'evaluate_addition'},
+                );
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'evaluate_addition'),
+                    builder: (_) => const EvaluateAdditionScreen(),
+                  ),
+                );
+              },
             ),
             AtelierIndexRow(
               number: '02',
               title: context.l10n.stylistToolMixTitle,
               subtitle: context.l10n.stylistToolMixSub,
-              onTap: () => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => const OutfitReelScreen()),
-              ),
+              onTap: () {
+                AnalyticsService.logEvent(
+                  'stylist_tool_opened',
+                  category: 'stylist',
+                  params: {'tool': 'outfit_reel'},
+                );
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'outfit_reel'),
+                    builder: (_) => const OutfitReelScreen(),
+                  ),
+                );
+              },
             ),
             AtelierIndexRow(
               number: '03',
               title: context.l10n.stylistToolRecreateTitle,
               subtitle: context.l10n.stylistToolRecreateSub,
-              onTap: () => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(
-                  builder: (_) => const RecreateOutfitScreen(),
-                ),
-              ),
+              onTap: () {
+                AnalyticsService.logEvent(
+                  'stylist_tool_opened',
+                  category: 'stylist',
+                  params: {'tool': 'recreate_outfit'},
+                );
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'recreate_outfit'),
+                    builder: (_) => const RecreateOutfitScreen(),
+                  ),
+                );
+              },
             ),
             AtelierIndexRow(
               number: '04',
               title: context.l10n.stylistToolDnaTitle,
               subtitle: context.l10n.stylistToolDnaSub,
-              onTap: () => context.go('/stats'),
+              onTap: () {
+                AnalyticsService.logEvent(
+                  'stylist_tool_opened',
+                  category: 'stylist',
+                  params: {'tool': 'style_dna_stats'},
+                );
+                context.go('/stats');
+              },
             ),
             AtelierIndexRow(
               number: '05',
               title: context.l10n.stylistToolTripTitle,
               subtitle: context.l10n.stylistToolTripSub,
               showDivider: false,
-              onTap: () => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => const TripCapsuleScreen()),
-              ),
+              onTap: () {
+                AnalyticsService.logEvent(
+                  'stylist_tool_opened',
+                  category: 'stylist',
+                  params: {'tool': 'trip_capsule'},
+                );
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'trip_capsule'),
+                    builder: (_) => const TripCapsuleScreen(),
+                  ),
+                );
+              },
             ),
 
             // Zero-Guilt "Sırasını Bekleyenler" Strip
@@ -563,6 +610,7 @@ class _StylistHubScreenState extends State<StylistHubScreen> {
                           onTap: () {
                             Navigator.of(context, rootNavigator: true).push(
                               MaterialPageRoute(
+                                settings: const RouteSettings(name: 'smart_suggest'),
                                 builder: (_) =>
                                     SmartSuggestScreen(pinnedItem: item),
                               ),

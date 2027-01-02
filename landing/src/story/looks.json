@@ -1,0 +1,92 @@
+{
+  "ela": {
+    "items": [
+      "shirt",
+      "navy",
+      "loafers",
+      "trench"
+    ],
+    "occasion": "İş",
+    "season": "İlkbahar",
+    "score": 91,
+    "total": 91.256,
+    "factors": {
+      "harmony": 96.25,
+      "proportion": 88.0,
+      "formality": 93.7,
+      "pattern": 100.0,
+      "silhouette": 90.0,
+      "fabric": 97.0,
+      "season": 50.0,
+      "elongation": 100.0
+    }
+  },
+  "su": [
+    {
+      "items": [
+        "shirt",
+        "navy",
+        "loafers",
+        "camel"
+      ],
+      "occasion": "İş",
+      "season": "İlkbahar",
+      "score": 91,
+      "total": 91.256,
+      "factors": {
+        "harmony": 96.25,
+        "proportion": 88.0,
+        "formality": 93.7,
+        "pattern": 100.0,
+        "silhouette": 90.0,
+        "fabric": 97.0,
+        "season": 50.0,
+        "elongation": 100.0
+      }
+    },
+    {
+      "items": [
+        "knit",
+        "jeans",
+        "sneakers",
+        "camel"
+      ],
+      "occasion": "Günlük",
+      "season": "İlkbahar",
+      "score": 86,
+      "total": 86.0235,
+      "factors": {
+        "harmony": 96.25,
+        "proportion": 88.0,
+        "formality": 62.45,
+        "pattern": 100.0,
+        "silhouette": 90.0,
+        "fabric": 85.0,
+        "season": 78.0,
+        "elongation": 65.0
+      }
+    },
+    {
+      "items": [
+        "knit",
+        "navy",
+        "loafers",
+        "camel"
+      ],
+      "occasion": "İş",
+      "season": "İlkbahar",
+      "score": 91,
+      "total": 91.256,
+      "factors": {
+        "harmony": 96.25,
+        "proportion": 88.0,
+        "formality": 93.7,
+        "pattern": 100.0,
+        "silhouette": 90.0,
+        "fabric": 97.0,
+        "season": 50.0,
+        "elongation": 100.0
+      }
+    }
+  ]
+}

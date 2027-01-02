@@ -12,6 +12,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../firebase_options.dart';
 import '../l10n/l10n_helper.dart';
 import '../services/ai_consent_service.dart';
+import '../services/analytics_service.dart';
 import '../services/api_service.dart';
 import '../services/web_nav_helper.dart';
 
@@ -285,6 +286,13 @@ class AuthProvider extends ChangeNotifier {
 
     await refreshSessionRole();
     await _persistMetadata();
+    await AnalyticsService.identify(_uid);
+    AnalyticsService.logEvent(
+      'login',
+      category: 'auth',
+      params: {'method': 'google'},
+    );
+    AnalyticsService.syncUserProperties(authProvider: 'google.com');
     notifyListeners();
     return true;
   }
@@ -384,6 +392,13 @@ class AuthProvider extends ChangeNotifier {
 
     await refreshSessionRole();
     await _persistMetadata();
+    await AnalyticsService.identify(_uid);
+    AnalyticsService.logEvent(
+      'login',
+      category: 'auth',
+      params: {'method': 'apple'},
+    );
+    AnalyticsService.syncUserProperties(authProvider: 'apple.com');
     notifyListeners();
     return true;
   }
@@ -430,6 +445,8 @@ class AuthProvider extends ChangeNotifier {
     }
 
     await ApiService.deleteAccount();
+    AnalyticsService.logEvent('account_deleted', category: 'auth');
+    await AnalyticsService.resetOnAccountDelete();
 
     if (!kIsWeb && _firebaseReady) {
       try {
@@ -464,6 +481,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    AnalyticsService.logEvent('logout', category: 'auth');
+    await AnalyticsService.flush();
+    await AnalyticsService.clearIdentity();
     if (kIsWeb) {
       redirectToLogout();
       return;

@@ -1,0 +1,375 @@
+{
+  "week": "week-2027-w02-en",
+  "default_lang": "en",
+  "pins": [
+    {
+      "id": "pin-w02-01-olive-modest",
+      "lang": "en",
+      "board_key": "modest",
+      "layout": "editorial_lookbook",
+      "theme": "light",
+      "eyebrow": "MODEST OUTFIT INSPIRATION",
+      "headline": "Olive linen &<br><em>effortless ivory</em>",
+      "image": "olive_linen_modest_look.png",
+      "image_bg": "#EAE6DF",
+      "image_fit": "contain",
+      "swatches": [
+        {"hex": "#6E7458", "name": "Olive Linen"},
+        {"hex": "#F4EFE6", "name": "Ivory Silk"},
+        {"hex": "#CEC6B8", "name": "Soft Stone"},
+        {"hex": "#9A6642", "name": "Cognac"}
+      ],
+      "caption": "Build a calm weekday modest uniform around one belted olive trench, pleated stone trousers, and warm cognac leather.",
+      "footer": "ruella.app",
+      "pin_title": "Olive Linen Trench & Ivory Silk Modest Outfit | Ruella",
+      "pin_description": "Quiet luxury modest outfit inspiration featuring an olive belted linen trench, ivory silk scarf, pleated stone trousers, and woven cognac bag. Plan outfits from your own closet at ruella.app.",
+      "alt_text": "Overhead flat-lay of an olive green belted linen trench coat, ivory silk headscarf, soft stone wide-leg trousers, woven cognac leather crossbody bag, and cream flats.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=week-2027-w02-en&utm_content=pin-01",
+      "schedule": "2027-01-03T16:00:00Z"
+    },
+    {
+      "id": "pin-w02-02-rule-333",
+      "lang": "en",
+      "board_key": "capsule",
+      "layout": "capsule_grid",
+      "theme": "stone",
+      "eyebrow": "CAPSULE WARDROBE IDEAS",
+      "headline": "The 3-3-3 closet<br><em>packing formula</em>",
+      "caption": "Nine calm essentials that unlock over eighteen repeatable looks for work, travel, and effortless weekends.",
+      "image": "capsule_333_grid.png",
+      "image_bg": "#F0EFEA",
+      "image_fit": "contain",
+      "callouts": [
+        {"title": "3 Tops", "body": "Cream cashmere, white poplin, and taupe knit."},
+        {"title": "3 Bottoms", "body": "Charcoal wool, dark indigo, and ecru satin."},
+        {"title": "3 Layers & Shoes", "body": "Navy overcoat, cognac loafers, black boots."}
+      ],
+      "footer": "ruella.app",
+      "pin_title": "The 3-3-3 Capsule Wardrobe Formula (9 Pieces, 18+ Outfits)",
+      "pin_description": "Master the minimalist 3-3-3 capsule wardrobe method using 3 tops, 3 bottoms, and 3 layers or shoes you already own. Organize your closet calmly at ruella.app.",
+      "alt_text": "Minimalist 3x3 capsule wardrobe flat-lay grid with neutral sweaters, trousers, satin skirt, navy overcoat, cognac loafers, and black ankle boots.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=week-2027-w02-en&utm_content=pin-02",
+      "schedule": "2027-01-08T16:00:00Z"
+    },
+    {
+      "id": "pin-w02-03-navy-oatmeal",
+      "lang": "en",
+      "board_key": "color_harmony",
+      "layout": "editorial_lookbook",
+      "theme": "light",
+      "eyebrow": "COLOR HARMONY GUIDE",
+      "headline": "Deep navy, oatmeal<br>& <em>warm cognac</em>",
+      "image": "navy_oatmeal_cognac_knit.png",
+      "image_bg": "#ECEADE",
+      "image_fit": "contain",
+      "swatches": [
+        {"hex": "#1F2A3A", "name": "Deep Navy"},
+        {"hex": "#DDD3C3", "name": "Oatmeal"},
+        {"hex": "#9A6642", "name": "Cognac"},
+        {"hex": "#F5F1E8", "name": "Warm Cream"}
+      ],
+      "caption": "Soften structured navy tailoring with oatmeal cashmere and a slim cognac belt for instant quiet-luxury warmth.",
+      "footer": "ruella.app",
+      "pin_title": "Deep Navy, Oatmeal & Cognac Outfit Color Palette | Ruella",
+      "pin_description": "A timeless quiet-luxury color harmony formula pairing a tailored navy wool blazer with oatmeal cashmere and cognac leather. Explore your closet palette at ruella.app.",
+      "alt_text": "Studio photograph of a tailored deep navy wool blazer styled with an oatmeal cashmere knit and cognac leather belt on warm stone.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=week-2027-w02-en&utm_content=pin-03",
+      "schedule": "2027-01-09T16:00:00Z"
+    },
+    {
+      "id": "pin-w02-04-honest-pass",
+      "lang": "en",
+      "board_key": "smart_closet",
+      "layout": "fit_check_poster",
+      "theme": "espresso",
+      "eyebrow": "SMART CLOSET · FIT CHECK",
+      "score": "42/100",
+      "headline": "Sometimes the best<br><em>buy is a pass</em>",
+      "image": "impulse_cobalt_jacket.png",
+      "verdict": "Better to pass.",
+      "badge": "+1 OUTFIT",
+      "quote": "High shine electric cobalt clashes with 85% of your neutral knitwear and tailored trousers. Save the budget for a piece you will reach for weekly.",
+      "poll_left": "Pass",
+      "poll_right": "Buy",
+      "footer": "ruella.app",
+      "pin_title": "Ask Your Closet Before You Buy: 42/100 · Better to Pass | Ruella",
+      "pin_description": "An honest fitting-room check saves you from impulse buys that stay on the hanger. Snap any item and see how it pairs with your real closet at ruella.app.",
+      "alt_text": "Matte espresso editorial poster showing a 42 out of 100 wardrobe fit score and plus 1 outfit warning for a shiny electric cobalt cropped jacket.",
+      "link": "https://ruella.app?utm_source=pinterest&utm_campaign=week-2027-w02-en&utm_content=pin-04",
+      "schedule": "2027-01-10T16:00:00Z"
+    }
+  ],
+  "carousels": [
+    {
+      "id": "carousel-w02-01-stop-buying-duplicates",
+      "lang": "en",
+      "theme": "light",
+      "footer": "ruella.app",
+      "schedule": "2027-01-04T16:00:00Z",
+      "caption": "Most of us don't have a style problem — we just forget what is already hanging at the back of our closet.\n\nSave these 5 quiet cues before your next shopping scroll, and check what you already own at ruella.app.",
+      "tags": ["capsulewardrobe", "mindfulshopping", "digitalcloset", "slowfashion", "wardrobeaudit", "ruella"],
+      "slides": [
+        {
+          "kind": "cover",
+          "theme": "light",
+          "eyebrow": "SMART CLOSET · SHOPPING",
+          "headline": "5 signs you're buying pieces you <em>already own</em>",
+          "body": "Impulse duplicates quietly drain your wardrobe budget while leaving you with the same morning outfit fatigue.",
+          "image": "capsule_333_grid.png",
+          "image_bg": "#F0EFEA",
+          "image_fit": "contain",
+          "cue": "Swipe before your next checkout →"
+        },
+        {
+          "kind": "point",
+          "theme": "stone",
+          "eyebrow": "CUE 01 · SILHOUETTE",
+          "number": "01",
+          "headline": "You reach for the <em>exact same cut</em> on autopilot",
+          "body": "Three slightly different black blazers still solve the same outfit prompt. Notice the shapes you already own before adding a fourth.",
+          "stat": {
+            "value": "Check silhouettes",
+            "label": "One calm grid shows duplicate cuts in seconds."
+          }
+        },
+        {
+          "kind": "point",
+          "theme": "espresso",
+          "eyebrow": "CUE 02 · COLOR GAP",
+          "number": "02",
+          "headline": "You buy statement tones with <em>no bridge pieces</em>",
+          "body": "A loud jacket only works if three tops and bottoms already harmonize with it. Otherwise it waits quietly with the tags on.",
+          "stat": {
+            "value": "3-outfit minimum",
+            "label": "Pair it with real pieces before you pay."
+          }
+        },
+        {
+          "kind": "point",
+          "theme": "light",
+          "eyebrow": "CUE 03 · MEMORY",
+          "number": "03",
+          "headline": "You forget what sits in <em>off-season storage</em>",
+          "body": "When winter knits or spring trenches live in boxes, your mind assumes they are missing. Digital visibility removes the guesswork.",
+          "stat": {
+            "value": "100% visibility",
+            "label": "Every archived garment stays searchable year-round."
+          }
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "eyebrow": "RUELLA · STUDIO",
+          "badge": "iOS & Android",
+          "headline": "Shop your closet <em>first.</em>",
+          "body": "Track duplicates, preview pairings in the fitting room, and build a calm wardrobe that earns its hanger space.",
+          "button": "Start Free · ruella.app",
+          "note": "Save this post for your next weekend closet check."
+        }
+      ]
+    },
+    {
+      "id": "carousel-w02-02-three-color-anchor",
+      "lang": "en",
+      "theme": "light",
+      "footer": "ruella.app",
+      "schedule": "2027-01-07T16:00:00Z",
+      "caption": "Getting dressed takes half the effort when 80% of your closet speaks the same color language.\n\nTry the 3-color anchor formula this week and map your own Color DNA at ruella.app.",
+      "tags": ["colorpalette", "quietluxury", "capsulewardrobe", "outfitideas", "modestfashion", "ruella"],
+      "slides": [
+        {
+          "kind": "cover",
+          "theme": "light",
+          "eyebrow": "COLOR HARMONY · GUIDE",
+          "headline": "The <em>3-color</em> closet anchor formula",
+          "body": "You never need a rainbow closet to look put together. Three intentional anchor tones make nearly every morning effortless.",
+          "image": "navy_oatmeal_cognac_knit.png",
+          "image_bg": "#ECEADE",
+          "image_fit": "contain",
+          "cue": "Swipe for the ratio →"
+        },
+        {
+          "kind": "point",
+          "theme": "stone",
+          "eyebrow": "LAYER 01 · BASE",
+          "number": "01",
+          "headline": "Pick <em>one deep anchor</em> for tailoring & shoes",
+          "body": "Deep navy, charcoal, or espresso creates instant polish and anchors your coats, trousers, bags, and everyday boots.",
+          "stat": {
+            "value": "50% of outfits",
+            "label": "Your grounding base that ties everything together."
+          }
+        },
+        {
+          "kind": "point",
+          "theme": "espresso",
+          "eyebrow": "LAYER 02 · LIGHT",
+          "number": "02",
+          "headline": "Add <em>one soft light</em> near your face",
+          "body": "Oatmeal, warm cream, or ivory silk lifts heavy winter layers and pairs naturally with every dark base in your archive.",
+          "stat": {
+            "value": "35% of outfits",
+            "label": "Brightens portraits, scarves, knits, and shirting."
+          }
+        },
+        {
+          "kind": "before_after",
+          "theme": "light",
+          "eyebrow": "LAYER 03 · ACCENT",
+          "headline": "Choose <em>calm warmth</em> over shiny trends",
+          "body": "A small dose of cognac or terracotta weaves into everything you own — loud impulse shades sit alone on a hanger.",
+          "before_image": "impulse_cobalt_jacket.png",
+          "after_image": "navy_oatmeal_cognac_knit.png",
+          "before_label": "IMPULSE · 42/100",
+          "after_label": "ANCHOR · 91/100",
+          "note": "One blends into 9+ outfits; the other barely unlocks one."
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "eyebrow": "RUELLA · COLOR DNA",
+          "badge": "iOS & Android",
+          "headline": "See your real <em>Color DNA.</em>",
+          "body": "Upload your favorite pieces and watch Ruella map your true palette proportions, missing tones, and best pairings.",
+          "button": "Try Free · ruella.app",
+          "note": "Share this with a friend who loves neutral tailoring."
+        }
+      ]
+    }
+  ],
+  "reels": [
+    {
+      "id": "reel-w02-01-fitting-room-check",
+      "lang": "en",
+      "title": "Ask Your Closet Before Checkout",
+      "caption": "Should you buy it or leave it on the rack? Snap any piece in the fitting room to get an honest score based on the clothes you already own.\n\nApp: Ruella (ruella.app)",
+      "tags": ["mindfulshopping", "capsulewardrobe", "digitalcloset", "outfitideas", "wardrobeapp", "ruella"],
+      "platforms": ["instagram", "youtube", "tiktok"],
+      "schedule": "2027-01-05T16:30:00Z",
+      "scenes": [
+        {
+          "kind": "hook",
+          "theme": "espresso",
+          "duration": 2.4,
+          "eyebrow": "FITTING ROOM CHECK",
+          "headline": "Ask your closet<br><em>before checkout</em>",
+          "sub": "Honest shopping advice from the pieces you already own."
+        },
+        {
+          "kind": "photo_reveal",
+          "theme": "light",
+          "duration": 2.6,
+          "transition": "fade",
+          "transition_duration": 0.4,
+          "eyebrow": "IMPULSE TEST",
+          "headline": "Shiny trend piece?<br><em>Let's check the match</em>",
+          "image": "impulse_cobalt_jacket.png",
+          "label": "42/100 · PASS",
+          "label_accent": false,
+          "sub": "Clashes with most neutrals · only unlocks 1 outfit."
+        },
+        {
+          "kind": "photo_reveal",
+          "theme": "stone",
+          "duration": 2.8,
+          "transition": "wipeleft",
+          "transition_duration": 0.5,
+          "eyebrow": "CLOSET HARMONY",
+          "headline": "Timeless tailoring<br><em>earns its hanger</em>",
+          "image": "navy_oatmeal_cognac_knit.png",
+          "label": "91/100 · GREAT FIT",
+          "label_accent": true,
+          "sub": "Harmonizes naturally with cream, stone, and denim."
+        },
+        {
+          "kind": "phone_showcase",
+          "theme": "light",
+          "duration": 3.0,
+          "transition": "smoothleft",
+          "transition_duration": 0.45,
+          "eyebrow": "RUELLA · FIT CHECK",
+          "headline": "Real verdicts in<br><em>one calm screen</em>",
+          "screen_image": "evaluate_screen_en_clean.png",
+          "look_image": "olive_linen_modest_look.png",
+          "sub": "See duplicate warnings & unlocked looks before buying."
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "duration": 2.8,
+          "transition": "fade",
+          "transition_duration": 0.45,
+          "headline": "Buy less,<br><em>wear more.</em>",
+          "sub": "Try Ruella free on iOS and Android.",
+          "button": "ruella.app"
+        }
+      ]
+    },
+    {
+      "id": "reel-w02-02-weather-wardrobe",
+      "lang": "en",
+      "title": "9°C & Rainy — Dressed From Your Own Closet",
+      "caption": "When it is 9°C and rainy, Ruella checks the weather and pulls calm outfits straight from the clothes already in your archive.\n\nApp: Ruella (ruella.app)",
+      "tags": ["outfitideas", "capsulewardrobe", "digitalcloset", "modestfashion", "styletips", "ruella"],
+      "platforms": ["instagram", "youtube", "tiktok"],
+      "schedule": "2027-01-09T16:30:00Z",
+      "scenes": [
+        {
+          "kind": "hook",
+          "theme": "espresso",
+          "duration": 2.4,
+          "eyebrow": "MORNING STYLING",
+          "headline": "9°C & rainy.<br><em>Still nothing to wear?</em>",
+          "sub": "Start with the clothes already hanging in your closet."
+        },
+        {
+          "kind": "phone_showcase",
+          "theme": "light",
+          "duration": 2.9,
+          "transition": "fade",
+          "transition_duration": 0.4,
+          "eyebrow": "WEATHER SUGGESTIONS",
+          "headline": "Calm daily looks<br><em>ready by 8 AM</em>",
+          "screen_image": "wardrobe_screen_en_clean.png",
+          "look_image": "olive_linen_modest_look.png",
+          "sub": "Every coat, knit, and boot organized in one gallery."
+        },
+        {
+          "kind": "photo_reveal",
+          "theme": "stone",
+          "duration": 2.7,
+          "transition": "wipeleft",
+          "transition_duration": 0.5,
+          "eyebrow": "3-3-3 CAPSULE",
+          "headline": "9 essentials,<br><em>18+ calm outfits</em>",
+          "image": "capsule_333_grid.png",
+          "label": "9 PIECES · 18 LOOKS",
+          "label_accent": true,
+          "sub": "Mix tailored neutrals effortlessly all season long."
+        },
+        {
+          "kind": "phone_showcase",
+          "theme": "light",
+          "duration": 3.0,
+          "transition": "smoothleft",
+          "transition_duration": 0.45,
+          "eyebrow": "INSIGHTS & COLOR DNA",
+          "headline": "Know what you<br><em>actually wear</em>",
+          "screen_image": "stats_screen_en_clean.png",
+          "look_image": "navy_oatmeal_cognac_knit.png",
+          "sub": "Track most-worn gems, wardrobe gaps & color balance."
+        },
+        {
+          "kind": "cta",
+          "theme": "espresso",
+          "duration": 2.8,
+          "transition": "fade",
+          "transition_duration": 0.45,
+          "headline": "Rediscover<br>your <em>wardrobe.</em>",
+          "sub": "Try Ruella free on iOS and Android.",
+          "button": "ruella.app"
+        }
+      ]
+    }
+  ]
+}

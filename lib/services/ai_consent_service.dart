@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../widgets/ai_consent_dialog.dart';
+import 'analytics_service.dart';
 import 'storage_helper.dart';
 
 /// Persists and coordinates explicit user consent before sending garment photos
@@ -63,8 +64,14 @@ class AiConsentService {
     _pendingPrompt = completer;
 
     try {
+      AnalyticsService.logEvent('ai_consent_prompted', category: 'privacy');
       final accepted = await showAiConsentDialog(context);
       setLocalStatus(accepted ? 'granted' : 'declined');
+      AnalyticsService.logEvent(
+        'ai_consent_decision',
+        category: 'privacy',
+        params: {'granted': accepted},
+      );
       if (onDecision != null) {
         try {
           await onDecision(accepted);

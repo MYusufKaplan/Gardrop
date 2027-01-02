@@ -10,6 +10,7 @@ import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
 import '../../services/outfit_scoring_service.dart';
@@ -75,6 +76,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
         season: widget.season,
       );
       if (bytes != null && mounted) {
+        AnalyticsService.logEvent('ai_mannequin_generated', category: 'ai', params: {'ephemeral': true});
         setState(() {
           _ephemeralMannequinBytes = bytes;
           _preferLayout = false;
@@ -91,6 +93,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
       season: widget.season,
     );
     if (approved != null && mounted) {
+      AnalyticsService.logEvent('ai_mannequin_generated', category: 'ai');
       setState(() {
         _mannequinImagePath = approved;
         _preferLayout = false;
@@ -536,6 +539,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
   }
 
   Future<void> _runCritique() async {
+    AnalyticsService.logEvent('ai_outfit_critique', category: 'ai');
     setState(() => _isCritiquing = true);
     try {
       final res = await ApiService.critiqueOutfit(
@@ -564,6 +568,7 @@ class _SuggestionDetailScreenState extends State<SuggestionDetailScreen> {
       occasion: widget.occasion,
     );
     if (replacement != null && mounted) {
+      AnalyticsService.logEvent('piece_swapped', category: 'outfit');
       setState(() {
         _pieces = _pieces
             .map((p) => p.uid == target.uid ? replacement : p)

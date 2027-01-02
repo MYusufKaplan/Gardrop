@@ -124,6 +124,11 @@ func (h *Handler) CreateClothing(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	h.RecordProductEvent(owner, "wardrobe", "server_item_created", "server", map[string]any{
+		"category":    item.Category,
+		"is_wishlist": item.IsWishlist != 0,
+	})
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(item)

@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../design_system/gardrop_theme.dart';
 import '../../l10n/l10n_helper.dart';
+import '../../services/analytics_service.dart';
 import '../../services/export_service.dart';
 import '../../services/file_share_helper.dart';
 
@@ -263,6 +264,11 @@ class _AtelierShareSheetState extends State<_AtelierShareSheet> {
         filePrefix: widget.filePrefix,
         pixelRatio: 3.0,
         sharePositionOrigin: origin,
+      );
+      AnalyticsService.logEvent(
+        'share_card_shared',
+        category: 'social',
+        params: {'card_type': widget.filePrefix},
       );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {

@@ -27,6 +27,7 @@ import 'screens/stylist/stylist_hub_screen.dart';
 import 'screens/wardrobe/evaluate_addition_screen.dart';
 import 'screens/wardrobe/wardrobe_screen.dart';
 import 'services/ai_consent_service.dart';
+import 'services/analytics_service.dart';
 import 'services/api_service.dart';
 import 'services/database_service.dart';
 import 'services/share_intent_service.dart';
@@ -43,6 +44,21 @@ void main() async {
     );
   } catch (_) {}
   await initLocalStorage();
+  await AnalyticsService.initialize();
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    previousFlutterError?.call(details);
+    AnalyticsService.recordError(
+      details.exception,
+      details.stack,
+      fatal: true,
+      reason: details.context?.toDescription(),
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AnalyticsService.recordError(error, stack, fatal: true);
+    return false;
+  };
   final authProvider = AuthProvider();
   await authProvider.initialize();
   await DatabaseService.initialize();
@@ -58,7 +74,7 @@ class GardropApp extends StatefulWidget {
   State<GardropApp> createState() => _GardropAppState();
 }
 
-class _GardropAppState extends State<GardropApp> {
+class _GardropAppState extends State<GardropApp> with WidgetsBindingObserver {
   final _rootNavigatorKey = GlobalKey<NavigatorState>();
   final _billingProvider = BillingProvider();
   late final GoRouter _router;
@@ -77,6 +93,7 @@ class _GardropAppState extends State<GardropApp> {
       }
       nav.push(
         MaterialPageRoute(
+          settings: const RouteSettings(name: 'evaluate_addition'),
           builder: (_) => EvaluateAdditionScreen(
             initialImageBytes: bytes,
             initialFilename: filename,
@@ -90,11 +107,15 @@ class _GardropAppState extends State<GardropApp> {
   void _onAuthChanged() {
     if (!widget.authProvider.isAuthenticated) {
       _billingProvider.reset();
+      AnalyticsService.clearIdentity();
       return;
     }
-    _billingProvider.syncUser(
-      widget.authProvider.uid ?? widget.authProvider.username ?? '',
+    final uid = widget.authProvider.uid ?? widget.authProvider.username ?? '';
+    AnalyticsService.identify(uid);
+    AnalyticsService.syncUserProperties(
+      authProvider: widget.authProvider.provider,
     );
+    _billingProvider.syncUser(uid);
     final pending = ShareIntentService.takePending();
     if (pending != null) {
       _openSharedImage(pending.bytes, pending.filename);
@@ -102,10 +123,22 @@ class _GardropAppState extends State<GardropApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      AnalyticsService.flush();
+    } else if (state == AppLifecycleState.resumed) {
+      AnalyticsService.logEvent('app_open', category: 'engagement');
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _router = GoRouter(
       navigatorKey: _rootNavigatorKey,
+      observers: [AnalyticsService.routeObserver],
       refreshListenable: widget.authProvider,
       redirect: (context, state) {
         if (kIsWeb) return null;
@@ -134,6 +167,7 @@ class _GardropAppState extends State<GardropApp> {
           builder: (context, state) => const WelcomeOnboardingScreen(),
         ),
         ShellRoute(
+          observers: [AnalyticsRouteObserver()],
           builder: (context, state, child) => HomeShell(child: child),
           routes: [
             GoRoute(path: '/', redirect: (context, state) => '/wardrobe'),
@@ -179,15 +213,17 @@ class _GardropAppState extends State<GardropApp> {
         );
     ShareIntentService.initialize(_openSharedImage);
     if (widget.authProvider.isAuthenticated) {
+      final uid = widget.authProvider.uid ?? widget.authProvider.username ?? '';
+      AnalyticsService.identify(uid);
+      AnalyticsService.logEvent('app_open', category: 'engagement');
       widget.authProvider.refreshSessionRole();
-      _billingProvider.syncUser(
-        widget.authProvider.uid ?? widget.authProvider.username ?? '',
-      );
+      _billingProvider.syncUser(uid);
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ApiService.aiConsentGate = null;
     widget.authProvider.removeListener(_onAuthChanged);
     _router.dispose();

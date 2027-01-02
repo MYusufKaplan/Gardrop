@@ -9,6 +9,7 @@ import '../../l10n/l10n_helper.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/trip_capsule_service.dart';
 import '../../widgets/outfit_collage.dart';
 import '../../widgets/server_image.dart';
@@ -38,6 +39,11 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
     super.initState();
     _season = _currentSeason(DateTime.now().month);
     _hijabiMode = context.read<ProfileProvider>().hijabiMode;
+    AnalyticsService.logEvent(
+      'trip_capsule_generated',
+      category: 'outfit',
+      params: {'days': _days, 'season': _season},
+    );
   }
 
   static String _currentSeason(int month) {
@@ -55,6 +61,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
       season: _season,
       occasion: _occasion == 'Karışık' ? 'Tatil' : _occasion,
     );
+    AnalyticsService.logEvent('trip_capsule_day_saved', category: 'outfit');
     if (!mounted) return;
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -65,6 +72,7 @@ class _TripCapsuleScreenState extends State<TripCapsuleScreen> {
           onPressed: () {
             Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute(
+                settings: const RouteSettings(name: 'outfit_detail'),
                 builder: (_) => OutfitDetailScreen(outfit: created),
               ),
             );

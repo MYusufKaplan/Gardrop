@@ -172,6 +172,10 @@ func (h *Handler) VerifyPlayPurchaseAPI(w http.ResponseWriter, r *http.Request) 
 		h.writeBillingError(w, err)
 		return
 	}
+	h.RecordProductEvent(owner, "billing", "server_purchase_verified", "server", map[string]any{
+		"store":      "play",
+		"product_id": req.ProductID,
+	})
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
 }
@@ -206,6 +210,10 @@ func (h *Handler) VerifyApplePurchaseAPI(w http.ResponseWriter, r *http.Request)
 		h.writeBillingError(w, err)
 		return
 	}
+	h.RecordProductEvent(owner, "billing", "server_purchase_verified", "server", map[string]any{
+		"store":      "apple",
+		"product_id": req.ProductID,
+	})
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
 }

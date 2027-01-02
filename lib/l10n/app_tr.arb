@@ -256,7 +256,7 @@
   "plusHeadlineFolders": "Otomatik klasörleme Ruella Plus ile açılır.",
   "plusHeadlineBackfill": "Eksik bilgileri toplu doldurma Ruella Plus ile açılır.",
   "plusHeadlineMannequins": "Toplu manken oluşturma Ruella Plus ile açılır.",
-  "plusHeadlineDefault": "Dolabının tamamını sakin ve akıllı bir atölyeye dönüştür.",
+  "plusHeadlineDefault": "Dolabının tamamına sakinlik ve düzen getir.",
   "plusWelcomeSnack": "Ruella Plus aktif — hoş geldin.",
   "plusAnnualSave": "%{pct} avantaj",
   "plusAnnualSegment": "Yıllık · {savings}",
@@ -282,8 +282,8 @@
   "creditsAddedSnack": "Kredilerin hesabına eklendi.",
   "creditsPackMini": "Mini Paket",
   "creditsPackMiniSub": "20 stüdyo veya 10 manken",
-  "creditsPackAtelier": "Atölye Paketi",
-  "creditsPackAtelierSub": "60 stüdyo veya 30 manken",
+  "creditsPackStudio": "Stüdyo Paketi",
+  "creditsPackStudioSub": "60 stüdyo veya 30 manken",
   "creditsPackCloset": "Dolap Paketi",
   "creditsPackClosetSub": "Tüm dolabı dijitalleştirmek için",
   "creditsPackTitleRow": "{name} · {count} Kredi",
@@ -836,5 +836,7 @@
   "swapEmpty": "Bu kategoride uygun başka parça bulunamadı",
   "dnaAllColors": "TÜM RENKLER  ·  {count} RENK",
   "dnaClear": "TEMİZLE",
-  "dnaHint": "DOKUN / KAYDIR"
+  "dnaHint": "DOKUN / KAYDIR",
+  "settingsAnalyticsTitle": "Kullanım Analitiği ve Hata Raporları",
+  "settingsAnalyticsSub": "Ruella’yı geliştirmek için reklamsız özellik kullanımı ve çökme raporları"
 }

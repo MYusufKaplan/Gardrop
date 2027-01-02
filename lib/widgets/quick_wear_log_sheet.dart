@@ -9,6 +9,7 @@ import '../models/outfit.dart';
 import '../providers/calendar_provider.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/wardrobe_provider.dart';
+import '../services/analytics_service.dart';
 import 'outfit_collage.dart';
 import 'server_image.dart';
 
@@ -53,6 +54,11 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
       final matches = wardrobe.getItemsByUids([uid]);
       if (matches.isNotEmpty) await wardrobe.incrementWorn(matches.first);
     }
+    AnalyticsService.logEvent(
+      'quick_wear_logged',
+      category: 'engagement',
+      params: {'mode': 'saved_outfit'},
+    );
 
     if (!mounted) return;
     final msg = context.l10n.commonSavedNamed(outfit.name);
@@ -85,6 +91,11 @@ class _QuickWearLogSheetState extends State<_QuickWearLogSheet> {
       final matches = wardrobe.getItemsByUids([uid]);
       if (matches.isNotEmpty) await wardrobe.incrementWorn(matches.first);
     }
+    AnalyticsService.logEvent(
+      'quick_wear_logged',
+      category: 'engagement',
+      params: {'mode': 'quick_pick', 'piece_count': _pickedUids.length},
+    );
 
     if (!mounted) return;
     Navigator.pop(context);

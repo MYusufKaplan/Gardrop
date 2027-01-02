@@ -1,167 +1,94 @@
-# Gardırop 👗
+# Ruella 👗
 
-A fully offline virtual wardrobe app for iOS. Photograph your clothes, organize them, and let the app suggest color-harmonious outfit combinations using real color theory.
+Ruella is a digital wardrobe for iOS, Android, and the web, available in English and Turkish. Photograph your clothes, plan outfits with pieces you own, and see how a potential purchase would work with your closet.
 
-Built for a single user — no accounts, no servers, no subscriptions. Everything stays on the phone.
+The Flutter app connects to a Go API. **You need an account and a network connection to load and save your wardrobe.** You can organize clothes, build outfits, and use the calendar with AI features turned off.
+
+[Explore the boutique](https://ruella.app/atelier) · [Download for iPhone](https://apps.apple.com/app/id6853576351) · [Open the web app](https://ruella.app/app/)
 
 ## Features
 
-**Wardrobe Management**
-- Add clothes via camera or gallery with crop support
-- Categorize: tops, bottoms, dresses, outerwear, shoes, bags, accessories, headscarves, sportswear
-- Tag with multiple colors (hex-accurate), patterns, seasons, and occasions
-- Custom colors via hex picker, custom patterns
-- Search, filter by category, favorites, archive
+- **Wardrobe** — Add photos from your camera or gallery. Tag colors, patterns, seasons, and occasions. Filter, favorite, archive, or move pieces to your wishlist.
+- **Outfits** — Build a look by hand or pin a piece and get suggestions. Filter by season or occasion, include a headscarf in modest mode, and rate or schedule your favorite looks.
+- **Shopping** — Use *Will This Fit My Closet?* to spot similar items and try a potential purchase in outfits before saving it.
+- **Styling** — Get AI help with garment tags, studio photos, mannequin previews, and outfit feedback.
+- **Statistics** — Explore your color palette, most-worn pieces, wardrobe value, and cost per wear.
 
-**Outfit Combinations**
-- Create outfits by selecting pieces from your wardrobe
-- Collage/mood board visualization of combinations
-- Rate outfits, track wear count, add notes
-- Edit outfits anytime
+Ruella has a free plan, an optional Ruella Plus subscription, and credit packs for image generation. See the [billing plan](docs/MONETIZATION_PLAN.md) for feature limits.
 
-**Smart Outfit Suggestions (Akıllı Öneri)**
-- Color harmony scoring based on HSL color wheel theory
-- Neutral detection (black, white, gray, beige, navy, denim)
-- Earth tone clustering
-- Clash zone penalty (46-104° hue difference)
-- Saturation similarity + lightness contrast bonuses
-- Dominance weighting (first color = primary)
-- Season and occasion filtering
-- Tesettür (hijabi) mode — requires headscarf in every suggestion
-- Exclude specific items from suggestions
-- Infinite scroll — keeps generating until all combinations exhausted
+## How scoring works
 
-**Statistics**
-- Category and color distribution
-- Most/least worn items
-- Total wardrobe value
-- Cost per wear potential
+**Outfit scores** are calculated in Flutter. The [outfit generator](lib/services/outfit_suggestion_service.dart) builds combinations from eligible pieces. The [scoring formula](lib/services/outfit_scoring_service.dart) weighs eight factors before blending in learned preferences when enough ratings are available.
 
-**Data & Privacy**
-- 100% offline — zero network calls in normal use
-- SQLite local database
-- JSON backup export via share sheet
-- No analytics, no tracking, no telemetry
+| Factor | Base weight |
+| --- | ---: |
+| [Color harmony](lib/services/color_harmony_service.dart) | 30% |
+| Color proportions (inspired by 60–30–10) | 13% |
+| Formality | 13% |
+| Pattern balance | 11% |
+| Silhouette | 10% |
+| Fabric | 8% |
+| Seasonal color fit | 8% |
+| Elongation | 7% |
 
-## Screenshots
+**Will This Fit My Closet?** gives a separate shopping verdict. The [Go API](server/internal/handlers/ai_evaluate.go) sends Gemini the candidate photo, a wardrobe summary, and up to eight saved favorites or highly rated outfits when available. Gemini returns the overall fit score, reasoning, and suggested looks. The server checks the combinations and removes duplicates.
 
-*Coming soon*
+The [Flutter screen](lib/screens/wardrobe/evaluate_addition_screen.dart) then pins the candidate temporarily and generates up to 20 looks locally. Outfit cards in both the AI and Algorithm tabs use the same eight-factor formula. Checking an item leaves your saved wardrobe unchanged.
 
-## Tech Stack
+## Data and privacy
 
-- **Flutter** (Dart)
-- **SQLite** via sqflite — local database
-- **Provider** — state management
-- **image_picker** + **image_cropper** — photo capture
-- **flex_color_picker** — custom color selection
-- **flutter_dotenv** — environment configuration
+- Production uses Firebase Authentication. The Go server stores wardrobe records in SQLite and uploads as separate files. Both live on a Google Cloud Storage mount in production.
+- The app asks permission to send relevant photos, style notes, and requests to Gemini through Vertex AI. Change this under **Settings → AI Data Permission**.
+- Settings also lets you export and import clothing and outfit records as JSON. See the [privacy policy](site/privacy.html) and [account deletion instructions](site/delete-account.html).
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+### Run the web app locally
 
-- Flutter SDK 3.11+
-- Xcode 16+ (for iOS)
-- A physical iPhone or iOS Simulator
-
-### Setup
+Use Flutter with Dart `^3.11.3`, Go 1.22 or later, Node 22.13 or later, npm, Make and OpenSSL. Run these commands from the repository root in Bash. The web target builds both the landing page and Flutter.
 
 ```bash
-# Clone
-git clone https://github.com/YOUR_USERNAME/gardrop.git
-cd gardrop
-
-# Install dependencies
+touch .env
 flutter pub get
-
-# Create environment file
-cp .env.example .env
-# Edit .env and add your Pexels API key (only needed for seed data)
+make web
 ```
 
-### Run
+Flutter bundles `.env` with the client. Keep it empty for same-origin web builds or set only a public `API_URL`. Keep credentials and API keys in the server environment.
+
+Start the Go server with a temporary local login. This development mode lets you try the web app without configuring Firebase or Gemini.
 
 ```bash
-# On simulator
-make run
-
-# On physical device (USB)
-make device-run
-
-# Release build on device
-make device-release
+cd server
+dev_password="$(openssl rand -hex 16)"
+printf 'Local login for dev is %s\n' "$dev_password"
+AUTH_MODE=legacy AUTH_CREDS="[{\"user\":\"dev\",\"pass\":\"$dev_password\"}]" \
+  LANDING_DIR=../landing/dist WEB_DIR=../build/web SITE_DIR=../site go run ./cmd/server
 ```
 
-### Seed Test Data
+Open the [public landing page](http://localhost:10180/) or [web app](http://localhost:10180/app/). Sign in as `dev` with the printed password. The server writes to `server/data/` and `server/uploads/` by default. Keep test data out of commits. For optional local AI features, set `GEMINI_API_KEY` in the server environment before starting it.
 
-The app includes a seed function that populates the wardrobe with ~52 clothing items and 12 outfits using real photos from Pexels.
+### Run checks
 
-1. Get a free API key at [pexels.com/api](https://www.pexels.com/api/)
-2. Add it to `.env`: `PEXELS_API_KEY=your_key_here`
-3. In the app: Ayarlar → Test Verisi Yükle
+From the repository root, run the Flutter and Go checks separately.
 
-Without the API key, seed data will use colored placeholder images.
-
-## Project Structure
-
-```
-lib/
-├── main.dart                          — Entry point, theme, providers
-├── constants/
-│   ├── categories.dart                — Categories, seasons, occasions (Turkish)
-│   └── colors.dart                    — Built-in color palette
-├── models/
-│   ├── clothing_item.dart             — Clothing item + ClothingColor model
-│   ├── outfit.dart                    — Outfit/combination model
-│   └── calendar_entry.dart            — Calendar planning model
-├── providers/
-│   ├── wardrobe_provider.dart         — Wardrobe state management
-│   ├── outfit_provider.dart           — Outfit state + filtering
-│   └── custom_tags_provider.dart      — User-added colors & patterns
-├── services/
-│   ├── database_service.dart          — SQLite database layer
-│   ├── image_service.dart             — Camera/gallery + crop
-│   ├── backup_service.dart            — JSON export
-│   ├── seed_service.dart              — Test data generator (Pexels images)
-│   ├── color_harmony_service.dart     — HSL color theory engine
-│   └── outfit_suggestion_service.dart — Smart combination generator
-├── widgets/
-│   ├── outfit_collage.dart            — Mood board layout widget
-│   ├── color_picker_chips.dart        — Color selection with hex picker
-│   └── pattern_chips.dart             — Pattern selection with custom add
-└── screens/
-    ├── home_screen.dart               — Bottom navigation
-    ├── wardrobe/                      — Wardrobe grid, detail, edit
-    ├── add_item/                      — Add new clothing item
-    ├── outfits/                       — Outfit list, detail, create, edit, smart suggest
-    ├── stats/                         — Statistics dashboard
-    └── settings/                      — Settings, backup, seed
+```bash
+flutter analyze
+flutter test
+(cd server && go test ./...)
 ```
 
-## Color Harmony Algorithm
+## Project map
 
-The suggestion engine implements a full color theory scoring system:
-
-1. **Hex → HSL conversion** for all clothing colors
-2. **Neutral detection** — grays, blacks, whites, beige, navy, denim auto-detected as universal matches
-3. **Earth tone clustering** — warm muted colors scored as a group
-4. **Harmony classification** based on hue difference:
-   - Monochromatic (0-15°): 1.0
-   - Analogous (16-45°): 0.9
-   - Complementary (166-180°): 0.8
-   - Split-complementary (136-165°): 0.7
-   - Triadic (105-135°): 0.6
-   - Clash zone (46-104°): 0.0
-5. **Saturation similarity bonus** (up to +0.2)
-6. **Lightness contrast bonus** (up to +0.2)
-7. **Dominance weighting** — first color per item weighted 2x
-8. **Weakest-link penalty** — one clashing pair drags down the whole outfit
-
-See [docs/combination-suggestion-spec.md](docs/combination-suggestion-spec.md) for the full specification.
-
-## Language
-
-The entire UI is in **Turkish** — designed for a single Turkish-speaking user.
+| Path | Contents |
+| --- | --- |
+| [lib/](lib/) | Flutter screens, Provider state, services, and English and Turkish translations |
+| [server/](server/) | Go API, authentication, database, AI integrations, and billing |
+| [site/](site/) | Public privacy, terms, and account deletion pages |
+| [docs/BRAND.md](docs/BRAND.md) | Visual design and product voice |
+| [landing/](landing/README.md) | Run the bilingual intro locally, preview the boutique and export a review film |
+| [docs/LANDING_PAGE_PLAN.md](docs/LANDING_PAGE_PLAN.md) | Art direction, shot list, boutique design and rollout plan |
+| [docs/INFRA.md](docs/INFRA.md) | Cloud Run, Firebase, storage, and domain configuration |
+| [docs/IOS_HANDOFF.md](docs/IOS_HANDOFF.md) | iOS setup and release steps |
 
 ## License
 

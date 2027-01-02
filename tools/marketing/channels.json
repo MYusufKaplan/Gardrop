@@ -1,0 +1,81 @@
+{
+  "brand": {
+    "name": "Ruella",
+    "handle": "@ruellaapp",
+    "domain": "https://ruella.app",
+    "email": "admin@ruella.app",
+    "default_lang": "en",
+    "monogram_light": "assets/branding/ruella_monogram_transparent.png",
+    "monogram_dark": "assets/branding/ruella_monogram_ink_transparent.png",
+    "youtube_banner": "assets/branding/youtube_banner_2560x1440.png"
+  },
+  "credentials_dir": "~/.config/ruella/social",
+  "zernio": {
+    "api_base": "https://zernio.com/api/v1",
+    "credentials_file": "zernio.json"
+  },
+  "pinterest": {
+    "enabled": true,
+    "provider": "zernio",
+    "username": "@ruellaapp",
+    "account_id": "6b3559e5ca7bd5db0dfe117b",
+    "platform_user_id": "272679089848061706",
+    "default_board_key": "smart_closet",
+    "boards": {
+      "capsule": {
+        "id": "272679021128126727",
+        "name": "Capsule Wardrobe Ideas",
+        "privacy": "PUBLIC"
+      },
+      "color_harmony": {
+        "id": "272679021128126736",
+        "name": "Color Harmony Guide",
+        "privacy": "PUBLIC"
+      },
+      "modest": {
+        "id": "272679021128126732",
+        "name": "Modest Outfit Inspiration",
+        "privacy": "PUBLIC"
+      },
+      "smart_closet": {
+        "id": "272679021128126741",
+        "name": "Smart Closet Tips",
+        "privacy": "PUBLIC"
+      }
+    }
+  },
+  "instagram": {
+    "enabled": true,
+    "provider": "meta_direct",
+    "api_base": "https://graph.facebook.com/v22.0",
+    "credentials_file": "instagram.json",
+    "username": "@ruellaapp",
+    "ig_user_id": "17841465504059780",
+    "media_host": "zernio_presign",
+    "public_media_bucket": "",
+    "public_media_base_url": ""
+  },
+  "youtube": {
+    "enabled": true,
+    "provider": "youtube_direct",
+    "api_base": "https://www.googleapis.com",
+    "client_secret_file": "youtube_client_secret.json",
+    "token_file": "youtube_token.json",
+    "handle": "@ruellaapp",
+    "default_privacy": "unlisted",
+    "category_id": "26"
+  },
+  "tiktok": {
+    "enabled": false,
+    "provider": "zernio",
+    "account_id": "",
+    "note": "Deferred ~30 days pending phone number release. Connect to Zernio slot 2/2, set enabled=true and account_id.",
+    "tiktokSettings": {
+      "privacy_level": "PUBLIC_TO_EVERYONE",
+      "allow_comment": true,
+      "allow_duet": true,
+      "allow_stitch": true,
+      "draft": false
+    }
+  }
+}

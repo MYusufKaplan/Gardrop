@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Ruella Content Factory Auto-Dispatcher every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+Unit=ruella-marketing-dispatcher.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ruella · Portrait preview</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        background: #faf8f4;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        color: #302019;
+        font: 500 14px system-ui;
+      }
+      main {
+        position: relative;
+        overflow: hidden;
+        margin: 12px;
+      }
+      iframe {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(var(--fit));
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 5px 28px #36130514;
+      }
+      nav {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 0 8px 12px;
+      }
+      select,
+      button {
+        min-height: 42px;
+        border: 1px solid #dccfc1;
+        background: transparent;
+        border-radius: 24px;
+        padding: 0 14px;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button {
+        background: #302019;
+        color: white;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <iframe
+        title="Ruella"
+        width="390"
+        height="844"
+        src="/story?from=44"
+        allow="autoplay"
+      ></iframe>
+    </main>
+    <nav aria-label="Preview controls">
+      <select aria-label="Screen size">
+        <option value="320x568">320 × 568</option>
+        <option value="390x844" selected>390 × 844</option>
+        <option value="430x932">430 × 932</option>
+        <option value="768x1024">768 × 1024</option>
+      </select>
+      <button type="button" data-path="/story?from=44">Replay ending</button>
+      <button type="button" data-path="/atelier">Boutique</button>
+    </nav>
+    <script>
+      const frame = document.querySelector('iframe')
+      const size = document.querySelector('select')
+      const viewport = document.querySelector('main')
+      function resize() {
+        const [width, height] = size.value.split('x').map(Number)
+        frame.width = width
+        frame.height = height
+        frame.style.setProperty(
+          '--fit',
+          Math.min(1, viewport.clientWidth / width, viewport.clientHeight / height),
+        )
+      }
+      resize()
+      new ResizeObserver(resize).observe(viewport)
+      size.onchange = resize
+      for (const button of document.querySelectorAll('button')) {
+        button.onclick = () => {
+          frame.src = button.dataset.path
+        }
+      }
+    </script>
+  </body>
+</html>

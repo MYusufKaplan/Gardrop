@@ -2,13 +2,14 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/l10n_helper.dart';
 import '../services/ai_consent_service.dart';
+import '../services/analytics_service.dart';
 import '../services/api_service.dart';
 import '../services/storage_helper.dart';
 
 enum PaperToneMode { auto, daylight, candlelight }
 
 /// Kullanıcının stil profilini (`women` / `men`), varsayılan tesettür tercihini,
-/// AI veri paylaşım iznini, uygulama dilini ve açık tema kağıt tonunu yönetir.
+/// AI veri paylaşım iznini, analitik iznini, uygulama dilini ve açık tema kağıt tonunu yönetir.
 class ProfileProvider extends ChangeNotifier {
   static const _hijabiKey = 'ruella_hijabi_mode';
   static const _paperToneKey = 'ruella_paper_tone';
@@ -18,6 +19,7 @@ class ProfileProvider extends ChangeNotifier {
   String _gender = 'women';
   bool _hijabiMode = false;
   bool _aiConsentGranted = false;
+  bool _analyticsOptOut = false;
   PaperToneMode _paperToneMode = PaperToneMode.auto;
   AppLanguageMode _languageMode = AppLanguageMode.system;
   bool _loaded = false;
@@ -25,6 +27,7 @@ class ProfileProvider extends ChangeNotifier {
   ProfileProvider() {
     _hijabiMode = readLocalValue(_hijabiKey) == 'true';
     _aiConsentGranted = AiConsentService.isGranted;
+    _analyticsOptOut = AnalyticsService.isOptedOut;
     final savedTone = readLocalValue(_paperToneKey);
     _paperToneMode = switch (savedTone) {
       'daylight' => PaperToneMode.daylight,
@@ -47,6 +50,7 @@ class ProfileProvider extends ChangeNotifier {
   bool get isMen => _gender == 'men';
   bool get hijabiMode => !isMen && _hijabiMode;
   bool get aiConsentGranted => _aiConsentGranted;
+  bool get analyticsOptOut => _analyticsOptOut;
   PaperToneMode get paperToneMode => _paperToneMode;
   AppLanguageMode get languageMode => _languageMode;
   Locale? get explicitLocale => switch (_languageMode) {
@@ -63,6 +67,12 @@ class ProfileProvider extends ChangeNotifier {
     if (explicitLocale != null) {
       AppLocale.syncResolved(explicitLocale!);
     }
+    AnalyticsService.logEvent(
+      'preference_changed',
+      category: 'settings',
+      params: {'key': 'language', 'value': mode.name},
+    );
+    AnalyticsService.syncUserProperties(locale: mode.name);
     notifyListeners();
   }
 
@@ -81,6 +91,12 @@ class ProfileProvider extends ChangeNotifier {
     if (_paperToneMode == mode) return;
     _paperToneMode = mode;
     writeLocalValue(_paperToneKey, mode.name);
+    AnalyticsService.logEvent(
+      'preference_changed',
+      category: 'settings',
+      params: {'key': 'paper_tone', 'value': mode.name},
+    );
+    AnalyticsService.syncUserProperties(paperTone: mode.name);
     notifyListeners();
   }
 
@@ -88,6 +104,12 @@ class ProfileProvider extends ChangeNotifier {
     if (_hijabiMode == value) return;
     _hijabiMode = value;
     writeLocalValue(_hijabiKey, value ? 'true' : 'false');
+    AnalyticsService.logEvent(
+      'preference_changed',
+      category: 'settings',
+      params: {'key': 'hijabi_mode', 'value': value},
+    );
+    AnalyticsService.syncUserProperties(hijabiMode: value);
     notifyListeners();
   }
 
@@ -104,6 +126,18 @@ class ProfileProvider extends ChangeNotifier {
         AiConsentService.syncFromServer(consent);
         _aiConsentGranted = consent == 'granted';
       }
+      final optOut = data['analyticsOptOut'];
+      if (optOut is bool) {
+        _analyticsOptOut = optOut;
+        await AnalyticsService.setEnabled(!optOut);
+      }
+      await AnalyticsService.syncUserProperties(
+        gender: _gender,
+        hijabiMode: _hijabiMode,
+        aiConsent: _aiConsentGranted,
+        locale: _languageMode.name,
+        paperTone: _paperToneMode.name,
+      );
       _loaded = true;
       notifyListeners();
     } catch (_) {
@@ -121,6 +155,12 @@ class ProfileProvider extends ChangeNotifier {
       final data = await ApiService.updateProfile(gender: newGender);
       final g = (data['gender'] as String? ?? newGender).trim().toLowerCase();
       _gender = (g == 'men' || g == 'women') ? g : newGender;
+      AnalyticsService.logEvent(
+        'preference_changed',
+        category: 'settings',
+        params: {'key': 'gender', 'value': _gender},
+      );
+      AnalyticsService.syncUserProperties(gender: _gender);
       notifyListeners();
     } catch (_) {
       _gender = prev;
@@ -136,10 +176,33 @@ class ProfileProvider extends ChangeNotifier {
       _aiConsentGranted = granted;
       notifyListeners();
     }
+    AnalyticsService.logEvent(
+      'preference_changed',
+      category: 'settings',
+      params: {'key': 'ai_consent', 'value': value},
+    );
+    AnalyticsService.syncUserProperties(aiConsent: granted);
     try {
       await ApiService.updateProfile(aiConsent: value);
     } catch (_) {
       // Keep local decision active; server will sync on next update.
+    }
+  }
+
+  Future<void> setAnalyticsOptOut(bool optOut) async {
+    if (!optOut) {
+      await AnalyticsService.setEnabled(true);
+    } else {
+      await AnalyticsService.setEnabled(false);
+    }
+    if (_analyticsOptOut != optOut) {
+      _analyticsOptOut = optOut;
+      notifyListeners();
+    }
+    try {
+      await ApiService.updateProfile(analyticsOptOut: optOut);
+    } catch (_) {
+      // Keep local preference active; server syncs on next update.
     }
   }
 

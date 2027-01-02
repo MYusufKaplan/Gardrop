@@ -12,6 +12,7 @@ import '../../models/clothing_item.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/camera_picker.dart';
 import '../../services/image_service.dart';
@@ -179,6 +180,15 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
   Future<void> _processQueue() async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
+    AnalyticsService.logEvent(
+      'bulk_upload_started',
+      category: 'wardrobe',
+      params: {
+        'photo_count': _entries
+            .where((e) => e.status == _QueueStatus.pending)
+            .length,
+      },
+    );
     var stopTouchUps = false;
     BillingException? lastBillingError;
 
@@ -236,6 +246,18 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
 
     if (mounted) {
       setState(() => _isProcessing = false);
+      AnalyticsService.logEvent(
+        'bulk_upload_completed',
+        category: 'wardrobe',
+        params: {
+          'ready_count': _entries
+              .where((e) => e.status == _QueueStatus.ready)
+              .length,
+          'error_count': _entries
+              .where((e) => e.status == _QueueStatus.error)
+              .length,
+        },
+      );
       BillingProvider.maybeOf(context, listen: false)?.load();
       if (lastBillingError != null) {
         handleBillingException(context, lastBillingError);

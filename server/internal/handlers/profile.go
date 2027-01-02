@@ -11,10 +11,11 @@ import (
 )
 
 type profileResponse struct {
-	User      string `json:"user"`
-	Gender    string `json:"gender"`    // "women" | "men"
-	AIConsent string `json:"aiConsent"` // "" | "granted" | "declined"
-	IsAdmin   bool   `json:"isAdmin"`
+	User            string `json:"user"`
+	Gender          string `json:"gender"`          // "women" | "men"
+	AIConsent       string `json:"aiConsent"`       // "" | "granted" | "declined"
+	AnalyticsOptOut bool   `json:"analyticsOptOut"` // true when user opted out of analytics
+	IsAdmin         bool   `json:"isAdmin"`
 }
 
 func (h *Handler) getUserGender(owner string) string {
@@ -44,22 +45,36 @@ func (h *Handler) getUserAIConsent(owner string) string {
 	return ""
 }
 
+func (h *Handler) getUserAnalyticsOptOut(owner string) bool {
+	if h.db == nil || strings.TrimSpace(owner) == "" {
+		return false
+	}
+	var optOut int
+	err := h.db.QueryRow(`SELECT analytics_opt_out FROM user_settings WHERE owner = ?`, owner).Scan(&optOut)
+	if err == nil {
+		return optOut != 0
+	}
+	return false
+}
+
 func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	owner := authmw.UserFromContext(r)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profileResponse{
-		User:      owner,
-		Gender:    h.getUserGender(owner),
-		AIConsent: h.getUserAIConsent(owner),
-		IsAdmin:   authmw.IsAdmin(owner),
+		User:            owner,
+		Gender:          h.getUserGender(owner),
+		AIConsent:       h.getUserAIConsent(owner),
+		AnalyticsOptOut: h.getUserAnalyticsOptOut(owner),
+		IsAdmin:         authmw.IsAdmin(owner),
 	})
 }
 
 func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	owner := authmw.UserFromContext(r)
 	var req struct {
-		Gender    string `json:"gender"`
-		AIConsent string `json:"aiConsent"`
+		Gender          string `json:"gender"`
+		AIConsent       string `json:"aiConsent"`
+		AnalyticsOptOut *bool  `json:"analyticsOptOut"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "geçersiz istek", http.StatusBadRequest)
@@ -67,8 +82,8 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	rawGender := strings.ToLower(strings.TrimSpace(req.Gender))
 	rawConsent := strings.ToLower(strings.TrimSpace(req.AIConsent))
-	if rawGender == "" && rawConsent == "" {
-		http.Error(w, "güncellenecek alan gerekli (gender veya aiConsent)", http.StatusBadRequest)
+	if rawGender == "" && rawConsent == "" && req.AnalyticsOptOut == nil {
+		http.Error(w, "güncellenecek alan gerekli (gender, aiConsent veya analyticsOptOut)", http.StatusBadRequest)
 		return
 	}
 
@@ -90,11 +105,24 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		aiConsent = rawConsent
 	}
 
+	analyticsOptOut := h.getUserAnalyticsOptOut(owner)
+	if req.AnalyticsOptOut != nil {
+		analyticsOptOut = *req.AnalyticsOptOut
+	}
+	optOutInt := 0
+	if analyticsOptOut {
+		optOutInt = 1
+	}
+
 	nowStr := time.Now().UTC().Format(time.RFC3339)
-	_, err := h.db.Exec(`INSERT INTO user_settings (owner, gender, ai_consent, updatedAt)
-		VALUES (?, ?, ?, ?)
-		ON CONFLICT(owner) DO UPDATE SET gender = excluded.gender, ai_consent = excluded.ai_consent, updatedAt = excluded.updatedAt`,
-		owner, gender, aiConsent, nowStr)
+	_, err := h.db.Exec(`INSERT INTO user_settings (owner, gender, ai_consent, analytics_opt_out, updatedAt)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(owner) DO UPDATE SET
+			gender = excluded.gender,
+			ai_consent = excluded.ai_consent,
+			analytics_opt_out = excluded.analytics_opt_out,
+			updatedAt = excluded.updatedAt`,
+		owner, gender, aiConsent, optOutInt, nowStr)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -102,9 +130,10 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profileResponse{
-		User:      owner,
-		Gender:    gender,
-		AIConsent: aiConsent,
-		IsAdmin:   authmw.IsAdmin(owner),
+		User:            owner,
+		Gender:          gender,
+		AIConsent:       aiConsent,
+		AnalyticsOptOut: analyticsOptOut,
+		IsAdmin:         authmw.IsAdmin(owner),
 	})
 }

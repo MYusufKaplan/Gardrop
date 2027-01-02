@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "48930937076-1q54j00ccbublrf72cnac43hu81316gk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.ruella.mobile",
+            "certificate_hash": "5fddb8e8856d40de29f6f5aa64d28931f78f72cf"
+          }
+        },
+        {
           "client_id": "48930937076-276io09keo9iko1ncf79suqiqdtloc9j.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

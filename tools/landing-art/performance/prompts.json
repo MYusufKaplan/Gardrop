@@ -1,0 +1,189 @@
+{
+  "generator": "OpenAI built-in image generation",
+  "referenceBase": "../../../docs/landing/intro/",
+  "outputs": [
+    {
+      "file": "plates/room.webp",
+      "reference": [
+        "01-the-chair.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove ONLY the whole woman puppet (and her shadow) completely, leaving an empty patch of woven rug. Preserve the chair and the exact same heap of clothes and shoes on the right. The phone on the bed stays. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/room-tall.webp",
+      "reference": [
+        "01-the-chair-portrait.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact vertical portrait image. Image 1 is the target. Remove ONLY the whole woman puppet completely, including her shadow. Preserve the whole chair with clothes and shoes, bed with phone, window and furniture. Keep the exact same 9:16 portrait dimensions. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/bed.webp",
+      "reference": [
+        "02-the-snap.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove ONLY both wooden hands and arms from the cuffs out, both sweater sleeves and the black smartphone in the middle, revealing an expanse of rumpled ivory linen bedding at center left. Keep the existing soft focused foreground of the auburn hair, shoulder and ear at far left. Leave the striped shirt EXACTLY where it is, including its collar, stripe pattern and button details. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/closet.webp",
+      "reference": [
+        "03-the-closet.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove the woman, her hands and phone, and all four floating clothing items completely. Leave only the plain empty bedroom set behind them. Maintain the lamp, wall print, wardrobe, chair, window exactly where they currently are. Recreate the faint shadow of the sun on the empty wall. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/call.webp",
+      "reference": [
+        "05-the-call.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Keep the two separate halves of this split-screen EXACTLY registered with the vertical split through the middle of the image. Remove ALL people and all parts of their bodies, including the two phones and black blazer. Keep the softly defocused, empty bedroom background on the left half and boutique background on the right half, with the cut in the center. No people or foreground objects on either half. No change of perspective. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/rail.webp",
+      "reference": [
+        "06-the-black-blazer.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove ONLY the woman and her hand and phone on the right. Reconstruct the set behind the woman including the wooden desk. Keep the rack with ALL jackets, including the large foreground black blazer, exactly as is with nothing moved. The swatch wheel stays on the wall up at the right. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/checkout.webp",
+      "reference": [
+        "07-the-swap.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove ONLY the woman in the middle with her hand-held phone and the camel blazer in her hand. Reconstruct the surfaces behind her. Keep the black blazer to the left, far right out-of-focus foreground fabric edge and background desk exactly where they are. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/atelier.webp",
+      "reference": [
+        "08-the-reveal.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: inpainting. Make an empty-set background plate for stop motion by editing this exact 16:9 landscape image. Image 1 is the target. Remove ONLY THE ONE WALKING CUSTOMER at the center carrying the camel blazer. Remove both the woman and the camel blazer she holds so that the rug and floorboard pattern behind them is visible. Keep everything else in place: three other people (green dress in mirror, cashier and man in line), clothes on the rail, door wordmark, every edge of the building. The original will be layered back on this frame. Preserve EXACT dimensions and camera angle, scene scale, cropping, shallow depth of field, textures, grain, contrast, warm palette and lighting direction unchanged. Fill only the newly exposed areas. No changes anywhere else, no new props, no people in the cleared space. Return one clean still."
+    },
+    {
+      "file": "plates/look.webp",
+      "reference": [
+        "04-the-look.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: product-mockup. From the studio mannequin ON THE PHONE SCREEN in image 1, make a wide landscape 16:9 costume turnaround sheet with exactly FOUR full length views of that IDENTICAL mannequin wearing that IDENTICAL outfit. ONLY the four full body views, no phone, no background scene, no UI. Simple seamless uniform pale warm grey studio field (#edeae5) with barely visible soft contact shadows under the shoes. Crisp evenly lit editorial fashion photographs, beautifully detailed miniature textiles and real stitching. A faceless smooth matte ivory female display mannequin with its blank hairless head, relaxed arms hanging by sides, wearing the open knee length CAMEL trench coat, ivory shirt with narrow navy vertical pinstripes tucked into high-waisted dark NAVY wide pleated trousers, dark brown belt and brass buckle, chocolate leather loafers. Same body silhouette and height as in photo. Exact consistent length and tiny tailored details from the reference in each view. Place four full mannequins equally spaced in one horizontal row at horizontal centers 12.5%, 37.5%, 62.5%, 87.5% of image, ALL the same scale, aligned at their feet. Each facing a different direction: 1. straight front, 2. strict profile looking to the RIGHT, 3. straight back, 4. strict profile looking to the LEFT. Plenty of space between them. Keep ALL heads and shoes inside the frame. No featureful face, hair, mirror, edge cuts, labels, text, borders or symbols of any kind."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/pieces.webp",
+      "reference": [
+        "02-the-snap.png",
+        "03-the-closet.png",
+        "06-the-black-blazer.png",
+        "07-the-swap.png"
+      ],
+      "transparent": true,
+      "prompt": "Use case: product-mockup. Make a square transparent wardrobe sprite atlas with exactly NINE separate objects in an evenly spaced 3 x 3 grid of equal square cells. No visible grid. Image 1 supplies the shirt. Image 2 supplies the pants, loafers and trench. Images 3 and 4 supply the black and camel blazers. Only clothes, no actors, no hangers, no phones, no room. Reproduce the tactile miniature textiles exactly, visible stitching and buttons. Each garment is presented as a separate physical flat lay, straight-on, complete, facing the camera, isolated on genuine transparency with no shadow. Each object is CENTERED in its own 1/3 x 1/3 square cell, occupying at most 80% of its cell width and height and with transparent space all around it. \nRow 1 from left to right: (1) the ivory cotton button-up shirt with tiny navy PINSTRIPES and sleeves folded in from image 1, (2) a pair of navy high waisted tailored wide trousers like image 2, (3) one pair of brown leather loafers with tiny brass buckles from image 2.\nRow 2 from left to right: (4) one open long camel trench coat with belt from image 2, (5) one cropped black wool blazer with gold buttons as in image 3, (6) the matching camel blazer as in image 4.\nRow 3 from left to right: (7) one ivory crewneck cable knit jumper, (8) one pair of medium blue denim jeans, (9) one pair of white leather sneakers.\nNo extraneous objects, no duplicates, absolutely no words, numbers, labels, framing or lines. Keep a clear transparent gutter between columns and rows."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/lining.webp",
+      "reference": [
+        "07-the-swap.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. Image 1 is the material reference only. Create an extreme close-up macro photograph of the CAMEL WOOL COAT and its ribbon of striped lining like the far right edge in image 1. A single wide landscape 16:9 frame filled corner to corner with soft, slightly undulating heavy woven golden camel wool cloth, folded in three softly curving vertical drapes, premium with visible tiny warm tan fibers, brown shadows, tactile, strongly 3D with soft raking daylight coming from the left. There is one very clear stripe of contrasting silk lining sewn in VERTICALLY near the left edge, runs from top edge to bottom edge of the image, only about 15% of the width, made up of four solid vertical stripes of warm cream, burnt terracotta, espresso and sage green. Detailed saddle stitching along the join. Rich caramel-camel brown is the dominant color of the scene. No buttons, text, people, hands, room, studio field, symbols or other objects. The only thing visible is this fabric and its lining, ready for use as a full screen wipe transition."
+    },
+    {
+      "file": "plates/ela-hand.webp",
+      "reference": [
+        "04-the-score-portrait.png"
+      ],
+      "transparent": true,
+      "prompt": "Use case: product-mockup. Create a production-ready transparent layer for a stop-motion scene from the reference. Exact miniature handcrafted materials and warm afternoon daylight from right. Extract JUST the LEFT HAND of the wooden doll character holding a perfectly frontal vertical straight black phone, with thumb at the outside LEFT EDGE, small wooden fingertips around right edge near the bottom. The screen is a plain, completely blank, OPAQUE solid cream rounded rectangle, no notch or dynamic island, no UI, text, words, content or decorations. No fingers over the screen. The phone must be perfectly straight 0 degrees of tilt, no perspective. Keep the full phone, fingers and wrist in frame. The rest of the forearm in its textured knit sleeve angles towards bottom left, extending off the bottom of the canvas. The arm must be LONG BELOW the device to allow for animation! Framing: tall 2:3 portrait canvas, phone centered horizontally at x=53%, top of phone at 3%, bottom of phone at 75%, black slim rounded rim, phone height/width ratio exactly 2.1. Remove ALL background, genuine transparency around the whole subject. No environment, reflections, head or hair, second hand, characters, shadow behind or cut-out border. Realistic tactile warm golden matte wood like a handmade miniature toy, not real human fingers. Use the same camel brown wool sweater sleeve and wood color as in the reference."
+    },
+    {
+      "file": "plates/su-hand.webp",
+      "reference": [
+        "04-the-score-portrait.png",
+        "06-the-black-blazer.png"
+      ],
+      "transparent": true,
+      "prompt": "Use case: product-mockup. Create a production-ready transparent layer for a stop-motion scene from the reference. Exact miniature handcrafted materials and warm afternoon daylight from right. Extract JUST the LEFT HAND of the wooden doll character holding a perfectly frontal vertical straight black phone, with thumb at the outside LEFT EDGE, small wooden fingertips around right edge near the bottom. The screen is a plain, completely blank, OPAQUE solid cream rounded rectangle, no notch or dynamic island, no UI, text, words, content or decorations. No fingers over the screen. The phone must be perfectly straight 0 degrees of tilt, no perspective. Keep the full phone, fingers and wrist in frame. The rest of the forearm in its textured knit sleeve angles towards bottom left, extending off the bottom of the canvas. The arm must be LONG BELOW the device to allow for animation! Framing: tall 2:3 portrait canvas, phone centered horizontally at x=53%, top of phone at 3%, bottom of phone at 75%, black slim rounded rim, phone height/width ratio exactly 2.1. Remove ALL background, genuine transparency around the whole subject. No environment, reflections, head or hair, second hand, characters, shadow behind or cut-out border. Realistic tactile warm golden matte wood like a handmade miniature toy, not real human fingers. First image is only the hand and phone grip reference. Change sleeve to the warm IVORY cream cotton with ROLLED cuff of the boutique girl in image 2. Keep wrist visible, make wrist skin warm honey color. Only that ivory sleeve please."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/ela-view.webp",
+      "reference": [
+        "04-the-look.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. Edit reference frame. Remove the entire phone and hand with sleeve in the middle. Reconstruct the patch of bedroom that must be behind them including the bed with its terracotta blanket. Keep the out of focus auburn bun and soft shoulder at the far left. Keep precisely the same strong optical blur, lens, warm light, soft bokeh, location of everything else in this original photo. Deep rich warm caramel tones. Absolutely no phone, hands, screens, graphics, extra subjects, or text remaining. Wide 16:9."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/su-view.webp",
+      "reference": [
+        "06-the-black-blazer.png",
+        "04-the-look.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. A new reverse-angle background plate for a shot of the girl from the first image looking at the phone in the boutique. Camera looks over her LEFT shoulder toward the clothing rack in the first reference. The WHOLE image has strong realistic defocus, serious optical blur as in the background of image 2. A hint of out of focus dark chocolate nearly-black yarn bob hair, gold earring, and ivory shoulder at the extreme far LEFT edge belongs to the girl from image 1. No face visible, only a little bit of the back of her hair, at far left. Center and right are all the beautiful out-of-focus warm sunlit miniature boutique from the first photo, hanging soft black and camel wool blazers at the right over the brass rail, draped dark terracotta red curtains, hazy golden light, soft bokeh, pale honey wood floor. Keep the feeling of an exquisite handmade miniature doll's house. There is absolutely NO smartphone, screen, hand, foreground objects, words, graphics or text. No bedroom. Image 2 is only reference for depth of field and framing, omit its phone. Empty central space for compositing a hand later. Landscape 16:9 horizontal widescreen frame."
+    },
+    {
+      "file": "plates/closet-tall.webp",
+      "reference": [
+        "03-the-closet.png",
+        "01-the-chair-portrait.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. Make a new 9:16 VERTICAL portrait background plate for a mobile production from the two miniature bedroom references. NO characters, flying clothes, phones or people. Same beautiful tactile bedroom from a slightly lower over-the-shoulder camera, angled a little upward. Strong deliberately optically blurred bokeh. Need an empty warm softly sunlit plaster wall through the middle of the composition, elegant soft leafy dappled light. Framing like reference one with the person removed but extend upwards: at the top left edge is dark polished wood wardrobe edge with a hint of wool coats. One small sepia framed picture of Galata tower hangs in the upper left quarter of wall above eye level. Leafy vine trails at the top. On the far right the soft glow from a window sheer. At bottom right corner glimpse a bit of the chair with folded knits. Keep the MIDDLE of image and the entire lower half open for a puppet that will be placed later. No floor. Filmic, strongly out of focus, warm rich sunset amber shades with a soft glow. Same handmade style and light as references. Absolutely no type, figures, face, doll, visible arms or screen, no artwork other than the Galata tower. Tall portrait 9:16."
+    },
+    {
+      "file": "plates/rail-tall.webp",
+      "reference": [
+        "06-the-black-blazer.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. Recompose the reference into a 9:16 VERTICAL portrait film frame and remove the doll, phone, and all people entirely. The point of this shot is the black wool blazer with two little gold buttons on the hanger. Preserve the exact fabrics, clothing, shape, boutique and golden warm miniature photography. COMPOSITION: the brass horizontal rail enters at the LEFT edge ONE THIRD of the way down (y=34%) and ends at horizontal center, leaving lots of air ABOVE it. The first garment at left is the BLACK BLAZER on a small honey colored wooden hanger. Its collar appears near x=17% of image width, y=39% of height. It fills the LOWER LEFT third of the frame on golden rail. To its right behind it are the CAMEL blazer then olive jacket. Leave the RIGHT HALF of the frame as empty backdrop with a soft out-of-focus view of warm beige wall with a hint of terracotta fitting room arch, the distant tailor bench on the right and a circular swatch wheel near the top right. Parquet floor visible at bottom. The black and camel blazers need to be clearly visible, sharply in focus with crisp felt textures and lovely buttons ready to scan. Absolutely no figures or hands, white foreground shirt, phone or text. Vertical 9:16."
+    },
+    {
+      "file": "plates/bed-tall.webp",
+      "reference": [
+        "02-the-snap.png"
+      ],
+      "transparent": false,
+      "prompt": "Use case: background. Reframe the miniature shirt photograph as a 9:16 vertical portrait scene. REMOVE ALL people, doll hair, arms, hands, phone, and screens. A slight overhead angle of the exact same small ivory button-up shirt with fine spaced navy pinstripes laid out flat atop the beige duvet. The entire shirt is completely in view centered in the upper part of the frame, positioned x=58%, y=36%. Shirt spans 61% of canvas width and about 40% of height. It has the exact same visible stitching, pocket and buttons as the reference with neat sleeves. Ivory warm linen duvet covers most of the picture all the way to the bottom, aim for golden afternoon dappled light and shadows through a bedroom window onto the fabric. At top right a terracotta chunky knit blanket is draped over the corner edge of the bed. Bottom half is mostly folds of linen duvet in warm golden tones. Tactile handmade dollhouse world, soft optical depth of field. Absolutely no other subjects. No screen, text, doll, arms, hands or people. Vertical 9:16."
+    },
+    {
+      "file": "plates/owned.webp",
+      "reference": [
+        "06-the-black-blazer.png"
+      ],
+      "transparent": true,
+      "prompt": "Use case: product-mockup. Produce a horizontal 2:1 miniature wardrobe inventory sprite image on true transparency showing ONLY TWO distinct women's black wool blazers that Su already has in her closet. Use the black jacket in the first picture as material and lighting reference. The two blazers should be like the photographed one but visually different from one another, each clearly solid black. Remove the background, people and surroundings entirely. Two square 1:1 equal sized cells side by side, no visible grid. In the LEFT square one complete single-breasted black blazer, tailored shawl collar, a single dark silver button and two discreet horizontal pockets. In the RIGHT square one complete cropped double-breasted black jacket, notched lapel and 4 small gold buttons. Each is embroidered tactile miniature wool, tiny hems and real details, softly lit so the dark wool's texture is visible. Equal size and exposure, facing forward, separate, centered in their own cell with transparent margin on all sides, upright, smooth, crisp and symmetrical as in a luxury brand's catalog. No hangers, mannequin, props, words, borders, shadows or typography. Pure transparent background."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/ela-grip.webp",
+      "reference": [
+        "../../../tools/landing-art/performance/plates/ela-hand.webp"
+      ],
+      "transparent": true,
+      "prompt": "Use case: precise outpainting for product mockup. Make the transparent canvas a little wider on the LEFT and longer at bottom to leave a wide TRANSPARENT margin to the left of the camel brown knitted wool sleeve. Keep the wooden miniature hand and absolutely vertical smartphone with blank cream screen as they are. The wrist and forearm should be almost VERTICAL rather than sharply diagonal. You must show the COMPLETE LEFT OUTLINE OF THE SLEEVE ALL THE WAY DOWN TO THE BOTTOM EDGE! No part of the hand or sleeve may touch the left edge. Draw the sleeve down to the BOTTOM of the image ONLY. A transparent margin of at least 10% of canvas width should clearly be visible on its left. Keep the same yarn textures, miniature materials, thumb and fingers on the edges and black straight phone with vertical screen and no tilt. Phone is at 58% of canvas width. Top of phone at 4% of canvas height, bottom of phone at 68% of canvas height. Long sleeve continues beyond BOTTOM edge ONLY. Portrait orientation. The whole of the background must be alpha transparency including below device. Phone screen is completely flat, unmarked blank solid cream, opaque, with nothing on it. No other elements, words, decorations, buttons or objects."
+    },
+    {
+      "file": "../../../landing/public/_l/intro/su-grip.webp",
+      "reference": [
+        "../../../tools/landing-art/performance/plates/su-hand.webp"
+      ],
+      "transparent": true,
+      "prompt": "Use case: precise outpainting for product mockup. Make the transparent canvas a little wider on the LEFT and longer at bottom to leave a wide TRANSPARENT margin to the left of the cream ivory cotton sleeve. Keep the wooden miniature hand and absolutely vertical smartphone with blank cream screen as they are. The wrist and forearm should be almost VERTICAL rather than sharply diagonal. You must show the COMPLETE LEFT OUTLINE OF THE SLEEVE ALL THE WAY DOWN TO THE BOTTOM EDGE! No part of the hand or sleeve may touch the left edge. Draw the sleeve down to the BOTTOM of the image ONLY. A transparent margin of at least 10% of canvas width should clearly be visible on its left. Keep the same yarn textures, miniature materials, thumb and fingers on the edges and black straight phone with vertical screen and no tilt. Phone is at 58% of canvas width. Top of phone at 4% of canvas height, bottom of phone at 68% of canvas height. Long sleeve continues beyond BOTTOM edge ONLY. Portrait orientation. The whole of the background must be alpha transparency including below device. Phone screen is completely flat, unmarked blank solid cream, opaque, with nothing on it. No other elements, words, decorations, buttons or objects."
+    },
+    {
+      "file": "plates/pointer.webp",
+      "reference": [
+        "02-the-snap.png",
+        "04-the-score-portrait.png"
+      ],
+      "transparent": true,
+      "prompt": "Use case: product mockup. Create one isolated game prop for this same miniature world. Show ONLY the puppet's RIGHT HAND gesturing to tap a screen. In the reference notice that this very small wooden doll's hands are made of warm pale honey matte WOOD, like a traditional wooden doll with soft rounded simplified fingers, with no fingernails or human skin. Exactly match that texture and the camera angle of somebody looking down at her own hand held up (view of the BACK of the hand, slightly from the thumb side). The right index finger is extended straight diagonally toward TOP LEFT as if touching a vertical glass display there. Rounded fingertip is the highest point, near the top left of image, x=14%, y=7%. The rest of this RIGHT hand is at the BOTTOM RIGHT, other three fingers gently curled underneath, thumb tucked, forming a soft natural closed shape. Slender warm carved wooden doll fingers without joints or seams, handmade miniature puppet, subtle fine wood grain and soft golden daylight from upper right. It should look like a woman's hand in the references. A small section of slim wooden wrist exits the lower RIGHT edge of frame. No sleeves visible at all so it can be used for both characters. Do not crop any finger or edge of the hand, keep the entire fingertip at top left in view. No phone, no clothing, no room, no other objects. The hand points UP and LEFT at NOTHING. The background must be completely transparent with no cast shadow. Square output image with ONE pointing right hand."
+    }
+  ]
+}

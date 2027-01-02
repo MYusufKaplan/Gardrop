@@ -7,6 +7,7 @@ import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../l10n/l10n_helper.dart';
 import '../../providers/billing_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/legal_urls.dart';
 
 Future<void> showRuellaPlusSheet(
@@ -38,6 +39,15 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logEvent(
+      'paywall_viewed',
+      category: 'billing',
+      params: {
+        'kind': 'plus',
+        if (widget.highlightFeature != null)
+          'trigger_feature': widget.highlightFeature,
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final billing = BillingProvider.maybeOf(context, listen: false);
@@ -106,15 +116,32 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     }
     setState(() => _busy = true);
     final productId = _annual ? 'ruella_plus_annual' : 'ruella_plus_monthly';
+    AnalyticsService.logEvent(
+      'begin_checkout',
+      category: 'billing',
+      params: {'kind': 'plus', 'product_id': productId},
+    );
     final res = await billing.purchasePackage(productId);
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.ok) {
+      AnalyticsService.logPurchase(productId: productId);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.plusWelcomeSnack)),
       );
-    } else if (!res.cancelled && res.message != null) {
+    } else if (res.cancelled) {
+      AnalyticsService.logEvent(
+        'purchase_cancelled',
+        category: 'billing',
+        params: {'product_id': productId},
+      );
+    } else if (res.message != null) {
+      AnalyticsService.logEvent(
+        'purchase_failed',
+        category: 'billing',
+        params: {'product_id': productId},
+      );
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(res.message!)));
@@ -144,6 +171,7 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.ok) {
+      AnalyticsService.logEvent('purchase_restored', category: 'billing');
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.commonRestoreChecked)));
@@ -209,7 +237,14 @@ class _RuellaPlusSheetState extends State<RuellaPlusSheet> {
           const SizedBox(height: 18),
           GardropPillSegment<bool>(
             selected: _annual,
-            onChanged: (v) => setState(() => _annual = v),
+            onChanged: (v) {
+              setState(() => _annual = v);
+              AnalyticsService.logEvent(
+                'paywall_plan_toggled',
+                category: 'billing',
+                params: {'plan': v ? 'annual' : 'monthly'},
+              );
+            },
             segments: [
               (value: true, label: l.plusAnnualSegment(annualSavings), icon: null),
               (value: false, label: l.plusMonthlySegment, icon: null),

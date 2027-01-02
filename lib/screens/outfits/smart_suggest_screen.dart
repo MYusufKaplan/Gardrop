@@ -12,6 +12,7 @@ import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/color_harmony_service.dart';
 import '../../services/outfit_suggestion_service.dart';
 import '../../services/weather_service.dart';
@@ -889,6 +890,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
   }
 
   void _generateMore() {
+    AnalyticsService.logEvent('smart_suggest_more', category: 'outfit');
     setState(() => _isGenerating = true);
 
     final wardrobeProvider = context.read<WardrobeProvider>();
@@ -956,6 +958,11 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
     });
 
     final provider = context.read<OutfitProvider>();
+    AnalyticsService.logEvent(
+      'smart_suggest_wishlist_rated',
+      category: 'outfit',
+      params: {'rating': nextRating},
+    );
     await provider.upsertRatedOutfit(
       clothingItemUids: suggestion.pieces.map((p) => p.uid).toList(),
       rating: nextRating,
@@ -975,6 +982,7 @@ class _SmartSuggestScreenState extends State<SmartSuggestScreen> {
       occasion: _targetOccasion,
       season: _targetSeason,
     );
+    AnalyticsService.logEvent('smart_suggest_saved', category: 'outfit');
     provider.autoNameIfDefault(created, userProvidedName: false);
 
     if (mounted) {

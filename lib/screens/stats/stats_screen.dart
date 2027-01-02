@@ -12,6 +12,7 @@ import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/color_harmony_service.dart';
 import '../../utils/currency_format.dart';
@@ -1072,6 +1073,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _searchGapOnGoogle(Map<String, dynamic> gap) async {
+    AnalyticsService.logEvent('gap_search_clicked', category: 'stats');
     var isMen = false;
     try {
       isMen = context.read<ProfileProvider>().isMen;
@@ -1098,6 +1100,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _analyzeGaps() async {
+    AnalyticsService.logEvent('ai_wardrobe_gaps', category: 'ai');
     setState(() => _isAnalyzingGaps = true);
     try {
       final res = await ApiService.analyzeWardrobeGaps();
@@ -1114,6 +1117,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _loadStyleDna() async {
+    AnalyticsService.logEvent('ai_style_dna', category: 'ai');
     setState(() => _isLoadingDna = true);
     try {
       final res = await ApiService.getStyleDna();

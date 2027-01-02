@@ -1,0 +1,9 @@
+[Unit]
+Description=Ruella Content Factory Due-Post Auto-Dispatcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/myusuf/Projects/Gardrop
+ExecStart=/usr/bin/python3 -u /home/myusuf/Projects/Gardrop/tools/marketing/publish.py --dispatch-due --publish --youtube-privacy public

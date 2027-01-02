@@ -12,6 +12,7 @@ import '../../models/outfit.dart';
 import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../widgets/billing/billing_prompt_helper.dart';
 import '../../widgets/billing/credit_badge.dart';
@@ -48,7 +49,10 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
             tooltip: context.l10n.stylistToolMixTitle,
             onPressed: () {
               Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => const OutfitReelScreen()),
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: 'outfit_reel'),
+                  builder: (_) => const OutfitReelScreen(),
+                ),
               );
             },
           ),
@@ -86,6 +90,7 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
               onPressed: () {
                 Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: 'create_outfit'),
                     builder: (_) => const CreateOutfitScreen(),
                   ),
                 );
@@ -325,6 +330,7 @@ class _FolderChipsState extends State<_FolderChips> {
   }
 
   Future<void> _organizeWithAi() async {
+    AnalyticsService.logEvent('ai_organize_folders', category: 'ai');
     setState(() => _organizing = true);
     try {
       final res = await ApiService.organizeFolders();
@@ -431,6 +437,7 @@ class _OutfitList extends StatelessWidget {
                         onPressed: () {
                           Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(
+                              settings: const RouteSettings(name: 'create_outfit'),
                               builder: (_) => const CreateOutfitScreen(),
                             ),
                           );
@@ -544,6 +551,7 @@ class _OutfitCardState extends State<_OutfitCard> {
       onTap: () {
         Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
+            settings: const RouteSettings(name: 'outfit_detail'),
             builder: (_) => OutfitDetailScreen(outfit: outfit),
           ),
         );

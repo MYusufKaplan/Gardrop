@@ -456,7 +456,7 @@ const adminDashboardHTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ruella · AI Maliyet Paneli</title>
+<title>Ruella · Maliyet</title>
 <style>
 :root {
   --bg: #FAF8F4;
@@ -497,20 +497,22 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   line-height: 1.45;
 }
-.wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 56px; }
 header {
   display: flex; align-items: center; justify-content: space-between;
-  padding-bottom: 14px; border-bottom: 1px solid var(--border); gap: 12px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
 }
 .brand { font-family: Georgia, serif; font-size: 24px; font-weight: 500; letter-spacing: -0.4px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .btn {
   border: 1px solid var(--border); background: var(--card); color: var(--ink);
   border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
 }
 .btn:hover { background: var(--well); }
 .btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0; }
+.main-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 18px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 select {
   border: 1px solid var(--border); background: var(--card); color: var(--ink);
@@ -520,17 +522,25 @@ select {
   background: var(--folio); color: var(--folio-ink); border-radius: 8px;
   padding: 22px; margin-bottom: 20px; border: 1px solid var(--folio-line);
 }
-.folio-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.folio-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .big { font-family: Georgia, serif; font-size: 42px; font-weight: 500; margin: 8px 0 16px; font-variant-numeric: tabular-nums; }
 .metrics {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px;
   padding-top: 14px; border-top: 1px solid var(--folio-line);
 }
 .m-val { font-family: Georgia, serif; font-size: 22px; font-variant-numeric: tabular-nums; }
 .m-lbl { font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--folio-muted); text-transform: uppercase; }
+.badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; }
+.badge-ok { background: rgba(79,122,91,0.18); color: #A6D2B2; }
+.badge-warn { background: rgba(181,101,77,0.22); color: #F0B6A2; }
 section { margin-top: 24px; }
-.sec-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
 .panel { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+.kpi-val { font-family: Georgia, serif; font-size: 26px; font-variant-numeric: tabular-nums; }
+.kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
 .row { padding: 12px 14px; border-bottom: 1px solid var(--border); }
 .row:last-child { border-bottom: none; }
 .user-btn {
@@ -544,16 +554,28 @@ section { margin-top: 24px; }
 .sub-list { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); display: none; }
 .row.open .sub-list { display: block; }
 .sub-item { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; color: var(--muted); }
-.bar-track { height: 6px; background: var(--well); border-radius: 3px; overflow: hidden; margin-top: 6px; }
-.bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
-.daily-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 14px; }
-.d-col { flex: 1; min-width: 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.bar-track { height: 7px; background: var(--well); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.bar-fill.gold { background: var(--gold); }
+.bar-fill.sage { background: var(--sage); }
+.daily-chart { display: flex; align-items: flex-end; gap: 6px; height: 132px; padding: 14px; overflow-x: auto; }
+.d-col { flex: 1; min-width: 16px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
 .d-bar { width: 100%; max-width: 28px; background: var(--gold); border-radius: 2px 2px 0 0; min-height: 2px; }
+.d-bar.accent { background: var(--accent); }
 .d-lbl { font-family: ui-monospace, monospace; font-size: 9px; color: var(--muted); }
 .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
 .status-ok { background: var(--sage); }
 .status-err { background: var(--err); }
 .empty { padding: 28px; text-align: center; color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--well); }
+tr:last-child td { border-bottom: none; }
+.cell-heat { font-weight: 600; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pill { border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.pill.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.table-scroll { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -561,13 +583,21 @@ section { margin-top: 24px; }
   <header>
     <div>
       <div class="brand">Ruella · Maliyet</div>
-      <div class="mono">AI Kullanım ve Birim Maliyet Paneli</div>
+      <div class="mono">Ürün Analitiği, Büyüme, AI Maliyet ve Hata Paneli</div>
     </div>
-    <div style="display:flex;gap:8px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn" id="csvBtn" href="/api/admin/product-analytics/export?range=month">CSV İndir</a>
       <button class="btn" id="refreshBtn">Yenile</button>
-      <a class="btn" href="/api/logout" style="text-decoration:none;">Çıkış</a>
+      <a class="btn" href="/api/logout">Çıkış</a>
     </div>
   </header>
+
+  <div class="main-tabs" id="mainTabs">
+    <button class="btn active" data-tab="product">Ürün &amp; Özellikler</button>
+    <button class="btn" data-tab="funnels">Huniler &amp; Büyüme</button>
+    <button class="btn" data-tab="cost">AI Maliyet &amp; Abonelik</button>
+    <button class="btn" data-tab="errors">Hatalar &amp; Sağlık</button>
+  </div>
 
   <div class="controls">
     <div class="tabs">
@@ -584,29 +614,217 @@ section { margin-top: 24px; }
 <script>
 let range = 'month';
 let month = '';
+let activeTab = 'product';
+let featCat = 'all';
+let costData = null;
+let prodData = null;
+
 const fmtUsd = (v) => v > 0 && v < 1 ? '$' + v.toFixed(4) : '$' + Number(v || 0).toFixed(2);
+const fmtDur = (ms) => {
+  const s = Math.round((ms || 0) / 1000);
+  if (s >= 60) return Math.floor(s / 60) + 'd ' + (s % 60) + 's';
+  return s + 's';
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const heatStyle = (val) => {
+  if (val === null || val === undefined) return 'color:var(--muted);';
+  const alpha = Math.min(0.85, 0.08 + (val / 100) * 0.72);
+  const fg = val >= 50 ? '#FAF8F4' : 'var(--ink)';
+  return 'background:rgba(181,101,77,' + alpha.toFixed(2) + ');color:' + fg + ';';
+};
 
 async function load() {
   const qs = new URLSearchParams({ range });
   if (range === 'month' && month) qs.set('month', month);
-  const res = await fetch('/api/admin/ai-usage?' + qs.toString());
-  if (res.status === 401) { window.location.href = '/login'; return; }
-  if (!res.ok) {
-    document.getElementById('content').innerHTML = '<div class="panel empty">Veri yüklenemedi (HTTP ' + res.status + ')</div>';
+  document.getElementById('csvBtn').href = '/api/admin/product-analytics/export?' + qs.toString();
+
+  const [costRes, prodRes] = await Promise.all([
+    fetch('/api/admin/ai-usage?' + qs.toString()),
+    fetch('/api/admin/product-analytics?' + qs.toString()),
+  ]);
+  if (costRes.status === 401 || prodRes.status === 401) { window.location.href = '/login'; return; }
+  if (!costRes.ok && !prodRes.ok) {
+    document.getElementById('content').innerHTML = '<div class="panel empty">Veri yüklenemedi</div>';
     return;
   }
-  const d = await res.json();
-  month = d.month;
+  if (costRes.ok) costData = await costRes.json();
+  if (prodRes.ok) prodData = await prodRes.json();
+
+  const ref = prodData || costData || {};
+  month = ref.month || month;
   const sel = document.getElementById('monthSelect');
   sel.style.display = range === 'month' ? 'block' : 'none';
-  sel.innerHTML = (d.availableMonths || [d.month]).map(m =>
-    '<option value="' + esc(m) + '"' + (m === d.month ? ' selected' : '') + '>' + esc(m) + '</option>'
+  sel.innerHTML = (ref.availableMonths || [month]).map(m =>
+    '<option value="' + esc(m) + '"' + (m === month ? ' selected' : '') + '>' + esc(m) + '</option>'
   ).join('');
-  render(d);
+  render();
 }
 
-function render(d) {
+function render() {
+  const el = document.getElementById('content');
+  if (activeTab === 'cost') el.innerHTML = renderCost(costData || {});
+  else if (activeTab === 'funnels') el.innerHTML = renderFunnels(prodData || {});
+  else if (activeTab === 'errors') el.innerHTML = renderErrors(prodData || {});
+  else el.innerHTML = renderProduct(prodData || {});
+
+  document.querySelectorAll('.pill[data-cat]').forEach(p => {
+    p.onclick = () => { featCat = p.dataset.cat; render(); };
+  });
+}
+
+function renderProduct(d) {
+  const o = d.overview || {};
+  const ga = d.ga4 || {};
+  const badge = ga.configured
+    ? '<span class="badge badge-ok">● GA4 Bağlı: ' + esc(ga.measurementId) + '</span>'
+    : '<span class="badge badge-warn">○ GA4 Beklemede (GA4_MEASUREMENT_ID)</span>';
+
+  const daily = d.dailyActivity || [];
+  const maxDau = Math.max(...daily.map(x => x.dau || 0), 1);
+  const dauChart = daily.length
+    ? '<div class="panel daily-chart">' + daily.slice(-21).map(p => {
+        const h = Math.max(4, Math.round(((p.dau || 0) / maxDau) * 90));
+        return '<div class="d-col" title="' + esc(p.date) + ' · DAU ' + p.dau + ' · ' + p.events + ' olay · ' + p.aiCalls + ' AI">' +
+          '<div class="d-bar accent" style="height:' + h + 'px"></div>' +
+          '<span class="d-lbl">' + esc((p.date || '').slice(8)) + '</span></div>';
+      }).join('') + '</div>'
+    : '<div class="panel empty">Bu dönemde günlük etkinlik yok.</div>';
+
+  const feats = d.featureAdoption || [];
+  const cats = ['all', ...Array.from(new Set(feats.map(f => f.category).filter(Boolean)))];
+  const filtered = featCat === 'all' ? feats : feats.filter(f => f.category === featCat);
+  const pills = '<div class="pill-row">' + cats.map(c =>
+    '<button class="pill ' + (featCat === c ? 'active' : '') + '" data-cat="' + esc(c) + '">' + esc(c === 'all' ? 'Tümü' : c) + '</button>'
+  ).join('') + '</div>';
+
+  const featTable = filtered.length
+    ? '<div class="panel table-scroll"><table><thead><tr><th>Özellik</th><th>Kategori</th><th>Benzersiz</th><th>Benimsenme</th><th>Olay</th><th>Olay/Kişi</th></tr></thead><tbody>' +
+      filtered.map(f =>
+        '<tr><td><strong>' + esc(f.feature) + '</strong></td><td>' + esc(f.category) + '</td><td>' + f.uniqueUsers + '</td>' +
+        '<td>' + f.adoptionPct + '%<div class="bar-track"><div class="bar-fill sage" style="width:' + Math.max(2, Math.min(100, f.adoptionPct)) + '%"></div></div></td>' +
+        '<td>' + f.events + '</td><td>' + f.eventsPerUser + '</td></tr>'
+      ).join('') + '</tbody></table></div>'
+    : '<div class="panel empty">Henüz özellik kaydı yok.</div>';
+
+  const screens = d.topScreens || [];
+  const screensHtml = screens.length
+    ? '<div class="panel table-scroll"><table><thead><tr><th>Ekran</th><th>Görüntülenme</th><th>Kişi</th><th>Ort. Süre</th></tr></thead><tbody>' +
+      screens.map(s => '<tr><td><strong>' + esc(s.screen) + '</strong></td><td>' + s.views + '</td><td>' + s.uniqueUsers + '</td><td>' + fmtDur(s.avgDurationMs) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="panel empty">Henüz ekran kaydı yok.</div>';
+
+  const segCard = (title, list) =>
+    '<div class="panel"><div class="row"><strong class="mono">' + esc(title) + '</strong></div>' +
+    ((list && list.length)
+      ? list.map(x => '<div class="row" style="display:flex;justify-content:space-between;"><span>' + esc(x.key) + '</span><span class="user-sub">' + x.uniqueUsers + ' kişi · ' + x.events + ' olay</span></div>').join('')
+      : '<div class="empty">Veri yok.</div>') + '</div>';
+
+  return '<div class="folio">' +
+      '<div class="folio-top"><span class="m-lbl">ÜRÜN NABZI · ' + esc(d.periodLabel || '') + '</span>' + badge + '</div>' +
+      '<div class="big">' + (o.mau || 0) + ' <span style="font-size:18px;color:var(--folio-muted);font-family:inherit;">MAU</span></div>' +
+      '<div class="metrics">' +
+        '<div><div class="m-val">' + (o.dau || 0) + '</div><div class="m-lbl">DAU</div></div>' +
+        '<div><div class="m-val">' + (o.wau || 0) + '</div><div class="m-lbl">WAU</div></div>' +
+        '<div><div class="m-val">' + (o.stickinessPct || 0) + '%</div><div class="m-lbl">DAU / MAU</div></div>' +
+        '<div><div class="m-val">' + (o.totalUsers || 0) + '</div><div class="m-lbl">TOPLAM KULLANICI (+' + (o.newUsers || 0) + ')</div></div>' +
+        '<div><div class="m-val">' + (o.totalEvents || 0) + '</div><div class="m-lbl">OLAY</div></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="grid-3">' +
+      '<div class="kpi-card"><div class="kpi-val">' + (o.totalItems || 0) + '</div><div class="kpi-lbl">Toplam Parça (+' + (o.periodItems || 0) + ' · Ort. ' + (o.avgItemsPerUser || 0) + '/kişi)</div></div>' +
+      '<div class="kpi-card"><div class="kpi-val">' + (o.totalOutfits || 0) + '</div><div class="kpi-lbl">Toplam Kombin (+' + (o.periodOutfits || 0) + ' · Ort. ' + (o.avgOutfitsPerUser || 0) + '/kişi)</div></div>' +
+      '<div class="kpi-card"><div class="kpi-val">' + (o.totalCalendarLogs || 0) + '</div><div class="kpi-lbl">Giyim Kaydı (+' + (o.periodCalendarLogs || 0) + ')</div></div>' +
+      '<div class="kpi-card"><div class="kpi-val">' + (o.totalErrors || 0) + '</div><div class="kpi-lbl">İstemci Hatası</div></div>' +
+    '</div>' +
+    '<section><div class="sec-head"><span class="mono">Günlük Aktif Kullanıcı (DAU)</span></div>' + dauChart + '</section>' +
+    '<section><div class="sec-head"><span class="mono">Özellik Benimsenme Matrisi</span><span class="mono">Olay + AI Kullanımı</span></div>' + pills + featTable + '</section>' +
+    '<section><div class="sec-head"><span class="mono">En Çok Ziyaret Edilen Ekranlar</span></div>' + screensHtml + '</section>' +
+    '<section><div class="grid-2">' + segCard('Platform Dağılımı', d.platforms) + segCard('Dil / Locale Dağılımı', d.locales) + '</div></section>';
+}
+
+function renderFunnels(d) {
+  const act = d.activationFunnel || [];
+  const actHtml = act.length
+    ? '<div class="panel">' + act.map(s =>
+        '<div class="row">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;"><span><strong>' + s.step + '. ' + esc(s.label) + '</strong></span><span><strong>' + s.users + '</strong> <span class="user-sub">(' + s.pctOfTotal + '% toplam · ' + s.stepConversionPct + '% adım)</span></span></div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(2, Math.min(100, s.pctOfTotal)) + '%"></div></div>' +
+        '</div>'
+      ).join('') + '</div>'
+    : '<div class="panel empty">Huni verisi yok.</div>';
+
+  const cohorts = d.cohorts || [];
+  const fmtC = (v) => (v === null || v === undefined) ? '—' : (v + '%');
+  const cohortHtml = cohorts.length
+    ? '<div class="panel table-scroll"><table><thead><tr><th>Hafta</th><th>Kişi</th><th>D1</th><th>D7</th><th>D14</th><th>D30</th></tr></thead><tbody>' +
+      cohorts.map(c =>
+        '<tr><td><strong>' + esc(c.week) + '</strong></td><td>' + c.size + '</td>' +
+        '<td class="cell-heat" style="' + heatStyle(c.d1Pct) + '">' + fmtC(c.d1Pct) + '</td>' +
+        '<td class="cell-heat" style="' + heatStyle(c.d7Pct) + '">' + fmtC(c.d7Pct) + '</td>' +
+        '<td class="cell-heat" style="' + heatStyle(c.d14Pct) + '">' + fmtC(c.d14Pct) + '</td>' +
+        '<td class="cell-heat" style="' + heatStyle(c.d30Pct) + '">' + fmtC(c.d30Pct) + '</td></tr>'
+      ).join('') + '</tbody></table></div>'
+    : '<div class="panel empty">Henüz kohort verisi yok.</div>';
+
+  const lf = d.landingFunnel || {};
+  const roomsHtml = (lf.rooms && lf.rooms.length)
+    ? lf.rooms.map(r => '<div class="row" style="display:flex;justify-content:space-between;"><span>' + esc(r.room) + '</span><strong>' + r.count + '</strong></div>').join('')
+    : '<div class="empty">Oda tıklaması yok.</div>';
+  const srcHtml = (lf.topSources && lf.topSources.length)
+    ? '<div class="panel table-scroll"><table><thead><tr><th>Kaynak</th><th>Ortam</th><th>Kampanya</th><th>Ziyaretçi</th><th>CTA</th></tr></thead><tbody>' +
+      lf.topSources.map(s => '<tr><td><strong>' + esc(s.source) + '</strong></td><td>' + esc(s.medium || '—') + '</td><td>' + esc(s.campaign || '—') + '</td><td>' + s.visitors + '</td><td>' + s.ctaClicks + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="panel empty">Henüz landing / UTM trafiği yok.</div>';
+
+  const mf = d.monetizationFunnel || {};
+  const trigHtml = (mf.topTriggers && mf.topTriggers.length)
+    ? mf.topTriggers.map(t => '<div class="row" style="display:flex;justify-content:space-between;"><span>' + esc(t.trigger) + '</span><strong>' + t.count + '</strong></div>').join('')
+    : '<div class="empty">Henüz paywall tetikleyicisi yok.</div>';
+
+  return '<section style="margin-top:0;"><div class="sec-head"><span class="mono">Aktivasyon Hunisi (Tüm Kullanıcılar)</span></div>' + actHtml + '</section>' +
+    '<section><div class="sec-head"><span class="mono">Haftalık Tutundurma Kohortları</span></div>' + cohortHtml + '</section>' +
+    '<section><div class="sec-head"><span class="mono">Landing &amp; Hikaye Hunisi</span><span class="mono">Tamamlanma: ' + (lf.completionRatePct || 0) + '%</span></div>' +
+      '<div class="grid-3" style="margin-bottom:12px;">' +
+        '<div class="kpi-card"><div class="kpi-val">' + (lf.uniqueVisitors || 0) + '</div><div class="kpi-lbl">Ziyaretçi</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (lf.storyStarted || 0) + ' → ' + (lf.storyCompleted || 0) + '</div><div class="kpi-lbl">Hikaye Başladı / Bitti</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (lf.appStoreClicks || 0) + ' / ' + (lf.webAppClicks || 0) + '</div><div class="kpi-lbl">App Store / Web</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (lf.loginClicks || 0) + ' / ' + (lf.signupClicks || 0) + '</div><div class="kpi-lbl">Giriş / Kayıt</div></div>' +
+      '</div>' +
+      '<div class="grid-2">' + srcHtml + '<div class="panel"><div class="row"><strong class="mono">Butik Odaları</strong></div>' + roomsHtml + '</div></div>' +
+    '</section>' +
+    '<section><div class="sec-head"><span class="mono">Monetizasyon &amp; Paywall Hunisi</span></div>' +
+      '<div class="grid-3" style="margin-bottom:12px;">' +
+        '<div class="kpi-card"><div class="kpi-val">' + (mf.paywallViews || 0) + '</div><div class="kpi-lbl">Paywall (Plus ' + (mf.plusViews || 0) + ' · Kredi ' + (mf.creditsViews || 0) + ')</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (mf.quotaHits || 0) + '</div><div class="kpi-lbl">Limit / Kilit Çarpma</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (mf.checkoutStarts || 0) + '</div><div class="kpi-lbl">Ödeme Başladı</div></div>' +
+        '<div class="kpi-card"><div class="kpi-val">' + (mf.purchases || 0) + '</div><div class="kpi-lbl">Satın Alma (' + (mf.purchaseFailures || 0) + ' hata · ' + (mf.restores || 0) + ' geri yükle)</div></div>' +
+      '</div>' +
+      '<div class="panel"><div class="row"><strong class="mono">En Çok Paywall Tetikleyen Özellikler</strong></div>' + trigHtml + '</div>' +
+    '</section>';
+}
+
+function renderErrors(d) {
+  const sum = d.errorSummary || [];
+  const rec = d.recentErrors || [];
+  const sumHtml = sum.length
+    ? '<div class="panel table-scroll"><table><thead><tr><th>Hata Türü</th><th>Ekran</th><th>Platform</th><th>Sayı</th><th>Fatal</th><th>Son Görülme</th></tr></thead><tbody>' +
+      sum.map(e => '<tr><td><strong>' + esc(e.errorType || 'error') + '</strong></td><td>' + esc(e.screen || '—') + '</td><td>' + esc(e.platform || '—') + '</td><td>' + e.count + '</td><td>' + e.fatalCount + '</td><td>' + esc((e.lastSeenAt || '').replace('T',' ').slice(0,16)) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="panel empty">Bu dönemde kayıtlı istemci hatası yok 🎉</div>';
+  const recHtml = rec.length
+    ? '<div class="panel">' + rec.map(e =>
+        '<div class="row">' +
+          '<div><span class="status-dot ' + (e.fatal ? 'status-err' : 'status-ok') + '"></span><strong>' + esc(e.errorType || 'error') + '</strong> · ' + esc(e.platform || '—') + ' · ' + esc(e.screen || '—') + (e.fatal ? ' <span class="mono" style="color:var(--err);">FATAL</span>' : '') + '</div>' +
+          '<div class="user-sub" style="margin-top:4px;word-break:break-word;">' + esc(e.message) + '</div>' +
+          '<div class="user-sub">' + esc(e.appVersion || '') + ' · ' + esc((e.createdAt || '').replace('T',' ').slice(0,16)) + '</div>' +
+        '</div>'
+      ).join('') + '</div>'
+    : '<div class="panel empty">Son hata akışı boş.</div>';
+  return '<section style="margin-top:0;"><div class="sec-head"><span class="mono">Gruplanmış Hata Özeti</span></div>' + sumHtml + '</section>' +
+    '<section><div class="sec-head"><span class="mono">Son Hatalar (İlk 25)</span></div>' + recHtml + '</section>';
+}
+
+function renderCost(d) {
   const s = d.summary || {};
   const maxDaily = Math.max(...(d.daily || []).map(x => x.costMicros || 0), 1);
   const maxFeat = Math.max(...(d.byFeature || []).map(x => x.costMicros || 0), 1);
@@ -672,8 +890,7 @@ function render(d) {
         '</div></div></section>'
     : '';
 
-  document.getElementById('content').innerHTML =
-    '<div class="folio">' +
+  return '<div class="folio">' +
       '<div class="folio-top"><span class="m-lbl">YÖNETİM ALMANAĞI · ' + esc(d.periodLabel) + '</span><span class="m-lbl">' + esc(d.pricingVersion) + '</span></div>' +
       '<div class="big">' + fmtUsd(s.totalCostUsd) + '</div>' +
       '<div class="metrics">' +
@@ -689,6 +906,14 @@ function render(d) {
     '<section><div class="sec-head"><span class="mono">Son Çağrılar</span></div>' + recentHtml + '</section>';
 }
 
+document.querySelectorAll('#mainTabs .btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#mainTabs .btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    activeTab = b.dataset.tab;
+    render();
+  };
+});
 document.querySelectorAll('.tabs .btn').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('.tabs .btn').forEach(x => x.classList.remove('active'));

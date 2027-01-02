@@ -869,7 +869,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plusHeadlineDefault =>
-      'Turn your entire wardrobe into a calm, intelligent atelier.';
+      'Bring calm and clarity to your entire wardrobe.';
 
   @override
   String get plusWelcomeSnack => 'Ruella Plus is active — welcome.';
@@ -967,10 +967,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creditsPackMiniSub => '20 studio cleans or 10 mannequin looks';
 
   @override
-  String get creditsPackAtelier => 'Atelier Pack';
+  String get creditsPackStudio => 'Studio Pack';
 
   @override
-  String get creditsPackAtelierSub => '60 studio cleans or 30 mannequin looks';
+  String get creditsPackStudioSub => '60 studio cleans or 30 mannequin looks';
 
   @override
   String get creditsPackCloset => 'Closet Pack';
@@ -2884,4 +2884,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dnaHint => 'TAP / DRAG';
+
+  @override
+  String get settingsAnalyticsTitle => 'Usage Analytics & Diagnostics';
+
+  @override
+  String get settingsAnalyticsSub =>
+      'Anonymous feature usage and crash reports to improve Ruella (no ad tracking)';
 }

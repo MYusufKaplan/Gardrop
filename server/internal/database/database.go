@@ -226,6 +226,42 @@ func createTables(db *sql.DB) error {
 			created_at TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_content_reports_time ON ai_content_reports(created_at)`,
+		`CREATE TABLE IF NOT EXISTS product_events (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL DEFAULT '',
+			anon_id TEXT NOT NULL DEFAULT '',
+			session_id TEXT NOT NULL DEFAULT '',
+			event_name TEXT NOT NULL,
+			category TEXT NOT NULL DEFAULT '',
+			platform TEXT NOT NULL DEFAULT '',
+			app_version TEXT NOT NULL DEFAULT '',
+			locale TEXT NOT NULL DEFAULT '',
+			screen TEXT NOT NULL DEFAULT '',
+			props_json TEXT NOT NULL DEFAULT '{}',
+			utm_source TEXT NOT NULL DEFAULT '',
+			utm_medium TEXT NOT NULL DEFAULT '',
+			utm_campaign TEXT NOT NULL DEFAULT '',
+			referrer TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_events_time ON product_events(created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_events_name_time ON product_events(event_name, created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_events_owner_time ON product_events(owner, created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_events_cat_time ON product_events(category, created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_product_events_anon_time ON product_events(anon_id, created_at)`,
+		`CREATE TABLE IF NOT EXISTS client_errors (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			owner TEXT NOT NULL DEFAULT '',
+			platform TEXT NOT NULL DEFAULT '',
+			app_version TEXT NOT NULL DEFAULT '',
+			screen TEXT NOT NULL DEFAULT '',
+			error_type TEXT NOT NULL DEFAULT '',
+			message TEXT NOT NULL DEFAULT '',
+			stack_snippet TEXT NOT NULL DEFAULT '',
+			fatal INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_client_errors_time ON client_errors(created_at)`,
 	}
 
 	for _, stmt := range statements {
@@ -251,6 +287,7 @@ func createTables(db *sql.DB) error {
 		`ALTER TABLE credit_balances ADD COLUMN billing_account_token TEXT NOT NULL DEFAULT ''`,
 		`CREATE INDEX IF NOT EXISTS idx_credit_balances_account_token ON credit_balances(billing_account_token)`,
 		`ALTER TABLE user_settings ADD COLUMN ai_consent TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE user_settings ADD COLUMN analytics_opt_out INTEGER NOT NULL DEFAULT 0`,
 	}
 	for _, m := range migrations {
 		db.Exec(m) // ignore "duplicate column" errors
@@ -384,6 +421,8 @@ func MigrateLegacyOwner(db *sql.DB, legacyOwner, newUID string) (bool, error) {
 		"outfits",
 		"calendar_entries",
 		"ai_usage_events",
+		"product_events",
+		"client_errors",
 	}
 	for _, tbl := range simpleTables {
 		if _, err := tx.Exec(fmt.Sprintf(`UPDATE %s SET owner = ? WHERE owner = ?`, tbl), newUID, legacyOwner); err != nil {

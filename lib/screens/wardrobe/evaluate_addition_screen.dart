@@ -15,6 +15,7 @@ import '../../providers/custom_tags_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../services/outfit_scoring_service.dart';
@@ -207,6 +208,11 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
     final price = _parsedPrice;
 
     setState(() => _loading = true);
+    AnalyticsService.logEvent(
+      'fit_check_started',
+      category: 'ai',
+      params: {'has_price': price != null && price > 0, 'has_note': note.isNotEmpty},
+    );
     try {
       final res = await ApiService.evaluateWardrobeAddition(
         imageBytes: imgBytes,
@@ -227,6 +233,15 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
       final warning = (res['warning'] as String?)?.trim() ?? '';
       final verdict = (res['verdict'] as String?)?.trim() ?? '';
       final fitScore = ((res['fitScore'] as num?)?.toInt() ?? 0).clamp(0, 100);
+      AnalyticsService.logEvent(
+        'fit_check_completed',
+        category: 'ai',
+        params: {
+          'is_clothing': isClothing,
+          'fit_score': fitScore,
+          if (verdict.isNotEmpty) 'verdict': verdict,
+        },
+      );
       final summary = (res['summary'] as String?)?.trim() ?? '';
       final pros = (res['pros'] as List<dynamic>? ?? const [])
           .map((e) => e.toString().trim())
@@ -488,6 +503,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
         subCategory: _candidateItem?.subCategory,
         name: _candidateItem?.name,
       );
+      AnalyticsService.logEvent('fit_check_touch_up', category: 'ai');
       if (!mounted) return;
       _applyDisplayBytes(touched);
       BillingProvider.maybeOf(context, listen: false)?.load();
@@ -521,6 +537,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
       season: outfit.season,
     );
     if (bytes != null && mounted) {
+      AnalyticsService.logEvent('fit_check_mannequin', category: 'ai');
       setState(() {
         outfit.mannequinBytes = bytes;
         outfit.preferLayout = false;
@@ -545,6 +562,7 @@ class _EvaluateAdditionScreenState extends State<EvaluateAdditionScreen> {
 
       final uploadedPath = await ImageService.uploadBytes(bytes, extension: ext);
       if (!mounted || uploadedPath == null) return;
+      AnalyticsService.logEvent('fit_check_saved_wishlist', category: 'wardrobe');
 
       final c = _candidateItem;
       await Navigator.of(context).push(

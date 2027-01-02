@@ -9,6 +9,7 @@ import '../../models/clothing_item.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/image_service.dart';
 import '../../services/outfit_scoring_service.dart';
@@ -109,6 +110,11 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
         _summary = res['summary'] as String?;
         _results = parsed;
       });
+      AnalyticsService.logEvent(
+        'recreate_outfit_analyzed',
+        category: 'ai',
+        params: {'result_count': parsed.length},
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -129,6 +135,7 @@ class _RecreateOutfitScreenState extends State<RecreateOutfitScreen> {
       season: r.season,
     );
     if (!mounted) return;
+    AnalyticsService.logEvent('recreate_outfit_saved', category: 'outfit');
     setState(() => r.saved = true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(context.l10n.commonSavedNamed(created.name))),

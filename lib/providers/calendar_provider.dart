@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/calendar_entry.dart';
 import '../models/clothing_item.dart';
 import '../models/outfit.dart';
+import '../services/analytics_service.dart';
 import '../services/database_service.dart';
 import '../services/storage_helper.dart' as storage;
 
@@ -37,6 +38,11 @@ class CalendarProvider extends ChangeNotifier {
     if (_noRepeatDays == clamped) return;
     _noRepeatDays = clamped;
     storage.writeLocalValue(_noRepeatKey, '$clamped');
+    AnalyticsService.logEvent(
+      'no_repeat_days_changed',
+      category: 'settings',
+      params: {'days': clamped},
+    );
     notifyListeners();
   }
 
@@ -103,6 +109,7 @@ class CalendarProvider extends ChangeNotifier {
     );
     await _db.saveCalendarEntry(entry);
     _entries.insert(0, entry);
+    AnalyticsService.logEvent('calendar_outfit_logged', category: 'engagement');
     notifyListeners();
     return entry;
   }
@@ -110,6 +117,7 @@ class CalendarProvider extends ChangeNotifier {
   Future<void> deleteEntry(CalendarEntry entry) async {
     await _db.deleteCalendarEntry(entry.id ?? 0, uid: entry.uid);
     _entries.removeWhere((e) => e.uid == entry.uid);
+    AnalyticsService.logEvent('calendar_entry_deleted', category: 'engagement');
     notifyListeners();
   }
 

@@ -10,6 +10,7 @@ import '../../l10n/l10n_helper.dart';
 import '../../models/clothing_item.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/weather_service.dart';
 import '../../utils/currency_format.dart';
 import '../../widgets/hanger_peek_sheet.dart';
@@ -189,7 +190,12 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
           ),
           AtelierTabRow<bool>(
             selected: _showWishlist,
-            onChanged: (v) => setState(() => _showWishlist = v),
+            onChanged: (v) {
+              setState(() => _showWishlist = v);
+              if (v) {
+                AnalyticsService.logEvent('wishlist_viewed', category: 'wardrobe');
+              }
+            },
             segments: [
               (
                 value: false,
@@ -427,7 +433,14 @@ class _CategoryRail extends StatelessWidget {
 
     return AtelierCategoryRail(
       selected: provider.selectedCategory,
-      onSelected: provider.setCategory,
+      onSelected: (cat) {
+        provider.setCategory(cat);
+        AnalyticsService.logEvent(
+          'wardrobe_filtered',
+          category: 'wardrobe',
+          params: {'filter': 'category', 'value': cat ?? 'all'},
+        );
+      },
       items: [
         (value: null, label: context.l10n.commonAll, onLongPress: null),
         for (final category in visibleCategories)
@@ -701,6 +714,7 @@ class _ClothingCard extends StatelessWidget {
       onTap: () {
         Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
+            settings: const RouteSettings(name: 'clothing_detail'),
             builder: (_) => ClothingDetailScreen(
               item: item,
               railItems: railItems,

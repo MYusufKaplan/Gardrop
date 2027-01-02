@@ -1,9 +1,6 @@
-/// Centralized legal & account-deletion URLs.
-/// Currently served free from Firebase Hosting (`ruella-prod.web.app`).
-/// Flip to `https://ruella.app/...` in Phase 5 after domain purchase.
+/// Centralized legal & account-deletion URLs served on `ruella.app`.
 class LegalUrls {
-  static const String privacyPolicy = 'https://ruella-prod.web.app/privacy';
-  static const String termsOfService = 'https://ruella-prod.web.app/terms';
-  static const String deleteAccountInfo =
-      'https://ruella-prod.web.app/delete-account';
+  static const String privacyPolicy = 'https://ruella.app/privacy';
+  static const String termsOfService = 'https://ruella.app/terms';
+  static const String deleteAccountInfo = 'https://ruella.app/delete-account';
 }

@@ -466,7 +466,7 @@
   "plusHeadlineFolders": "Smart auto-folders unlock with Ruella Plus.",
   "plusHeadlineBackfill": "Bulk AI auto-fill unlocks with Ruella Plus.",
   "plusHeadlineMannequins": "Batch mannequin looks unlock with Ruella Plus.",
-  "plusHeadlineDefault": "Turn your entire wardrobe into a calm, intelligent atelier.",
+  "plusHeadlineDefault": "Bring calm and clarity to your entire wardrobe.",
   "plusWelcomeSnack": "Ruella Plus is active — welcome.",
   "plusAnnualSave": "Save {pct}%",
   "@plusAnnualSave": {
@@ -548,8 +548,8 @@
   "creditsAddedSnack": "Credits added to your account.",
   "creditsPackMini": "Mini Pack",
   "creditsPackMiniSub": "20 studio cleans or 10 mannequin looks",
-  "creditsPackAtelier": "Atelier Pack",
-  "creditsPackAtelierSub": "60 studio cleans or 30 mannequin looks",
+  "creditsPackStudio": "Studio Pack",
+  "creditsPackStudioSub": "60 studio cleans or 30 mannequin looks",
   "creditsPackCloset": "Closet Pack",
   "creditsPackClosetSub": "Digitize your entire wardrobe",
   "creditsPackTitleRow": "{name} · {count} Credits",
@@ -1864,5 +1864,7 @@
     }
   },
   "dnaClear": "CLEAR",
-  "dnaHint": "TAP / DRAG"
+  "dnaHint": "TAP / DRAG",
+  "settingsAnalyticsTitle": "Usage Analytics & Diagnostics",
+  "settingsAnalyticsSub": "Anonymous feature usage and crash reports to improve Ruella (no ad tracking)"
 }

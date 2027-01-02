@@ -870,7 +870,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get plusHeadlineDefault =>
-      'Dolabının tamamını sakin ve akıllı bir atölyeye dönüştür.';
+      'Dolabının tamamına sakinlik ve düzen getir.';
 
   @override
   String get plusWelcomeSnack => 'Ruella Plus aktif — hoş geldin.';
@@ -968,10 +968,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creditsPackMiniSub => '20 stüdyo veya 10 manken';
 
   @override
-  String get creditsPackAtelier => 'Atölye Paketi';
+  String get creditsPackStudio => 'Stüdyo Paketi';
 
   @override
-  String get creditsPackAtelierSub => '60 stüdyo veya 30 manken';
+  String get creditsPackStudioSub => '60 stüdyo veya 30 manken';
 
   @override
   String get creditsPackCloset => 'Dolap Paketi';
@@ -2887,4 +2887,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dnaHint => 'DOKUN / KAYDIR';
+
+  @override
+  String get settingsAnalyticsTitle => 'Kullanım Analitiği ve Hata Raporları';
+
+  @override
+  String get settingsAnalyticsSub =>
+      'Ruella’yı geliştirmek için reklamsız özellik kullanımı ve çökme raporları';
 }

@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'analytics_service.dart';
+
 enum BillingErrorKind {
   insufficientCredits,
   plusRequired,
@@ -62,8 +64,7 @@ class AiConsentDeclinedException implements Exception {
 /// Central API client for communicating with the Go backend.
 class ApiService {
   static const _envApiUrl = String.fromEnvironment('API_URL');
-  static const defaultMobileBaseUrl =
-      'https://ruella-api-lcja37oraa-ew.a.run.app';
+  static const defaultMobileBaseUrl = 'https://api.ruella.app';
 
   static String? _customBaseUrl;
   static String? _authToken;
@@ -163,6 +164,14 @@ class ApiService {
     if (!kIsWeb && res.statusCode == 401 && tokenProvider != null) {
       await _ensureFreshToken(forceRefresh: true);
       res = await execute();
+    }
+    if (res.statusCode >= 500 &&
+        res.request?.url.path != '/api/analytics/events') {
+      AnalyticsService.recordError(
+        Exception('HTTP ${res.statusCode} on ${res.request?.url.path ?? ''}'),
+        null,
+        reason: 'api_5xx',
+      );
     }
     _checkAuth(res);
     return res;
@@ -388,6 +397,59 @@ class ApiService {
     );
   }
 
+  static Future<Map<String, dynamic>> getAdminProductAnalytics({
+    String range = 'month',
+    String? month,
+  }) async {
+    final params = <String, String>{'range': range};
+    if (range == 'month' && month != null && month.trim().isNotEmpty) {
+      params['month'] = month.trim();
+    }
+    final qs = Uri(queryParameters: params).query;
+    final response = await _get('/api/admin/product-analytics?$qs');
+    if (response.statusCode == 200) {
+      final decoded = json.decode(response.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      throw Exception(
+        _pick(
+          'Geçersiz analitik yanıtı',
+          'Invalid analytics response',
+        ),
+      );
+    }
+    if (response.statusCode == 403) {
+      throw Exception(
+        _pick('Yönetici yetkisi gerekli', 'Admin access required'),
+      );
+    }
+    throw Exception(
+      _pick(
+        'Ürün analitiği yüklenemedi (${response.statusCode})',
+        'Could not load product analytics (${response.statusCode})',
+      ),
+    );
+  }
+
+  /// Sends batched first-party analytics events and client errors. Never throws.
+  static Future<bool> sendAnalyticsBatch({
+    required List<Map<String, dynamic>> events,
+    required List<Map<String, dynamic>> errors,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/analytics/events');
+      final headers = authHeaders(jsonContent: true);
+      final body = json.encode({'events': events, 'errors': errors});
+      final client = httpClient;
+      final res = await (client != null
+              ? client.post(uri, headers: headers, body: body)
+              : http.post(uri, headers: headers, body: body))
+          .timeout(const Duration(seconds: 10));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ─── Clothing Items ───
 
   static Future<List<Map<String, dynamic>>> getAllClothingItems() async {
@@ -608,6 +670,7 @@ class ApiService {
   static Future<Map<String, dynamic>> updateProfile({
     String? gender,
     String? aiConsent,
+    bool? analyticsOptOut,
   }) async {
     final payload = <String, dynamic>{};
     if (gender != null && gender.trim().isNotEmpty) {
@@ -615,6 +678,9 @@ class ApiService {
     }
     if (aiConsent != null && aiConsent.trim().isNotEmpty) {
       payload['aiConsent'] = aiConsent.trim();
+    }
+    if (analyticsOptOut != null) {
+      payload['analyticsOptOut'] = analyticsOptOut;
     }
     final response = await _put(
       '/api/profile',
@@ -741,7 +807,19 @@ class ApiService {
       }
     }
     final ex = parseBillingException(response.statusCode, response.body);
-    if (ex != null) throw ex;
+    if (ex != null) {
+      AnalyticsService.logEvent(
+        'billing_gate_hit',
+        category: 'billing',
+        params: {
+          'kind': ex.kind.name,
+          if (ex.feature != null) 'feature': ex.feature,
+          if (ex.bucket != null) 'bucket': ex.bucket,
+          if (ex.requiredCredits != null) 'required_credits': ex.requiredCredits,
+        },
+      );
+      throw ex;
+    }
   }
 
   // ─── Billing ───

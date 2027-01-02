@@ -16,18 +16,30 @@ class AdminDashboardScreen extends StatefulWidget {
   final Future<Map<String, dynamic>> Function({String range, String? month})?
   usageLoader;
 
-  const AdminDashboardScreen({super.key, this.usageLoader});
+  @visibleForTesting
+  final Future<Map<String, dynamic>> Function({String range, String? month})?
+  analyticsLoader;
+
+  const AdminDashboardScreen({
+    super.key,
+    this.usageLoader,
+    this.analyticsLoader,
+  });
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  String _section = 'cost'; // cost | product | funnels | errors
   String _range = 'month';
   String? _month;
   bool _loading = true;
+  bool _analyticsLoading = false;
   String? _error;
+  String? _analyticsError;
   Map<String, dynamic>? _data;
+  Map<String, dynamic>? _analytics;
   final Set<String> _expandedUsers = {};
 
   @override
@@ -55,6 +67,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
         _loading = false;
+      });
+    }
+    if (_section != 'cost') {
+      await _loadAnalytics();
+    }
+  }
+
+  Future<void> _loadAnalytics() async {
+    setState(() {
+      _analyticsLoading = true;
+      _analyticsError = null;
+    });
+    try {
+      final loader =
+          widget.analyticsLoader ?? ApiService.getAdminProductAnalytics;
+      final res = await loader(range: _range, month: _month);
+      if (!mounted) return;
+      setState(() {
+        _analytics = res;
+        _month = (res['month'] as String?) ?? _month;
+        _analyticsLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _analyticsError = e.toString().replaceFirst('Exception: ', '');
+        _analyticsLoading = false;
       });
     }
   }
@@ -115,6 +154,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
+          // Section switcher (defaults to Maliyet for backward compatibility)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+            child: GardropPillSegment<String>(
+              selected: _section,
+              onChanged: (value) {
+                setState(() => _section = value);
+                if (value != 'cost' && _analytics == null && !_analyticsLoading) {
+                  _loadAnalytics();
+                }
+              },
+              segments: const [
+                (value: 'cost', label: 'Maliyet', icon: null),
+                (value: 'product', label: 'Ürün', icon: null),
+                (value: 'funnels', label: 'Huniler', icon: null),
+                (value: 'errors', label: 'Hatalar', icon: null),
+              ],
+            ),
+          ),
           // Period switcher
           AtelierTabRow<String>(
             selected: _range,
@@ -166,7 +224,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
           Expanded(
-            child: _loading && _data == null
+            child: _section != 'cost'
+                ? _buildAnalyticsBody(context)
+                : _loading && _data == null
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null && _data == null
                 ? GardropEmptyState(
@@ -187,6 +247,461 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAnalyticsBody(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_analyticsLoading && _analytics == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_analyticsError != null && _analytics == null) {
+      return GardropEmptyState(
+        icon: LucideIcons.alertCircle,
+        iconColor: cs.error,
+        title: 'Ürün analitiği yüklenemedi',
+        message: _analyticsError!,
+        primaryAction: FilledButton.icon(
+          onPressed: _loadAnalytics,
+          icon: const Icon(LucideIcons.refreshCw, size: 16),
+          label: const Text('Tekrar Dene'),
+        ),
+      );
+    }
+    final d = _analytics ?? const <String, dynamic>{};
+    return RefreshIndicator(
+      onRefresh: _loadAnalytics,
+      child: switch (_section) {
+        'funnels' => _buildFunnelsView(context, d),
+        'errors' => _buildErrorsView(context, d),
+        _ => _buildProductView(context, d),
+      },
+    );
+  }
+
+  Widget _buildProductView(BuildContext context, Map<String, dynamic> data) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final o = (data['overview'] as Map<String, dynamic>?) ?? const {};
+    final ga = (data['ga4'] as Map<String, dynamic>?) ?? const {};
+    final gaConfigured = ga['configured'] == true;
+    final gaId = (ga['measurementId'] as String?) ?? '';
+    final daily = ((data['dailyActivity'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final features = ((data['featureAdoption'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final screens = ((data['topScreens'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final platforms = ((data['platforms'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final locales = ((data['locales'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final maxDau = daily.fold<int>(
+      1,
+      (m, p) => math.max(m, (p['dau'] as num?)?.toInt() ?? 0),
+    );
+
+    return ListView(
+      key: const ValueKey('admin_product'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      children: [
+        AtelierEspressoFolio(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'ÜRÜN NABZI',
+                      style: GardropTypography.eyebrow(
+                        context,
+                        fontSize: 9.5,
+                        color: GardropColors.espressoMuted,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    gaConfigured ? 'GA4 · $gaId' : 'GA4 BEKLEMEDE',
+                    style: GardropTypography.eyebrow(
+                      context,
+                      fontSize: 9,
+                      color: gaConfigured
+                          ? const Color(0xFF9CD0A8)
+                          : GardropColors.darkAccent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${(o['mau'] as num?)?.toInt() ?? 0} MAU',
+                style: GardropTypography.numericEditorial(
+                  context,
+                  fontSize: 38,
+                  color: GardropColors.espressoInk,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(height: 1, color: const Color(0xFF322E29)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _FolioStat(
+                      value: '${(o['dau'] as num?)?.toInt() ?? 0}',
+                      label: 'DAU',
+                    ),
+                  ),
+                  Container(width: 1, height: 32, color: const Color(0xFF322E29)),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: _FolioStat(
+                        value: '${(o['wau'] as num?)?.toInt() ?? 0}',
+                        label: 'WAU',
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 32, color: const Color(0xFF322E29)),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: _FolioStat(
+                        value: '${o['stickinessPct'] ?? 0}%',
+                        label: 'DAU/MAU',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text('GÜNLÜK AKTİF KULLANICI', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (daily.isEmpty)
+          const _EmptyPanel(text: 'Bu dönemde etkinlik kaydı yok.')
+        else
+          Container(
+            height: 120,
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardTheme.color ?? cs.surface,
+              borderRadius: BorderRadius.circular(GardropRadii.folio),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final p in daily.length > 14 ? daily.sublist(daily.length - 14) : daily)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          height: math.max(4.0, (((p['dau'] as num?)?.toInt() ?? 0) / maxDau) * 68.0),
+                          width: 14,
+                          decoration: BoxDecoration(
+                            color: cs.secondary,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          ((p['date'] as String?) ?? '').length >= 10
+                              ? (p['date'] as String).substring(8, 10)
+                              : '',
+                          style: GardropTypography.eyebrow(context, fontSize: 8.5),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Text('ÖZELLİK BENİMSENME', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (features.isEmpty)
+          const _EmptyPanel(text: 'Henüz özellik kullanım kaydı yok.')
+        else
+          GardropSectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < features.length; i++) ...[
+                  if (i > 0) const AtelierHairlineRule(),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${features[i]['feature']}',
+                                style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Text(
+                              '${features[i]['uniqueUsers'] ?? 0} kişi · ${features[i]['adoptionPct'] ?? 0}%',
+                              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${features[i]['category']} · ${features[i]['events'] ?? 0} olay · ${features[i]['eventsPerUser'] ?? 0}/kişi',
+                          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Text('EN ÇOK AÇILAN EKRANLAR', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (screens.isEmpty)
+          const _EmptyPanel(text: 'Henüz ekran görüntülenmesi yok.')
+        else
+          GardropSectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < screens.length; i++) ...[
+                  if (i > 0) const AtelierHairlineRule(),
+                  ListTile(
+                    dense: true,
+                    title: Text('${screens[i]['screen']}'),
+                    trailing: Text(
+                      '${screens[i]['views'] ?? 0} görüntülenme · ${screens[i]['uniqueUsers'] ?? 0} kişi',
+                      style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (platforms.isNotEmpty || locales.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          Text('PLATFORM & DİL', style: GardropTypography.eyebrow(context, fontSize: 10)),
+          const SizedBox(height: 10),
+          GardropSectionCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final p in platforms)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text('Platform · ${p['key']}: ${p['uniqueUsers']} kişi (${p['events']} olay)', style: tt.bodySmall),
+                  ),
+                for (final l in locales)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text('Dil · ${l['key']}: ${l['uniqueUsers']} kişi (${l['events']} olay)', style: tt.bodySmall),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFunnelsView(BuildContext context, Map<String, dynamic> data) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final steps = ((data['activationFunnel'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final cohorts = ((data['cohorts'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final landing = (data['landingFunnel'] as Map<String, dynamic>?) ?? const {};
+    final mon = (data['monetizationFunnel'] as Map<String, dynamic>?) ?? const {};
+
+    String fmtC(dynamic v) => v == null ? '—' : '$v%';
+
+    return ListView(
+      key: const ValueKey('admin_funnels'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      children: [
+        Text('AKTİVASYON HUNİSİ', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (steps.isEmpty)
+          const _EmptyPanel(text: 'Huni verisi yok.')
+        else
+          GardropSectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const AtelierHairlineRule(),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('${steps[i]['step']}. ${steps[i]['label']}', style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                            ),
+                            Text('${steps[i]['users'] ?? 0} (${steps[i]['pctOfTotal'] ?? 0}%)', style: tt.labelSmall),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        LinearProgressIndicator(
+                          value: (((steps[i]['pctOfTotal'] as num?)?.toDouble() ?? 0) / 100.0).clamp(0.02, 1.0),
+                          minHeight: 5,
+                          color: cs.secondary,
+                          backgroundColor: GardropStudioWell.defaultColor(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Text('HAFTALIK KOHORT TUTUNDURMA', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (cohorts.isEmpty)
+          const _EmptyPanel(text: 'Henüz kohort verisi yok.')
+        else
+          GardropSectionCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                for (final c in cohorts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(flex: 2, child: Text('${c['week']} (${c['size']})', style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600))),
+                        Expanded(child: Text('D1 ${fmtC(c['d1Pct'])}', style: tt.labelSmall)),
+                        Expanded(child: Text('D7 ${fmtC(c['d7Pct'])}', style: tt.labelSmall)),
+                        Expanded(child: Text('D14 ${fmtC(c['d14Pct'])}', style: tt.labelSmall)),
+                        Expanded(child: Text('D30 ${fmtC(c['d30Pct'])}', style: tt.labelSmall)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Text('LANDING & UTM', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        GardropSectionCard(
+          padding: const EdgeInsets.all(14),
+          child: Text(
+            'Ziyaretçi: ${landing['uniqueVisitors'] ?? 0} · Hikaye: ${landing['storyStarted'] ?? 0} → ${landing['storyCompleted'] ?? 0} (${landing['completionRatePct'] ?? 0}%) · App Store: ${landing['appStoreClicks'] ?? 0} · Web: ${landing['webAppClicks'] ?? 0}',
+            style: tt.bodySmall,
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text('MONETİZASYON HUNİSİ', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        GardropSectionCard(
+          padding: const EdgeInsets.all(14),
+          child: Text(
+            'Paywall: ${mon['paywallViews'] ?? 0} · Limit: ${mon['quotaHits'] ?? 0} · Checkout: ${mon['checkoutStarts'] ?? 0} · Satın Alma: ${mon['purchases'] ?? 0}',
+            style: tt.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorsView(BuildContext context, Map<String, dynamic> data) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final summary = ((data['errorSummary'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final recent = ((data['recentErrors'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    return ListView(
+      key: const ValueKey('admin_errors'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      children: [
+        Text('GRUPLANMIŞ HATALAR', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (summary.isEmpty)
+          const _EmptyPanel(text: 'Bu dönemde kayıtlı istemci hatası yok.')
+        else
+          GardropSectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < summary.length; i++) ...[
+                  if (i > 0) const AtelierHairlineRule(),
+                  ListTile(
+                    dense: true,
+                    title: Text('${summary[i]['errorType']} · ${summary[i]['platform']}'),
+                    subtitle: Text('${summary[i]['screen'] ?? '—'}'),
+                    trailing: Text(
+                      '${summary[i]['count']} (${summary[i]['fatalCount']} fatal)',
+                      style: tt.labelSmall?.copyWith(color: cs.error),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Text('SON HATALAR', style: GardropTypography.eyebrow(context, fontSize: 10)),
+        const SizedBox(height: 10),
+        if (recent.isEmpty)
+          const _EmptyPanel(text: 'Son hata akışı boş.')
+        else
+          GardropSectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < recent.length; i++) ...[
+                  if (i > 0) const AtelierHairlineRule(),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${recent[i]['errorType']} · ${recent[i]['platform']} · ${recent[i]['screen']}',
+                          style: tt.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${recent[i]['message']}',
+                          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 

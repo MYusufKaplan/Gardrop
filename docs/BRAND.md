@@ -11,7 +11,7 @@ Ruella is a calm, private, elevated personal closet and styling studio worth pay
 
 ---
 
-## Visual Direction — *Atelier Archive* (Gallery First)
+## Visual Direction — *Gallery First* (Editorial Closet)
 
 Clothes are always the hero. Instead of uniform rounded SaaS cards, Ruella uses tailored `6px` framed gallery prints, crisp `1px` warm stone hairline rules, dramatic matte Espresso (`#1A1918`) editorial folio spreads, a proportional Color DNA silk ribbon, and a floating frosted-glass navigation dock so garments glide visually behind the chrome.
 
@@ -37,7 +37,7 @@ Clothes are always the hero. Instead of uniform rounded SaaS cards, Ruella uses 
 - **Editorial Serif (`Playfair Display` — Roman & *Italic*):**
   Used selectively via `GardropTypography.editorial`, `italicEditorial`, and `numericEditorial` for mastheads, greetings (*Günaydın*), Lookbook titles, Style DNA archetypes, Almanac valuations (`₺17.310`), and live harmony scores.
 - **Tracked Micro-Eyebrows (`DM Mono`):**
-  Used via `GardropTypography.eyebrow` for uppercase editorial labels (`DOLAP ALMANAĞI`, `ATÖLYE DİZİNİ`, `01`–`04` indices, tab counts, dates).
+  Used via `GardropTypography.eyebrow` for uppercase editorial labels (`DOLAP ALMANAĞI`, `STİL DİZİNİ`, `01`–`04` indices, tab counts, dates).
 - **Everyday UI Sans (`Plus Jakarta Sans`):**
   Used everywhere else—garment captions, metadata, forms, chips, and chat—so daily browsing stays breezy and scannable.
 
@@ -48,6 +48,8 @@ Clothes are always the hero. Instead of uniform rounded SaaS cards, Ruella uses 
 - **Feature spreads:** `AtelierEspressoFolio` (`8px` corners, gold eyebrow, `26px × 1.5px` terracotta accent rule).
 - **Color DNA Ribbon:** `AtelierColorDnaRibbon` (proportional segmented silk bar + `DM Mono` legend).
 - **Floating frosted dock:** Translucent blurred pill dock (`extendBody: true`) with centered circular Espresso `+` orb.
+
+> **Naming note:** Existing `Atelier*` Dart widget names above are legacy internal identifiers kept only to avoid unnecessary churn. Do not surface them in user-facing copy or replicate the prefix in new components.
 
 ### App Icon & Splash
 
@@ -68,6 +70,7 @@ Speak in natural Turkish using **"sen"**. Sound like a chic, observant, supporti
 3. **Zero-guilt & encouraging:** Empty states, onboarding, and unworn-item nudges should feel supportive and low-friction.
 4. **Honest on shopping checks:** Celebrate great additions, yet candidly point out duplicates or weak versatility.
 5. **Gender-natural copy:** Effortlessly aligned with our primary audience while completely natural in Men's mode.
+6. **No "Atelier" / "Atölye" jargon:** Never use `"Atelier"`, `"Atelier Archive"`, `"Warm Atelier"`, or Turkish `"Atölye"` in user-facing copy, notifications, marketing posts, image prompts, or store metadata. Prefer plain, warm terms (`closet`, `wardrobe`, `studio`, `boutique`, `lookbook`, `editorial` / `dolap`, `gardırop`, `stüdyo`, `butik`, `kombin`).
 
 ### Do / Don't Examples
 

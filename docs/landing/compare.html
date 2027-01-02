@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ruella · The Atelier — Art direction studies</title>
+<style>
+  @font-face{font-family:Playfair;src:url(../../tools/fonts/PlayfairDisplay-Variable.ttf)}
+  @font-face{font-family:Jakarta;src:url(../../tools/fonts/PlusJakartaSans-Variable.ttf)}
+  *{box-sizing:border-box}
+  :root{--paper:#faf8f4;--ink:#1a1918;--accent:#94432d;--rule:#dcd5ca}
+  body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.55 Jakarta,sans-serif}
+  button,a{color:inherit;font:inherit;cursor:pointer}
+  button{background:transparent;border:0;padding:0;min-height:44px}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+  main{width:min(92%,1520px);margin:0 auto 5vh}
+  header,nav,.title,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header{padding:18px 0;border-bottom:1px solid var(--rule)}
+  header img{width:44px;height:44px}
+  small{font:12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.13em}
+  .title{padding:24px 0 30px;align-items:baseline;flex-wrap:wrap}
+  h1,h2{margin:0;font:500 clamp(36px,4vw,60px)/1.16 Playfair,Georgia,serif;letter-spacing:-.035em}
+  .title span,p{color:#605a52;margin:0}
+  #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 2vw}
+  #grid button{text-align:left}
+  #grid img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:6px}
+  #grid button:hover img{outline:1px solid var(--accent);outline-offset:3px}
+  strong{font:500 clamp(20px,1.6vw,28px)/1.2 Playfair,Georgia,serif;display:flex;gap:12px;align-items:center;margin:13px 0 6px}
+  b{font:bold 15px monospace;color:var(--accent);padding-right:12px;border-right:1px solid var(--rule)}
+  #grid small{font-size:11px;letter-spacing:.08em;color:#696258}
+  dialog{border:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;padding:0 4vw;background:var(--paper);color:var(--ink)}
+  body:has(dialog[open]){overflow:hidden}
+  nav{border-bottom:1px solid var(--rule);margin-bottom:18px;padding:12px 0;flex-wrap:wrap}
+  nav button{font-size:14px;font-weight:600}
+  #compare{border:1px solid;padding:0 17px;border-radius:6px}
+  #compare[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+  nav div{display:flex;gap:6px}
+  nav div button{border:1px solid var(--rule);border-radius:6px;width:44px;font-size:22px}
+  #plates{display:grid;gap:2vw;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));align-items:start}
+  article{min-width:0}
+  article img{width:100%;max-height:calc(100dvh - 265px);min-height:130px;object-fit:contain;border-radius:6px;display:block}
+  article a{display:block;cursor:zoom-in}
+  h2{font-size:clamp(22px,2.2vw,34px);margin:14px 0 8px}
+  footer{font-size:13px;color:#605a52;border-top:1px solid var(--rule);margin:24px 0;padding-top:12px}
+  @media(max-width:940px){#grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:630px){
+    #grid{grid-template-columns:1fr}
+    .title{padding:18px 0 22px}
+    header{padding:10px 0}
+    .title span,nav button,p,footer{font-size:13px}
+    nav{gap:6px;padding:8px 0}
+    #compare{padding:0 9px}
+    #plates{gap:20px}
+    h2{margin:8px 0 4px}
+    footer span:last-child{display:none}
+  }
+</style>
+<main>
+  <header>
+    <img src="../../assets/branding/ruella_monogram_ink_transparent.png" alt="Ruella">
+    <small>Art direction &nbsp; / &nbsp; 02</small>
+  </header>
+  <div class="title">
+    <h1>The Atelier</h1>
+    <span>A · Handmade miniature selected &nbsp; / &nbsp; <a href="intro/index.html">View the intro storyboard</a></span>
+  </div>
+  <section id="grid" aria-label="Boutique studies"></section>
+</main>
+<dialog aria-label="Inspect studies">
+  <nav aria-label="View options">
+    <button id="close">← All studies</button>
+    <button id="compare" aria-pressed="false">Compare with A</button>
+    <div>
+      <button id="prev" aria-label="Previous study">←</button>
+      <button id="next" aria-label="Next study">→</button>
+    </div>
+  </nav>
+  <div id="plates" aria-live="polite"></div>
+  <footer><span>Open an image for full resolution.</span><span>← / → to browse &nbsp; · &nbsp; Esc to close</span></footer>
+</dialog>
+<script>
+  const studies = [
+    ['C','gallery','Sculpted gallery','Matte 3D','Pose a single 3D figure for the walk and the phone lift. Render the frames at the same angle as the furniture.'],
+    ['D','paper','Pop-up atelier','Folded paper','Pin the sleeve at the elbow and lift the phone with the hand. The paper folds give the joints a natural place to bend.'],
+    ['E','pixel','Pixel boutique','Pixel art','Draw a short walk cycle and a phone pose on the same grid. Snap footsteps to whole pixels to keep edges sharp.'],
+    ['F','cel','Animated city boutique','Cel animation','Reuse the legs across poses. Swap the upper body as Su reaches for the blazer, then raises her phone.'],
+    ['G','cats','The cats of Ruella','Character animation','Ears and tails can signal a change of mind. Leave a little extra room between customers in the checkout line.'],
+    ['A','miniature','Handmade miniature','Selected','Keep the stitched clothes and warm gestures. Raise the camera a little to clear the awning for the store reveal.']
+  ];
+  const grid = document.querySelector('#grid');
+  const viewer = document.querySelector('dialog');
+  const compare = document.querySelector('#compare');
+  const plates = document.querySelector('#plates');
+  const original = studies.length - 1;
+  const path = ([id,slug]) => 'atelier-' + id.toLowerCase() + '-' + slug + '.png';
+  let active = 0, paired = false;
+  studies.forEach((study,i) => {
+    const [id,,name,medium] = study;
+    const button = document.createElement('button');
+    button.innerHTML = '<img alt="" src="' + path(study) + '"><strong><b>' + id + '</b>' + name + '</strong><small>' + medium + '</small>';
+    button.onclick = () => {
+      active = i;
+      paired = false;
+      render();
+      viewer.showModal();
+    };
+    grid.append(button);
+  });
+  function render() {
+    compare.hidden = active === original;
+    compare.setAttribute('aria-pressed', String(paired));
+    compare.textContent = paired ? 'Single view' : 'Compare with A';
+    plates.replaceChildren();
+    for (const i of paired ? [original, active] : [active]) {
+      const [id,,name,,note] = studies[i];
+      const article = document.createElement('article');
+      const src = path(studies[i]);
+      article.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Open ' + name + ' at full size"></a><h2>' + id + ' · ' + name + '</h2><p>' + note + '</p>';
+      plates.append(article);
+    }
+    viewer.scrollTop = 0;
+  }
+  function step(direction) {
+    const count = paired ? original : studies.length;
+    active = (active + direction + count) % count;
+    render();
+  }
+  compare.onclick = () => { paired = !paired; render(); };
+  document.querySelector('#close').onclick = () => viewer.close();
+  document.querySelector('#prev').onclick = () => step(-1);
+  document.querySelector('#next').onclick = () => step(1);
+  viewer.onkeydown = e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      step(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  };
+</script>
+</html>

@@ -10,6 +10,7 @@ import '../../providers/calendar_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/outfit_scoring_service.dart';
 import '../../services/preference_learning_service.dart';
@@ -669,6 +670,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
 
     _textController.clear();
     setState(() => _processing = true);
+    AnalyticsService.logEvent('voice_stylist_turn', category: 'ai');
 
     try {
       final currentState = {
@@ -792,6 +794,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
       season: sug.season,
     );
     if (mounted) {
+      AnalyticsService.logEvent('voice_stylist_outfit_saved', category: 'outfit');
       setState(() => sug.saved = true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.commonSavedNamed(created.name))),
@@ -810,6 +813,7 @@ class _VoiceStylistScreenState extends State<VoiceStylistScreen> {
     );
     await calendar.logOutfitForDate(DateTime.now(), created.uid);
     if (mounted) {
+      AnalyticsService.logEvent('voice_stylist_logged_today', category: 'engagement');
       setState(() => sug.saved = true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.voiceLoggedToday)),

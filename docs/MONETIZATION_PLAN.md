@@ -70,7 +70,7 @@ Grounded in live list pricing in [pricing.go](file:///home/myusuf/Projects/Gardr
 | Pack | Product ID | What It Covers | Global Price | Türkiye Price | TR Unit Price | TR Discount |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Mini Pack (20 Credits)** | `ruella_credits_20` | 20 Studio or 10 Mannequins | **$2.99** | **₺99,99** *(~$1.94)* | ₺5,00 / Kredi | **35% off** |
-| **Atelier Pack (60 Credits)** | `ruella_credits_60` | 60 Studio or 30 Mannequins | **$6.99** | **₺269,99** *(~$5.23)* | ₺4,50 / Kredi | **25% off** |
+| **Studio Pack (60 Credits)** | `ruella_credits_60` | 60 Studio or 30 Mannequins | **$6.99** | **₺269,99** *(~$5.23)* | ₺4,50 / Kredi | **25% off** |
 | **Closet Pack (150 Credits)** | `ruella_credits_150` | Full closet digitization | **$14.99** | **₺599,99** *(~$11.63)* | ₺4,00 / Kredi | **22% off** |
 
 > **Why Türkiye gets ~42% off Plus but ~22–35% off Credit Packs:** Typical subscribers burn ~45–55% of monthly credits, leaving generous headroom for hometown pricing on Plus (~one coffee/month in Turkey). Bulk Credit Packs never expire and are typically burned to ~100% against a USD Vertex AI bill — discounting the 150-Credit pack by 45% would erase profit after 20% KDV + 15% store commission.
@@ -179,7 +179,7 @@ Covers **every** AI route currently registered in [server/cmd/server/main.go](fi
     - Daily backstop sync: `POST /api/internal/billing-sync` (Cloud Scheduler `ruella-billing-sync`, `0 4 * * *` UTC).
 - [ ] `[Manual]` Final 2 Store Console URL pastes (no RevenueCat dashboard needed!):
   - **Play Console → Monetize with Play → Monetization setup → Real-time developer notifications:** paste `projects/ruella-prod/topics/ruella-play-rtdn`
-  - **App Store Connect → Ruella → General → App Information → App Store Server Notifications (Production & Sandbox URL):** paste `https://ruella-api-lcja37oraa-ew.a.run.app/api/billing/apple/notifications`
+  - **App Store Connect → Ruella → General → App Information → App Store Server Notifications (Production & Sandbox URL):** `https://api.ruella.app/api/billing/apple/notifications` *(updated 2026-12-30)*
 
 ---
 
@@ -374,7 +374,7 @@ Zero new `server/go.mod` dependencies (pure Go 1.22 stdlib, keeps `CGO_ENABLED=0
 ### 7.1 Shared Billing Sheets (`lib/widgets/billing/`)
 
 - [x] `[CLI/Agent]` `ruella_plus_sheet.dart`:
-  - Editorial serif title **`Ruella Plus`**, calm ivory/charcoal card matching the Warm Atelier theme.
+  - Editorial serif title **`Ruella Plus`**, calm ivory/charcoal card matching Ruella's warm editorial theme.
   - Monthly vs. Annual toggle displaying live localized prices from RevenueCat (highlights annual savings automatically).
   - Crisp feature list: **Aylık 30 Kredi**, **Toplu Fotoğraf Ekle**, **Stil DNA & Gardırop Analizi**, **Sınırsız AI Stilist** *(adil kullanım)*.
   - Required Apple Guideline 3.1.1 & 3.1.2 elements: **`Satın Alımları Geri Yükle`**, clickable `Kullanım Koşulları` & `Gizlilik Politikası` (`LegalUrls`), and concise auto-renewal disclosure text.

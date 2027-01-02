@@ -1,0 +1,149 @@
+/* Project the shop's 1672 × 940 coordinates onto each pin's hit regions.
+   The pin is the only tab stop, including for disconnected shapes. */
+.shop .markers {
+  container-type: size;
+}
+.shop .pin {
+  left: var(--anchor-x);
+  top: var(--anchor-y);
+}
+.shop .pin:not(:disabled):active {
+  scale: none;
+}
+.pin b {
+  position: absolute;
+  left: calc(50% - var(--anchor-x) + var(--x));
+  top: calc(50% - var(--anchor-y) + var(--y));
+}
+.point-0 {
+  --anchor-x: 33cqw;
+  --anchor-y: 17cqh;
+}
+.point-1 {
+  --anchor-x: 35cqw;
+  --anchor-y: 40cqh;
+}
+.point-2 {
+  --anchor-x: 61cqw;
+  --anchor-y: 26cqh;
+}
+.point-3 {
+  --anchor-x: 81cqw;
+  --anchor-y: 62cqh;
+}
+.curtains {
+  --x: 25cqw;
+  --y: 4cqh;
+  width: 19cqw;
+  height: 41cqh;
+  clip-path: polygon(0 8%, 100% 0, 100% 85%, 17% 100%, 0 44%);
+}
+.guest-0.guest {
+  --x: 17cqw;
+  --y: 14cqh;
+  width: 11cqw;
+  height: 37cqh;
+  border-radius: 30%;
+}
+.rack {
+  --x: 29cqw;
+  --y: 21cqh;
+  width: 20cqw;
+  height: 36cqh;
+  clip-path: polygon(0 21%, 100% 0, 100% 69%, 0 100%);
+}
+.guest-1.guest {
+  --x: 51cqw;
+  --y: 28cqh;
+  width: 11cqw;
+  height: 31cqh;
+  clip-path: polygon(0 0, 50% 0, 100% 34%, 100% 85%, 48% 100%, 0 100%);
+}
+.workbench {
+  --x: 50cqw;
+  --y: 13cqh;
+  width: 25cqw;
+  height: 30cqh;
+  clip-path: polygon(0 0, 56% 0, 100% 41%, 100% 100%, 39% 100%, 22% 49%, 0 49%);
+}
+.swatches {
+  --x: 63cqw;
+  --y: 5cqh;
+  width: 10.5cqw;
+  height: 20cqh;
+  border-radius: 50%;
+}
+.counter {
+  --x: 66cqw;
+  --y: 43cqh;
+  width: 25cqw;
+  height: 32cqh;
+  clip-path: polygon(0 0, 100% 16%, 100% 100%, 0 74%);
+}
+.guest-2.guest {
+  --x: 78cqw;
+  --y: 32cqh;
+  width: 8cqw;
+  height: 21cqh;
+  border-radius: 32%;
+}
+.customer {
+  --x: 66.5cqw;
+  --y: 37cqh;
+  width: 6.7cqw;
+  height: 39cqh;
+  border-radius: 24%;
+}
+
+.camera,
+.shop::after {
+  position: absolute;
+  pointer-events: none;
+  translate: 0 var(--scroll, 0);
+}
+.camera {
+  inset: 0;
+  transform-origin: 0 0;
+  transform: var(--pose, translate(0, 0) scale(1));
+}
+.shop::after {
+  content: '';
+  left: var(--crop-x);
+  top: var(--crop-y);
+  width: var(--crop-w);
+  height: var(--crop-h);
+  box-shadow:
+    inset 0 0 0 1px var(--gallery),
+    0 0 0 200vmax var(--gallery);
+  background:
+    linear-gradient(90deg, var(--gallery) 12%, transparent 27% 77%, var(--gallery) 99%),
+    linear-gradient(var(--gallery), transparent 16% 78%, var(--gallery));
+  opacity: 0;
+}
+[data-zoomed='true'] .shop::after {
+  opacity: 1;
+}
+[data-still='false'] .camera {
+  transition: transform 760ms cubic-bezier(0.45, 0, 0.13, 1);
+}
+[data-still='false'] .shop::after {
+  transition: opacity 440ms ease;
+}
+[data-still='false'][data-zoomed='false'] .camera,
+[data-still='false'][data-zoomed='false'] .shop::after {
+  transition-property: transform, translate, opacity;
+  transition-duration: 670ms, 670ms, 440ms;
+}
+/* Keep the native dialog's focus return target in the document. The modal
+   makes the whole map inert while its camera is away from the overview. */
+[data-zoomed='true'] :is(.markers, .entrance, .directory, .replay) {
+  opacity: 0;
+}
+[data-zoomed='false'][data-still='false'] :is(.markers, .entrance, .directory, .replay, .welcome) {
+  transition: opacity 260ms ease 280ms;
+}
+@media (max-width: 979px), (max-aspect-ratio: 1/1) {
+  .shop::after {
+    background: linear-gradient(var(--gallery), transparent 15% 78%, var(--gallery));
+  }
+}

@@ -135,6 +135,18 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
+		if _, err := tx.Exec("UPDATE product_events SET owner = ? WHERE owner = ?", anonOwner, uid); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		if _, err := tx.Exec("UPDATE client_errors SET owner = ? WHERE owner = ?", anonOwner, uid); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
 
 		if err := tx.Commit(); err != nil {
 			w.Header().Set("Content-Type", "application/json")

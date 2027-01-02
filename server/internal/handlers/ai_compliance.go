@@ -96,6 +96,11 @@ func (h *Handler) ReportAIContent(w http.ResponseWriter, r *http.Request) {
 		"reason", reason,
 	)
 
+	h.RecordProductEvent(owner, "ai", "server_ai_reported", "server", map[string]any{
+		"feature": feature,
+		"reason":  reason,
+	})
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]any{

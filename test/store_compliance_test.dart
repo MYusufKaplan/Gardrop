@@ -249,7 +249,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Destek & İletişim'), findsOneWidget);
-      expect(find.text('engineermyusuf@gmail.com'), findsOneWidget);
+      expect(find.text('ruella.app'), findsOneWidget);
+      expect(find.text('engineermyusuf@gmail.com'), findsNothing);
     });
   });
 }

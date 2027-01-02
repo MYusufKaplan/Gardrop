@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../l10n/l10n_helper.dart';
+import '../services/analytics_service.dart';
 import '../services/api_service.dart';
 
 /// Compact in-app reporting trigger for AI-generated outputs.
@@ -123,6 +124,11 @@ class _ReportAiContentSheetState extends State<_ReportAiContentSheet> {
         reason: _selectedReason,
         details: _detailsController.text.trim(),
         contentSnippet: widget.contentSnippet,
+      );
+      AnalyticsService.logEvent(
+        'ai_content_reported',
+        category: 'ai',
+        params: {'feature': widget.feature, 'reason': _selectedReason},
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);

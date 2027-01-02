@@ -56,6 +56,8 @@ func (h *Handler) CreateCalendarEntry(w http.ResponseWriter, r *http.Request) {
 	id, _ := result.LastInsertId()
 	e.ID = int(id)
 
+	h.RecordProductEvent(owner, "engagement", "server_calendar_logged", "server", nil)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(e)

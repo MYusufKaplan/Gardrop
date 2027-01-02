@@ -96,6 +96,10 @@ func (h *Handler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 	id, _ := result.LastInsertId()
 	o.ID = int(id)
 
+	h.RecordProductEvent(owner, "outfit", "server_outfit_created", "server", map[string]any{
+		"has_mannequin": o.MannequinImagePath != nil && *o.MannequinImagePath != "",
+	})
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(o)

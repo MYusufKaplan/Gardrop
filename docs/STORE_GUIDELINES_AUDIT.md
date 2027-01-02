@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-29  
 **App identity:** **Ruella** (`app.ruella.mobile`), version `1.0.0`, developer **Yusuf Kaplan** (`engineermyusuf@gmail.com`)  
 **ASC App ID:** `6853576351` (Version ID `cfcd7aa8-973a-41d2-8654-f46bb806c820`)  
-**Firebase / GCP project:** `ruella-prod` (`https://ruella-api-lcja37oraa-ew.a.run.app`, legal hosting `https://ruella-prod.web.app`)  
+**Firebase / GCP project:** `ruella-prod` (`https://ruella.app` / `https://api.ruella.app`, serving web app, API & legal pages directly from Cloud Run `ruella-api`)  
 **Official policy baselines downloaded & read:**
 - **Apple App Store Review Guidelines** — *Last Updated: October 16, 2026* (`developer.apple.com/app-store/review/guidelines/`)
 - **Google Play Developer Policy Center** — *incl. December 9, 2026 announcement* (`play.google/developer-content-policy/`), plus full policy articles:
@@ -54,7 +54,7 @@
 | **P1-4** | **Play Target API & Dec 2026 Product Reqs** | Android API 36 mandate (Aug 31, 2026) & Dec 9, 2026 DEX optimization rule (`>10 MB` DEX requires 25% R8 coverage by Feb 15, 2027). | **PASS** | Flutter 3.41.5 defaults `compileSdk = 36`, `targetSdk = 36`, `minSdk = 24`. Built AAB DEX total is **`3.76 MB`** (`classes.dex` = 3,947,472 B) — well under the `10 MB` threshold! |
 | **P1-5** | **Apple 2.3.10, 3.1.2 & Play Subscriptions** | `RuellaPlusSheet` mentioned `"App Store / Google Play"` cross-platform, lacked visible dismiss buttons, had dev-sounding `"mağaza yayınıyla aktif olacak"`, hardcoded monthly equivalent for annual price, and `Settings` lacked direct `"Aboneliği Yönet"` link. | **FIXED** | Updated [ruella_plus_sheet.dart](file:///home/myusuf/Projects/Gardrop/lib/widgets/billing/ruella_plus_sheet.dart) (platform-specific `_storeName` via `defaultTargetPlatform`, close button, clean copy, retry offerings, avoid contradictory fallback sub-price), [credit_packs_sheet.dart](file:///home/myusuf/Projects/Gardrop/lib/widgets/billing/credit_packs_sheet.dart) (close button + legal links), and [settings_screen.dart](file:///home/myusuf/Projects/Gardrop/lib/screens/settings/settings_screen.dart) (`Aboneliği Yönet` deep link to Apple/Play subscriptions + `Destek & İletişim`). |
 | **P1-6** | **Play Metadata (cross-store ref)** | Android `full_description.txt` mentioned `"Apple Sign-In"`. | **FIXED** | Updated [en-US](file:///home/myusuf/Projects/Gardrop/fastlane/metadata/android/en-US/full_description.txt) and [tr-TR](file:///home/myusuf/Projects/Gardrop/fastlane/metadata/android/tr-TR/full_description.txt) to mention Google Sign-In only + Ruella Plus / Credits disclosure. |
-| **P1-7** | **Apple 5.1.1(i), 1.5 & Play User Data** | Legal pages omitted developer entity (`Yusuf Kaplan`), subscription/credit billing terms, speech-to-text clarification, weather city (`Open-Meteo`), URL wishlist import, AI consent withdrawal, and AI reports. | **FIXED & DEPLOYED** | Updated all 4 files under `site/` (`index.html`, `privacy.html`, `terms.html`, `delete-account.html`) and deployed live to `https://ruella-prod.web.app`. |
+| **P1-7** | **Apple 5.1.1(i), 1.5 & Play User Data** | Legal pages omitted developer entity (`Yusuf Kaplan`), subscription/credit billing terms, speech-to-text clarification, weather city (`Open-Meteo`), URL wishlist import, AI consent withdrawal, and AI reports. | **FIXED & DEPLOYED** | Updated all 4 files under `site/` (`index.html`, `privacy.html`, `terms.html`, `delete-account.html`), removed personal `engineermyusuf@gmail.com`, and bundled them directly into Cloud Run `ruella-api` at `https://ruella.app` (`ruella-prod.web.app` 301-redirects to `https://ruella.app`). |
 | **P1-8** | **Store Console Wiring** | Play RTDN topic paste, Play App Signing SHA-1 in Firebase, ASC ASSN v2 URLs. | **ASC FIXED · PLAY MANUAL** | ASC ASSN v2 prod & sandbox URLs set via API (`200 OK`). Play Console RTDN topic `projects/ruella-prod/topics/ruella-play-rtdn` and Play App Signing SHA-1 still need to be added in Play Console / Firebase. |
 
 ---
@@ -68,7 +68,7 @@
 | **1.1** Objectionable Content | Safe, accurate content; no false claims | **PASS** | Wardrobe & styling domain; privacy/terms accurately match behavior. |
 | **1.2** User-Generated / AI Content Creation | Filter objectionable material, in-app report button, timely review, published contact | **PASS** | Vertex AI safety filters + `ReportAiContentButton` → `POST /api/ai/report` + `engineermyusuf@gmail.com` in Settings & Support URL. No user-to-user chat/feed (no blocking needed). |
 | **1.3 / 5.1.4** Kids | Not a Kids app; no Kids keywords | **PASS** | `isOrEverWasMadeForKids: false`; no Kids terms in metadata. |
-| **1.5** Developer Information | Working Support URL & contact | **PASS** | `https://ruella-prod.web.app/` + `Destek & İletişim` (`engineermyusuf@gmail.com`) in Settings. |
+| **1.5** Developer Information | Working Support URL | **PASS** | `https://ruella.app/` + `Destek & İletişim` (`ruella.app`) in Settings. |
 | **2.1** App Completeness | Live backend, zero placeholder text, IAPs attached & functional | **CODE READY · MANUAL** | Live backend + Apple Auth enabled; flip `BILLING_ENFORCEMENT=on` after Sandbox QA, upload 5 IAP review screenshots, attach build `1.0.0 (2)` + 5 IAPs. |
 | **2.3.2 / 2.3.10** Accurate Metadata & No Cross-Platform Refs | Disclose IAPs in description; never mention Google Play on iOS | **PASS** | Verified by `test/store_compliance_test.dart`; iOS description updated & pushed to ASC. |
 | **2.4.1** Hardware Compatibility | iPhone-only runs cleanly on iPad | **PASS** | `TARGETED_DEVICE_FAMILY = "1"`. |
@@ -76,7 +76,7 @@
 | **3.1.1 / 3.1.2** IAP & Auto-Renewable Subscriptions | IAP for digital goods, non-expiring credits, clear terms, Restore, Privacy & EULA links | **PASS (Code)** | Official StoreKit via `in_app_purchase`; Credit packs never expire; Restore in paywall & Settings; Privacy & EULA in paywall, credit sheet, and ASC description. |
 | **4.2 / 4.3** Min Functionality & Design | Rich native app, not web wrapper | **PASS** | Full native closet, outfit builder, calendar, camera/gallery, weather, speech stylist, Atelier share cards. |
 | **4.8** Login Services | Sign in with Apple alongside Google Sign-In | **PASS** | `apple_signin_button` shown above Google on iOS; `APPLE_ID_AUTH` enabled on Bundle ID; `apple.com` enabled in Firebase. |
-| **5.1.1(i)** Privacy Policy | Accurate policy in-app & ASC | **PASS** | Live `https://ruella-prod.web.app/privacy` (TR/EN) linked in login, Settings, paywall, credit sheet, and ASC. |
+| **5.1.1(i)** Privacy Policy | Accurate policy in-app & ASC | **PASS** | Live `https://ruella.app/privacy` (TR/EN) linked in login, Settings, paywall, credit sheet, and Fastlane metadata (`ruella-prod.web.app` 301-redirects). |
 | **5.1.1(ii)** Purpose Strings | Specific `NS*UsageDescription` strings | **PASS** | All 5 (`Camera`, `PhotoLibrary`, `PhotoLibraryAdd`, `Microphone`, `SpeechRecognition`) are specific Turkish descriptions in `Info.plist`. |
 | **5.1.1(v)** Account Deletion | In-app deletion + Apple token revocation | **PASS** | 2-step deletion in Settings (`Hesabımı Sil`) + `DELETE /api/account` + `revokeTokenWithAuthorizationCode` + App Store cancel reminder. |
 | **5.1.2(i)** Third-Party AI Consent & ATT | Explicit consent before third-party AI; no tracking | **PASS** | Non-dismissible `AiConsentDialog` naming Google Cloud Vertex AI (Gemini), server-enforced opt-out, `NSPrivacyTracking=false`, zero IDFA. |
@@ -88,7 +88,7 @@
 |---|---|---|---|
 | **AI-Generated Content** | Prevent restricted content; in-app report/flag mechanism | **PASS** | `ReportAiContentButton` → `POST /api/ai/report` across AI output cards. |
 | **User Data & Prominent Disclosure** | Accurate HTML privacy policy naming developer; disclose third-party AI; affirmative opt-in; Data Safety consistency | **PASS (Code/Web) · CONSOLE** | Live `/privacy` names `Yusuf Kaplan (Ruella)`; `AiConsentDialog` requires active tap (back/outside tap disabled); complete Play Data Safety form in Console. |
-| **Account Deletion** | In-app + external web deletion resource, true deletion | **PASS** | In-app `Hesabımı Sil` + live `https://ruella-prod.web.app/delete-account` deleting DB rows, GCS files, and Firebase user. |
+| **Account Deletion** | In-app + external web deletion resource, true deletion | **PASS** | In-app `Hesabımı Sil` + live `https://ruella.app/delete-account` deleting DB rows, GCS files, and Firebase user. |
 | **Permissions & APIs** | Remove `READ_MEDIA_IMAGES` when Photo Picker suffices | **PASS** | Removed from `AndroidManifest.xml`; `CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `READ_EXTERNAL_STORAGE (maxSdk 32)` only. |
 | **Target API Level** | API 36+ for new apps/updates (Aug 31, 2026) | **PASS** | Flutter 3.41.5 defaults `targetSdk = 36`, `compileSdk = 36`. |
 | **Dec 2026 Product Reqs** | Memory P90 + R8 DEX optimization if DEX > 10 MB (Feb 15, 2027) | **PASS** | Total AAB DEX is `3.76 MB` (< 10 MB threshold). |
@@ -107,7 +107,7 @@
 5. **Upload 5 IAP Review Screenshots (≥ 640×920 px)** in App Store Connect (real iPhone screenshots of `Ruella Plus` sheet and `Kredi Paketleri` sheet) so all 5 change from `MISSING_METADATA` → `READY_TO_SUBMIT`.
 6. **Upload iPhone 6.9" App Store Screenshots** (3–6 real app-in-use screens: Closet grid, Smart Suggest / Weather, "Dolabıma Yakışır mı?", Mannequin preview, Wear Calendar, Ruella Plus).
 7. **Complete App Store Connect Forms:**
-   - **App Privacy ("Nutrition Labels"):** Data Not Used to Track You. Data Linked to You (App Functionality): Email Address, Name, User ID, Photos or Videos, Purchase History, Other User Content.
+   - **App Privacy ("Nutrition Labels"):** Data Not Used to Track You (`$FirebaseAnalyticsWithoutAdIdSupport = true`, `NSPrivacyTracking = false`, no IDFA/ATT popup). Data Linked to You — *App Functionality*: Email Address, Name, User ID, Photos or Videos, Purchase History, Other User Content; *Analytics*: Product Interaction (opt-out available in Settings). Data Not Linked to You — *App Functionality*: Crash Data, Performance Data.
    - **Age Rating:** Complete Apple's 2026 questionnaire honestly (no violence/NSFW/gambling; note AI styling assistant is filtered & reportable — likely `4+` or `13+` depending on Apple's AI prompt questions).
    - **App Review Information:** Contact info + paste Review Notes below (Section 6).
    - **Attach Build `1.0.0 (2)` + all 5 IAPs** to Version `1.0.0` → **Add for Review → Submit**.
@@ -118,7 +118,7 @@
 3. **Paste RTDN Topic:** `projects/ruella-prod/topics/ruella-play-rtdn` under *Monetization setup*.
 4. **Add Play App Signing SHA-1** to Firebase `ruella-prod` Android app (from *App Integrity → App signing key certificate*) so Google Sign-In works for Play-installed testers!
 5. **Complete Play Console Declarations:**
-   - **Data Safety:** Email, Name, User ID, Photos, Purchase history, Other user-generated/app content, App interactions (report metadata); encrypted in transit, deletable via Settings & `https://ruella-prod.web.app/delete-account`, **NO** Advertising ID, **NO** data sales.
+   - **Data Safety:** Email, Name, User ID, Photos, Purchase history, Other user-generated/app content, App interactions (feature usage, report metadata), Crash logs & Diagnostics (Firebase Crashlytics + error reports); encrypted in transit, deletable via Settings & `https://ruella.app/delete-account`, **NO** Advertising ID (`com.google.android.gms.permission.AD_ID` stripped with `tools:node="remove"`), **NO** ad personalization, **NO** data sales, opt-out toggle in Settings.
    - **AI-Generated Content declaration:** Yes — Gemini via Google Cloud Vertex AI, with in-app `Sonucu Bildir` reporting.
    - **Store Listing:** Run `make play-listing` + upload phone screenshots & feature graphic.
 

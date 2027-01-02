@@ -13,6 +13,7 @@ import '../../providers/billing_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/outfit_scoring_service.dart';
 import '../../widgets/billing/credit_badge.dart';
 import '../../widgets/mannequin_preview_dialog.dart';
@@ -160,6 +161,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
     }
 
     setState(() => _shuffling = true);
+    AnalyticsService.logEvent('outfit_reel_shuffled', category: 'outfit');
     HapticFeedback.mediumImpact();
 
     final currentSig = activeSlots
@@ -256,6 +258,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
         name: name,
         clothingItemUids: pieces.map((e) => e.uid).toList(),
       );
+      AnalyticsService.logEvent('outfit_reel_saved', category: 'outfit');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -284,6 +287,7 @@ class _OutfitReelScreenState extends State<OutfitReelScreen> {
 
   Future<void> _previewMannequin(List<ClothingItem> pieces) async {
     if (pieces.isEmpty) return;
+    AnalyticsService.logEvent('outfit_reel_mannequin', category: 'ai');
     await showMannequinPreviewDialog(context, pieces: pieces);
   }
 

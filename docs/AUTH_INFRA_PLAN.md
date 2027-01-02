@@ -15,8 +15,8 @@
 | **Phase 1** — Isolated `ruella-prod` GCP & Firebase | Now (`~$0` idle) | `[CLI/Agent]` + `[Manual]` | Done (Apple `.p8` optional until iOS Mac build) | `ruella-prod` live w/ billing alert, least-privilege SA, private GCS bucket, AR cleanup policy, Firebase Auth (Google enabled) |
 | **Phase 2** — Backend Auth, `users`, Media & Deletion | Now | `[CLI/Agent]` | Done | Firebase JWT middleware (pure Go 1.22 stdlib, zero new `go.mod` deps), `users` table, `LEGACY_OWNER_MAP`, user-scoped media paths across all 5 sites, `DELETE /api/account`, `go test -count=1 ./...` & `CGO_ENABLED=0 go build` pass |
 | **Phase 3** — Mobile Auth, iOS Rebrand & Deletion UI | Now | `[CLI/Agent]` | Done | Google + Apple Sign-In UI, iOS `app.ruella.mobile` / target `15.0` / entitlements / Turkish permissions, `Hesabımı Sil` UI, `flutter analyze`, `55/55` tests, debug APK, web release & `arm64-v8a` release APK pass |
-| **Phase 4** — Deploy `ruella-api` & Migrate Yusra's Data | Now (`$0` domain cost) | `[CLI/Agent]` + `[Manual]` | In Progress (Live & verified; 48h soak left) | Legal pages live on `ruella-prod.web.app`, `ruella-api` deployed, Yusuf & Yusra migrated (`auth.legacy_migration_complete`), `LEGACY_OWNER_MAP` removed; awaiting 48h soak before `tabak-d8490` cleanup |
-| **Phase 5** — `ruella.app` Domain & DNS Cutover | Next Month | `[Manual]` + `[CLI/Agent]` | Pending | `ruella.app` on Cloudflare Pages, `support@ruella.app` routing, `api.ruella.app` mapped w/ TLS, OAuth Consent Screen published, app defaults flipped |
+| **Phase 4** — Deploy `ruella-api` & Migrate Yusra's Data | Now (`$0` domain cost) | `[CLI/Agent]` + `[Manual]` | Done | `ruella-api` deployed on `ruella.app` (serving Flutter Web App, API, and `/privacy`, `/terms`, `/delete-account`), Yusuf & Yusra migrated (`auth.legacy_migration_complete`), `LEGACY_OWNER_MAP` removed, legacy `gardrop` in `tabak-d8490` decommissioned |
+| **Phase 5** — `ruella.app` Domain & DNS Cutover | Completed 2026-12-30 | `[Manual]` + `[CLI/Agent]` | Mostly Done (OAuth & Store Console links remaining) | `ruella.app` serves Flutter Web App + legal pages directly on Cloud Run `ruella-api`, `www.ruella.app` & `ruella-prod.web.app` 301 → `ruella.app` (`ruella-site` deleted), `api.ruella.app` alias active, webhooks & app URLs flipped, personal email removed |
 | **Phase 6** — Store Launch & Stage-2 Postgres | Public Launch | `[Manual]` + `[CLI/Agent]` | Pending | Play Store AAB + App Store TestFlight/Review submitted; when `> ~50` active users or `max-instances > 1`, cut over to isolated Postgres |
 
 ---
@@ -381,41 +381,36 @@
   - Yusra's wardrobe completely untouched
 - [x] `[CLI/Agent]` Remove `LEGACY_OWNER_MAP` env var from `ruella-api` and [Makefile](file:///home/myusuf/Projects/Gardrop/Makefile) after Yusra & Yusuf migrated.
 
-### Decommission Legacy `gardrop` in `tabak-d8490` *(ONLY After 48h Stable Use)*
-- [ ] `[CLI/Agent]` Save a final encrypted local backup of `gs://gardrop-data-prod`.
-- [ ] `[CLI/Agent]` Delete from `tabak-d8490`: Cloud Run service `gardrop`, secret `gardrop-auth-creds`, Artifact Registry repo `gardrop`, and bucket `gs://gardrop-data-prod` so Dyt Tabak's project is 100% clean.
+### Decommission Legacy `gardrop` in `tabak-d8490` *(Completed 2026-12-30)*
+- [x] `[CLI/Agent]` Saved local backup of `gs://gardrop-data-prod` at `~/.local/share/ruella-backup/gardrop-data-prod/` (473 files, 128.3 MiB).
+- [x] `[CLI/Agent]` Deleted from `tabak-d8490` & Cloudflare `dyttabak.com`: `CNAME gardrop.dyttabak.com`, domain mapping `gardrop.dyttabak.com`, Cloud Run service `gardrop`, secret `gardrop-auth-creds`, Artifact Registry repo `gardrop`, bucket `gs://gardrop-data-prod`, and service account `gardrop-sa` (`tabak-server` & `api.dyttabak.com` untouched).
 
 ---
 
-## 8. Phase 5 — `ruella.app` Domain Purchase, Branded Site & DNS Cutover *(NEXT MONTH)*
+## 8. Phase 5 — `ruella.app` Domain Purchase, Branded Site & DNS Cutover *(Cutover Completed 2026-12-30)*
 
-- [ ] `[Manual]` Purchase **`ruella.app`** (recommended: Cloudflare Registrar at-cost `~$14/yr`, or Namecheap/Porkbun with Cloudflare DNS).
-- [ ] `[Manual]` Enable **Cloudflare Email Routing** (`$0/mo`): forward `support@ruella.app` and `privacy@ruella.app` to Yusuf's inbox.
-- [ ] `[CLI/Agent]` / `[Manual]` Deploy `site/` (landing page + `/privacy` + `/terms` + `/delete-account`) to **Cloudflare Pages** (`$0/mo`) with custom domain `ruella.app` and `www.ruella.app` redirect.
-- [ ] `[CLI/Agent]` / `[Manual]` Map `api.ruella.app` to Cloud Run `ruella-api`:
-  ```bash
-  gcloud beta run domain-mappings create \
-    --service=ruella-api \
-    --domain=api.ruella.app \
-    --region=europe-west1 \
-    --project=ruella-prod
-  ```
-  Add the printed DNS records in Cloudflare DNS as **DNS-only (grey cloud)** during TLS issuance so Google-managed certificates provision cleanly.
-- [ ] `[Manual]` Update **Firebase Auth → Authorized Domains**: add `ruella.app` and `api.ruella.app`.
+- [x] `[Manual]` Purchased **`ruella.app`** on Cloudflare Registrar.
+- [~] `[Manual]` No public contact email configured yet; personal `engineermyusuf@gmail.com` removed from `site/*.html` and mobile Settings (`ruella.app`).
+- [x] `[CLI/Agent]` Moved `ruella.app` directly onto Cloud Run **`ruella-api`** (serving Flutter Web App at `/`, Atelier `/login`, `/admin`, API, and public `/privacy`, `/terms`, `/delete-account` from `site/`); deleted temporary `ruella-site` and kept `ruella-prod` Firebase Hosting strictly as a zero-file 301 redirect for `www.ruella.app`, `ruella-prod.web.app`, and `ruella-prod.firebaseapp.com` → `https://ruella.app/:path` (preserving `/__/auth/*`).
+- [x] `[CLI/Agent]` Verified `ruella.app` in Google Site Verification, mapped `api.ruella.app` to Cloud Run `ruella-api`, and added `CNAME api.ruella.app -> ghs.googlehosted.com` (**DNS-only / grey cloud**).
+- [x] `[CLI/Agent]` Updated **Firebase Auth → Authorized Domains**: added `ruella.app`, `www.ruella.app`, and `api.ruella.app`.
+- [x] `[CLI/Agent]` Updated Cloud Scheduler (`ruella-billing-sync`), App Store Connect Server Notifications V2 (prod & sandbox), and Pub/Sub push (`ruella-play-rtdn-push`) to `https://api.ruella.app/...`.
 - [ ] `[Manual]` Update **Google Cloud OAuth Consent Screen** (`ruella-prod`):
+  - Add `ruella.app` to Authorized domains
   - Homepage: `https://ruella.app`
   - Privacy Policy: `https://ruella.app/privacy`
   - Terms of Service: `https://ruella.app/terms`
-  - Support email: `support@ruella.app`
+  - Support email: `support@ruella.app` (once confirmed)
   - Click **Publish App (In Production)**.
-- [ ] `[CLI/Agent]` Flip default URLs in mobile app:
+- [x] `[CLI/Agent]` Flipped default URLs in mobile app & Fastlane metadata:
   - `ApiService.defaultMobileBaseUrl` → `'https://api.ruella.app'`
-  - Privacy/Terms URLs in `LoginScreen` & `SettingsScreen` → `'https://ruella.app/privacy'` and `'https://ruella.app/terms'`
+  - `LegalUrls` → `'https://ruella.app/privacy'`, `'https://ruella.app/terms'`, `'https://ruella.app/delete-account'`
+  - `fastlane/metadata/{android,ios}/...` → `'https://ruella.app/...'`
 
 ### Phase 5 Verification Gate
-- [ ] `curl https://api.ruella.app/api/health` returns `200 {"status":"ok"}`.
-- [ ] `https://ruella.app`, `/privacy`, `/terms`, and `/delete-account` load cleanly over HTTPS.
-- [ ] Google Sign-In prompt displays *"Continue to Ruella"* with `ruella.app` links.
+- [x] `curl https://api.ruella.app/api/health` returns `200 {"status":"ok"}`.
+- [x] `https://ruella.app`, `/privacy`, `/terms`, and `/delete-account` load cleanly over strict HTTPS (and `www.ruella.app` + `ruella-prod.web.app` 301 → `https://ruella.app/`).
+- [ ] Google Sign-In prompt displays *"Continue to Ruella"* with `ruella.app` links (after OAuth Consent Screen update).
 
 ---
 

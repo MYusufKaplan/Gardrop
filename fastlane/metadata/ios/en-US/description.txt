@@ -13,5 +13,5 @@ Highlights:
 Ruella Plus & Credits (Optional In-App Purchases):
 Core closet tracking, manual outfits, and wear calendar are free. Optional non-expiring Credit packs (20, 60, or 150 Credits) unlock Studio Touch-Ups and Mannequin Lookbooks. Ruella Plus (Monthly or Annual auto-renewable subscription) includes 30 monthly Credits, Bulk Upload, Style DNA, Wardrobe Gaps, and unlimited AI stylist chat under fair use. Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period and can be managed anytime in your App Store Account Settings.
 
-Privacy Policy: https://ruella-prod.web.app/privacy
-Terms of Use (EULA): https://ruella-prod.web.app/terms
+Privacy Policy: https://ruella.app/privacy
+Terms of Use (EULA): https://ruella.app/terms

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/clothing_item.dart';
+import '../services/analytics_service.dart';
 import '../services/database_service.dart';
 import '../services/image_service.dart';
 
@@ -105,6 +106,7 @@ class WardrobeProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _items = await _db.getAllClothingItems();
+      AnalyticsService.syncUserProperties(wardrobeCount: ownedItems.length);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -152,6 +154,18 @@ class WardrobeProvider extends ChangeNotifier {
 
     await _db.saveClothingItem(item);
     _items.add(item);
+    AnalyticsService.logEvent(
+      'item_added',
+      category: 'wardrobe',
+      params: {
+        'category': category,
+        'is_wishlist': isWishlist,
+        'has_price': price != null && price > 0,
+        'has_brand': brand != null && brand.trim().isNotEmpty,
+        'color_count': colors.length,
+      },
+    );
+    AnalyticsService.syncUserProperties(wardrobeCount: ownedItems.length);
     notifyListeners();
     return item;
   }
@@ -172,6 +186,12 @@ class WardrobeProvider extends ChangeNotifier {
       await _db.deleteClothingItem(item.id!, uid: item.uid);
     }
     _items.removeWhere((i) => i.id == item.id);
+    AnalyticsService.logEvent(
+      'item_deleted',
+      category: 'wardrobe',
+      params: {'category': item.category, 'is_wishlist': item.isWishlist},
+    );
+    AnalyticsService.syncUserProperties(wardrobeCount: ownedItems.length);
     notifyListeners();
   }
 
@@ -203,11 +223,21 @@ class WardrobeProvider extends ChangeNotifier {
 
   Future<void> toggleFavorite(ClothingItem item) async {
     item.isFavorite = !item.isFavorite;
+    AnalyticsService.logEvent(
+      'item_favorited',
+      category: 'wardrobe',
+      params: {'favorited': item.isFavorite, 'category': item.category},
+    );
     await updateItem(item);
   }
 
   Future<void> toggleArchive(ClothingItem item) async {
     item.isArchived = !item.isArchived;
+    AnalyticsService.logEvent(
+      'item_archived',
+      category: 'wardrobe',
+      params: {'archived': item.isArchived, 'category': item.category},
+    );
     await updateItem(item);
   }
 
@@ -221,11 +251,21 @@ class WardrobeProvider extends ChangeNotifier {
       item.price = finalPrice;
     }
     item.purchaseDate = purchaseDate ?? item.purchaseDate ?? DateTime.now();
+    AnalyticsService.logEvent(
+      'wishlist_purchased',
+      category: 'wardrobe',
+      params: {'category': item.category, 'has_price': item.price != null},
+    );
     await updateItem(item);
   }
 
   Future<void> incrementWorn(ClothingItem item) async {
     item.timesWorn++;
+    AnalyticsService.logEvent(
+      'item_worn_logged',
+      category: 'engagement',
+      params: {'category': item.category},
+    );
     await updateItem(item);
   }
 

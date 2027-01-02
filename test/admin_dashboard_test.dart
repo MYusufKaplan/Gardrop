@@ -95,10 +95,14 @@ void main() {
 
         expect(find.text('Ruella · Maliyet'), findsOneWidget);
         expect(find.text('\$1.48'), findsOneWidget);
-        expect(find.text('yusra'), findsOneWidget);
 
         // Expand yusra row to reveal per-feature breakdown
-        await tester.ensureVisible(find.text('yusra'));
+        await tester.scrollUntilVisible(
+          find.text('yusra'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('yusra'), findsOneWidget);
         await tester.tap(find.text('yusra'));
         await tester.pumpAndSettle();
         expect(find.text('mannequin · 10 çağrı'), findsOneWidget);

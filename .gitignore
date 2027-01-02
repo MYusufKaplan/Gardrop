@@ -20,6 +20,11 @@ migrate_working_dir/
 key.properties
 android/key.properties
 play-publisher-key*.json
+marketing_secrets.json
+zernio.json
+instagram.json
+youtube_client_secret.json
+youtube_token.json
 fastlane/report.xml
 fastlane/Preview.html
 fastlane/metadata/android/*/images/
@@ -80,7 +85,11 @@ app.*.map.json
 # Linux & Windows (not targeting these)
 linux/
 windows/
+
+# Flutter web shell is part of the combined production build.
 web/
+!/web/
+!/web/**
 
 # Scripts / temp
 .firebase/

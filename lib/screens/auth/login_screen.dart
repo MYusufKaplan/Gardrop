@@ -15,6 +15,7 @@ import '../../providers/custom_tags_provider.dart';
 import '../../providers/outfit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/wardrobe_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/api_service.dart';
 import '../../services/legal_urls.dart';
 
@@ -73,6 +74,11 @@ class _LoginScreenState extends State<LoginScreen> {
       context.read<CustomTagsProvider>().load();
       context.read<ProfileProvider>().load();
     } catch (e) {
+      AnalyticsService.logEvent(
+        'login_failed',
+        category: 'auth',
+        params: {'method': provider},
+      );
       if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');

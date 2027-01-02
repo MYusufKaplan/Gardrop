@@ -8,6 +8,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../design_system/gardrop_theme.dart';
 import '../l10n/l10n_helper.dart';
 import '../providers/billing_provider.dart';
+import '../services/analytics_service.dart';
 import '../widgets/billing/credit_badge.dart';
 import '../widgets/billing/ruella_plus_sheet.dart';
 import '../widgets/quick_wear_log_sheet.dart';
@@ -18,6 +19,7 @@ import 'wardrobe/evaluate_addition_screen.dart';
 /// Opens the Warm Atelier quick-create bottom sheet from the center `+` dock button.
 Future<void> showQuickCreateSheet(BuildContext context) {
   HapticFeedback.lightImpact();
+  AnalyticsService.logEvent('quick_create_opened', category: 'navigation');
   final cs = Theme.of(context).colorScheme;
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final wellBg = isDark
@@ -167,7 +169,14 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                 icon: LucideIcons.camera,
                 title: sheetCtx.l10n.quickAddItemTitle,
                 subtitle: sheetCtx.l10n.quickAddItemSub,
-                onTap: () => context.push('/add'),
+                onTap: () {
+                  AnalyticsService.logEvent(
+                    'quick_create_selected',
+                    category: 'navigation',
+                    params: {'action': 'add_item'},
+                  );
+                  context.push('/add');
+                },
               ),
               actionTile(
                 icon: LucideIcons.layers,
@@ -178,6 +187,11 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                   return (b != null && !b.isPlus) ? const PlusPill() : null;
                 }(),
                 onTap: () {
+                  AnalyticsService.logEvent(
+                    'quick_create_selected',
+                    category: 'navigation',
+                    params: {'action': 'bulk_upload'},
+                  );
                   final b = BillingProvider.maybeOf(context, listen: false);
                   if (b != null && b.isEnforced && !b.isPlus) {
                     showRuellaPlusSheet(
@@ -188,6 +202,7 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                   }
                   Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(
+                      settings: const RouteSettings(name: 'bulk_upload'),
                       builder: (_) => const BulkUploadScreen(),
                     ),
                   );
@@ -198,25 +213,50 @@ Future<void> showQuickCreateSheet(BuildContext context) {
                 title: sheetCtx.l10n.quickAddEvaluateTitle,
                 subtitle: sheetCtx.l10n.quickAddEvaluateSub,
                 isAi: true,
-                onTap: () => Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute(
-                    builder: (_) => const EvaluateAdditionScreen(),
-                  ),
-                ),
+                onTap: () {
+                  AnalyticsService.logEvent(
+                    'quick_create_selected',
+                    category: 'navigation',
+                    params: {'action': 'evaluate_addition'},
+                  );
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: 'evaluate_addition'),
+                      builder: (_) => const EvaluateAdditionScreen(),
+                    ),
+                  );
+                },
               ),
               actionTile(
                 icon: LucideIcons.sparkles,
                 title: sheetCtx.l10n.quickAddOutfitTitle,
                 subtitle: sheetCtx.l10n.quickAddOutfitSub,
-                onTap: () => Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute(builder: (_) => const CreateOutfitScreen()),
-                ),
+                onTap: () {
+                  AnalyticsService.logEvent(
+                    'quick_create_selected',
+                    category: 'navigation',
+                    params: {'action': 'create_outfit'},
+                  );
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: 'create_outfit'),
+                      builder: (_) => const CreateOutfitScreen(),
+                    ),
+                  );
+                },
               ),
               actionTile(
                 icon: LucideIcons.calendarCheck,
                 title: sheetCtx.l10n.quickAddWearTodayTitle,
                 subtitle: sheetCtx.l10n.quickAddWearTodaySub,
-                onTap: () => showQuickWearLogSheet(context),
+                onTap: () {
+                  AnalyticsService.logEvent(
+                    'quick_create_selected',
+                    category: 'navigation',
+                    params: {'action': 'wear_today'},
+                  );
+                  showQuickWearLogSheet(context);
+                },
               ),
             ],
           ),

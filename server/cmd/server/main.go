@@ -6,12 +6,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"gardrop-server/internal/ai"
 	"gardrop-server/internal/database"
 	"gardrop-server/internal/handlers"
 	authmw "gardrop-server/internal/middleware"
+	"gardrop-server/internal/webapp"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -80,14 +82,60 @@ func main() {
 		h.SetIdentityClient(fbClient)
 	}
 
+	registerRoutes(r, h, uploadsDir)
+	fmt.Printf("Ruella server running on port %s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
+}
+
+func registerRoutes(r chi.Router, h *handlers.Handler, uploadsDir string) {
 	// Public routes (skipped by auth middleware)
-	r.Get("/api/health", func(w http.ResponseWriter, _ *http.Request) {
+	healthHandler := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
-	})
+	}
+	r.Get("/api/health", healthHandler)
+	r.Head("/api/health", healthHandler)
 	r.Get("/login", h.LoginPage)
+	r.Head("/login", h.LoginPage)
+
+	siteDir := strings.TrimSpace(os.Getenv("SITE_DIR"))
+	if siteDir == "" {
+		siteDir = "./site"
+	}
+	serveLegalPage := func(filename string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+			webapp.ServeHTMLWithAnalytics(w, r, filepath.Join(siteDir, filename), true)
+		}
+	}
+	for route, filename := range map[string]string{
+		"/privacy":             "privacy.html",
+		"/privacy.html":        "privacy.html",
+		"/terms":               "terms.html",
+		"/terms.html":          "terms.html",
+		"/delete-account":      "delete-account.html",
+		"/delete-account.html": "delete-account.html",
+	} {
+		handler := serveLegalPage(filename)
+		r.Get(route, handler)
+		r.Head(route, handler)
+	}
+
+	webDir := os.Getenv("WEB_DIR")
+	if webDir == "" {
+		webDir = "./web"
+	}
+	faviconPath := filepath.Join(webDir, "favicon.png")
+	if _, err := os.Stat(faviconPath); err == nil {
+		faviconHandler := func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFile(w, r, faviconPath)
+		}
+		r.Get("/favicon.png", faviconHandler)
+		r.Head("/favicon.png", faviconHandler)
+	}
 	r.Post("/api/login", handlers.LoginAPI)
 	r.Post("/api/session", h.SessionAPI)
+	r.Post("/api/analytics/public", h.IngestPublicAnalyticsAPI)
 	r.Get("/api/logout", handlers.LogoutAPI)
 	r.Post("/api/billing/play/rtdn", h.PlayRTDNWebhookAPI)
 	r.Post("/api/billing/apple/notifications", h.AppleNotificationsAPI)
@@ -122,12 +170,15 @@ func main() {
 
 	// Protected API
 	r.Get("/api/me", h.MeAPI)
+	r.Post("/api/analytics/events", h.IngestAnalyticsEventsAPI)
 	r.Get("/api/billing/status", h.BillingStatusAPI)
 	r.Post("/api/billing/verify/play", h.VerifyPlayPurchaseAPI)
 	r.Post("/api/billing/verify/apple", h.VerifyApplePurchaseAPI)
 	r.Delete("/api/account", h.DeleteAccount)
 	r.With(authmw.RequireAdmin).Get("/admin", h.AdminDashboardPage)
 	r.With(authmw.RequireAdmin).Get("/api/admin/ai-usage", h.AdminAIUsageAPI)
+	r.With(authmw.RequireAdmin).Get("/api/admin/product-analytics", h.AdminProductAnalyticsAPI)
+	r.With(authmw.RequireAdmin).Get("/api/admin/product-analytics/export", h.AdminProductAnalyticsExportAPI)
 	r.With(authmw.RequireAdmin).Post("/api/admin/credits/grant", h.AdminGrantCreditsAPI)
 	r.Get("/api/profile", h.GetProfile)
 	r.Put("/api/profile", h.UpdateProfile)
@@ -186,12 +237,10 @@ func main() {
 		})
 	})
 
-	// Flutter web app (SPA fallback)
-	webDir := os.Getenv("WEB_DIR")
-	if webDir == "" {
-		webDir = "./web"
-	}
-	if _, err := os.Stat(webDir); err == nil {
+	if landingDir := webapp.LandingDir(); landingDir != "" {
+		webapp.Register(r, landingDir, webDir)
+	} else if _, err := os.Stat(webDir); err == nil {
+		// Older deployments still build Flutter with a root base href.
 		r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/" && authmw.IsAdmin(authmw.UserFromContext(r)) {
 				http.Redirect(w, r, "/admin", http.StatusFound)
@@ -205,7 +254,4 @@ func main() {
 			http.FileServer(http.Dir(webDir)).ServeHTTP(w, r)
 		})
 	}
-
-	fmt.Printf("Ruella server running on port %s\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, r))
 }

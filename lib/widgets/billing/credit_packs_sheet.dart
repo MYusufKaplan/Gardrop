@@ -6,6 +6,7 @@ import '../../design_system/gardrop_components.dart';
 import '../../design_system/gardrop_theme.dart';
 import '../../l10n/l10n_helper.dart';
 import '../../providers/billing_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../services/legal_urls.dart';
 import 'ruella_plus_sheet.dart';
 
@@ -37,6 +38,15 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logEvent(
+      'paywall_viewed',
+      category: 'billing',
+      params: {
+        'kind': 'credits',
+        if (widget.requiredCredits != null)
+          'required_credits': widget.requiredCredits,
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final billing = BillingProvider.maybeOf(context, listen: false);
@@ -75,15 +85,32 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
       return;
     }
     setState(() => _buyingId = productId);
+    AnalyticsService.logEvent(
+      'begin_checkout',
+      category: 'billing',
+      params: {'kind': 'credits', 'product_id': productId},
+    );
     final res = await billing.purchasePackage(productId);
     if (!mounted) return;
     setState(() => _buyingId = null);
     if (res.ok) {
+      AnalyticsService.logPurchase(productId: productId);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.creditsAddedSnack)));
-    } else if (!res.cancelled && res.message != null) {
+    } else if (res.cancelled) {
+      AnalyticsService.logEvent(
+        'purchase_cancelled',
+        category: 'billing',
+        params: {'product_id': productId},
+      );
+    } else if (res.message != null) {
+      AnalyticsService.logEvent(
+        'purchase_failed',
+        category: 'billing',
+        params: {'product_id': productId},
+      );
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(res.message!)));
@@ -111,11 +138,11 @@ class _CreditPacksSheetState extends State<CreditPacksSheet> {
       ),
       (
         'ruella_credits_60',
-        l.creditsPackAtelier,
+        l.creditsPackStudio,
         60,
         billing?.packageForProduct('ruella_credits_60')?.priceString ??
             (isTr ? '₺269,99' : '\$6.99'),
-        l.creditsPackAtelierSub,
+        l.creditsPackStudioSub,
       ),
       (
         'ruella_credits_150',
